@@ -1,0 +1,8 @@
+# Download entry points. 302, not 301: the asset name may change between releases, and browsers
+# cache a permanent redirect for good.
+/download              https://github.com/b4b6u/gungun/releases/latest/download/Gungun-Setup-1.1.0.exe   302
+/download/windows      https://github.com/b4b6u/gungun/releases/latest/download/Gungun-Setup-1.1.0.exe   302
+/download/appinstaller https://github.com/b4b6u/gungun/releases/latest/download/Gungun-Setup-1.1.0.exe   302
+# Legacy: packaged (MSIX) installs still poll this path for a feed. There is no feed any more - the
+# standalone installer is what ships - so they land on it instead of a 404.
+/downloads/gungun.appinstaller https://github.com/b4b6u/gungun/releases/latest/download/Gungun-Setup-1.1.0.exe   302

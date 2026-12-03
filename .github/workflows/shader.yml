@@ -1,0 +1,48 @@
+name: Shader
+
+# The pixel shader in Effects/ is a reference document, not a build input: there is no HLSL
+# compiler in a default Windows install, and the app never loads the compiled blob. It is still
+# code, so it gets compiled - on a runner that does have the Windows SDK's fxc.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'Gungun/Effects/**'
+      - '.github/workflows/shader.yml'
+  pull_request:
+    paths:
+      - 'Gungun/Effects/**'
+      - '.github/workflows/shader.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  compile:
+    name: Compile LiquidGlass.hlsl
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Compile the shader
+        shell: pwsh
+        run: |
+          $kits = Join-Path ([Environment]::GetFolderPath('ProgramFilesX86')) 'Windows Kits\10\bin'
+          $fxc = Get-ChildItem $kits -Recurse -Filter fxc.exe |
+            Where-Object { $_.FullName -match 'x64' } |
+            Sort-Object FullName -Descending |
+            Select-Object -First 1
+
+          if (-not $fxc) {
+            throw 'fxc.exe not found - the runner no longer ships the HLSL compiler.'
+          }
+
+          Write-Host ('Using ' + $fxc.FullName)
+          $out = Join-Path $env:RUNNER_TEMP 'LiquidGlass.cso'
+          # No /WX: a red build should mean the shader does not compile, not that fxc had
+          # an opinion. Warnings stay in the log either way.
+          & $fxc.FullName /T ps_5_0 /E main /O3 /Fo $out 'Gungun\Effects\LiquidGlass.hlsl'
+          if ($LASTEXITCODE -ne 0) { throw ('Shader compile failed: ' + $LASTEXITCODE) }
+          Get-Item $out | Format-List Name, Length

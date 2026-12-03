@@ -1,0 +1,718 @@
+{
+  "schemaVersion": 1,
+  "defaultLocale": "en-US",
+  "locales": [
+    {
+      "code": "en-US",
+      "name": "English",
+      "nativeName": "English",
+      "fallbackPrefixes": [
+        "en"
+      ],
+      "direction": "ltr",
+      "zeroLetterSpacing": false,
+      "culture": "en-US",
+      "dateFormats": {
+        "longDate": "dddd, MMMM d",
+        "weekdayDate": "ddd, MMM d",
+        "fullDate": "ddd, MMM d, yyyy",
+        "dayMonth": "MMM d",
+        "weekday": "ddd",
+        "weekdayLong": "dddd",
+        "time": "h:mm tt",
+        "hourOnly": "h tt",
+        "month": "MMM"
+      }
+    },
+    {
+      "code": "ja-JP",
+      "name": "Japanese",
+      "nativeName": "日本語",
+      "fallbackPrefixes": [
+        "ja"
+      ],
+      "direction": "ltr",
+      "zeroLetterSpacing": false,
+      "culture": "ja-JP",
+      "dateFormats": {
+        "longDate": "M月d日(dddd)",
+        "weekdayDate": "M月d日(ddd)",
+        "fullDate": "yyyy年M月d日(ddd)",
+        "dayMonth": "M月d日",
+        "weekday": "ddd",
+        "weekdayLong": "dddd",
+        "time": "H:mm",
+        "hourOnly": "H時",
+        "month": "MMM"
+      }
+    },
+    {
+      "code": "de-DE",
+      "name": "German",
+      "nativeName": "Deutsch",
+      "fallbackPrefixes": [
+        "de"
+      ],
+      "direction": "ltr",
+      "zeroLetterSpacing": false,
+      "culture": "de-DE",
+      "dateFormats": {
+        "longDate": "dddd, d. MMMM",
+        "weekdayDate": "ddd, d. MMM",
+        "fullDate": "ddd, d. MMM yyyy",
+        "dayMonth": "d. MMM",
+        "weekday": "ddd",
+        "weekdayLong": "dddd",
+        "time": "HH:mm",
+        "hourOnly": "HH 'Uhr'",
+        "month": "MMM"
+      }
+    },
+    {
+      "code": "fr-FR",
+      "name": "French",
+      "nativeName": "Français",
+      "fallbackPrefixes": [
+        "fr"
+      ],
+      "direction": "ltr",
+      "zeroLetterSpacing": false,
+      "culture": "fr-FR",
+      "dateFormats": {
+        "longDate": "dddd d MMMM",
+        "weekdayDate": "ddd d MMM",
+        "fullDate": "ddd d MMM yyyy",
+        "dayMonth": "d MMM",
+        "weekday": "ddd",
+        "weekdayLong": "dddd",
+        "time": "HH:mm",
+        "hourOnly": "HH 'h'",
+        "month": "MMM"
+      }
+    },
+    {
+      "code": "es-419",
+      "name": "Spanish",
+      "nativeName": "Español",
+      "fallbackPrefixes": [
+        "es"
+      ],
+      "direction": "ltr",
+      "zeroLetterSpacing": false,
+      "culture": "es-419",
+      "dateFormats": {
+        "longDate": "dddd d 'de' MMMM",
+        "weekdayDate": "ddd d MMM",
+        "fullDate": "ddd d MMM yyyy",
+        "dayMonth": "d MMM",
+        "weekday": "ddd",
+        "weekdayLong": "dddd",
+        "time": "h:mm tt",
+        "hourOnly": "h tt",
+        "month": "MMM"
+      }
+    },
+    {
+      "code": "zh-TW",
+      "name": "Chinese (Traditional)",
+      "nativeName": "繁體中文",
+      "fallbackPrefixes": [
+        "zh-Hant",
+        "zh-TW",
+        "zh-HK",
+        "zh-MO"
+      ],
+      "direction": "ltr",
+      "zeroLetterSpacing": false,
+      "culture": "zh-TW",
+      "dateFormats": {
+        "longDate": "M月d日 dddd",
+        "weekdayDate": "M月d日 ddd",
+        "fullDate": "yyyy年M月d日 ddd",
+        "dayMonth": "M月d日",
+        "weekday": "ddd",
+        "weekdayLong": "dddd",
+        "time": "H:mm",
+        "hourOnly": "H時",
+        "month": "MMM"
+      }
+    },
+    {
+      "code": "zh-CN",
+      "name": "Chinese (Simplified)",
+      "nativeName": "简体中文",
+      "fallbackPrefixes": [
+        "zh-Hans",
+        "zh-CN",
+        "zh-SG",
+        "zh"
+      ],
+      "direction": "ltr",
+      "zeroLetterSpacing": false,
+      "culture": "zh-CN",
+      "dateFormats": {
+        "longDate": "M月d日 dddd",
+        "weekdayDate": "M月d日 ddd",
+        "fullDate": "yyyy年M月d日 ddd",
+        "dayMonth": "M月d日",
+        "weekday": "ddd",
+        "weekdayLong": "dddd",
+        "time": "H:mm",
+        "hourOnly": "H时",
+        "month": "MMM"
+      }
+    },
+    {
+      "code": "ko-KR",
+      "name": "Korean",
+      "nativeName": "한국어",
+      "fallbackPrefixes": [
+        "ko"
+      ],
+      "direction": "ltr",
+      "zeroLetterSpacing": false,
+      "culture": "ko-KR",
+      "dateFormats": {
+        "longDate": "M월 d일 dddd",
+        "weekdayDate": "M월 d일 (ddd)",
+        "fullDate": "yyyy년 M월 d일 (ddd)",
+        "dayMonth": "M월 d일",
+        "weekday": "ddd",
+        "weekdayLong": "dddd",
+        "time": "H:mm",
+        "hourOnly": "H시",
+        "month": "MMM"
+      }
+    },
+    {
+      "code": "it-IT",
+      "name": "Italian",
+      "nativeName": "Italiano",
+      "fallbackPrefixes": [
+        "it"
+      ],
+      "direction": "ltr",
+      "zeroLetterSpacing": false,
+      "culture": "it-IT",
+      "dateFormats": {
+        "longDate": "dddd d MMMM",
+        "weekdayDate": "ddd d MMM",
+        "fullDate": "ddd d MMM yyyy",
+        "dayMonth": "d MMM",
+        "weekday": "ddd",
+        "weekdayLong": "dddd",
+        "time": "HH:mm",
+        "hourOnly": "HH",
+        "month": "MMM"
+      }
+    },
+    {
+      "code": "pt-BR",
+      "name": "Portuguese (Brazil)",
+      "nativeName": "Português (Brasil)",
+      "fallbackPrefixes": [
+        "pt"
+      ],
+      "direction": "ltr",
+      "zeroLetterSpacing": false,
+      "culture": "pt-BR",
+      "dateFormats": {
+        "longDate": "dddd, d 'de' MMMM",
+        "weekdayDate": "ddd, d MMM",
+        "fullDate": "ddd, d MMM yyyy",
+        "dayMonth": "d MMM",
+        "weekday": "ddd",
+        "weekdayLong": "dddd",
+        "time": "HH:mm",
+        "hourOnly": "HH'h'",
+        "month": "MMM"
+      }
+    },
+    {
+      "code": "ru-RU",
+      "name": "Russian",
+      "nativeName": "Русский",
+      "fallbackPrefixes": [
+        "ru"
+      ],
+      "direction": "ltr",
+      "zeroLetterSpacing": false,
+      "culture": "ru-RU",
+      "dateFormats": {
+        "longDate": "d MMMM, dddd",
+        "weekdayDate": "ddd, d MMM",
+        "fullDate": "ddd, d MMM yyyy",
+        "dayMonth": "d MMM",
+        "weekday": "ddd",
+        "weekdayLong": "dddd",
+        "time": "HH:mm",
+        "hourOnly": "HH",
+        "month": "MMM"
+      }
+    },
+    {
+      "code": "hi-IN",
+      "name": "Hindi",
+      "nativeName": "हिन्दी",
+      "fallbackPrefixes": [
+        "hi"
+      ],
+      "direction": "ltr",
+      "zeroLetterSpacing": true,
+      "culture": "hi-IN",
+      "dateFormats": {
+        "longDate": "dddd, d MMMM",
+        "weekdayDate": "ddd, d MMM",
+        "fullDate": "ddd, d MMM yyyy",
+        "dayMonth": "d MMM",
+        "weekday": "ddd",
+        "weekdayLong": "dddd",
+        "time": "h:mm tt",
+        "hourOnly": "h बजे",
+        "month": "MMM"
+      }
+    },
+    {
+      "code": "bn-IN",
+      "name": "Bengali",
+      "nativeName": "বাংলা",
+      "fallbackPrefixes": [
+        "bn"
+      ],
+      "direction": "ltr",
+      "zeroLetterSpacing": true,
+      "culture": "bn-IN",
+      "dateFormats": {
+        "longDate": "dddd, d MMMM",
+        "weekdayDate": "ddd, d MMM",
+        "fullDate": "ddd, d MMM yyyy",
+        "dayMonth": "d MMM",
+        "weekday": "ddd",
+        "weekdayLong": "dddd",
+        "time": "h:mm tt",
+        "hourOnly": "h টা",
+        "month": "MMM"
+      }
+    },
+    {
+      "code": "mr-IN",
+      "name": "Marathi",
+      "nativeName": "मराठी",
+      "fallbackPrefixes": [
+        "mr"
+      ],
+      "direction": "ltr",
+      "zeroLetterSpacing": true,
+      "culture": "mr-IN",
+      "dateFormats": {
+        "longDate": "dddd, d MMMM",
+        "weekdayDate": "ddd, d MMM",
+        "fullDate": "ddd, d MMM yyyy",
+        "dayMonth": "d MMM",
+        "weekday": "ddd",
+        "weekdayLong": "dddd",
+        "time": "h:mm tt",
+        "hourOnly": "h वाजता",
+        "month": "MMM"
+      }
+    },
+    {
+      "code": "te-IN",
+      "name": "Telugu",
+      "nativeName": "తెలుగు",
+      "fallbackPrefixes": [
+        "te"
+      ],
+      "direction": "ltr",
+      "zeroLetterSpacing": true,
+      "culture": "te-IN",
+      "dateFormats": {
+        "longDate": "dddd, d MMMM",
+        "weekdayDate": "ddd, d MMM",
+        "fullDate": "ddd, d MMM yyyy",
+        "dayMonth": "d MMM",
+        "weekday": "ddd",
+        "weekdayLong": "dddd",
+        "time": "h:mm tt",
+        "hourOnly": "h గంటలకు",
+        "month": "MMM"
+      }
+    },
+    {
+      "code": "ta-IN",
+      "name": "Tamil",
+      "nativeName": "தமிழ்",
+      "fallbackPrefixes": [
+        "ta"
+      ],
+      "direction": "ltr",
+      "zeroLetterSpacing": true,
+      "culture": "ta-IN",
+      "dateFormats": {
+        "longDate": "dddd, d MMMM",
+        "weekdayDate": "ddd, d MMM",
+        "fullDate": "ddd, d MMM yyyy",
+        "dayMonth": "d MMM",
+        "weekday": "ddd",
+        "weekdayLong": "dddd",
+        "time": "h:mm tt",
+        "hourOnly": "h மணிக்கு",
+        "month": "MMM"
+      }
+    },
+    {
+      "code": "kn-IN",
+      "name": "Kannada",
+      "nativeName": "ಕನ್ನಡ",
+      "fallbackPrefixes": [
+        "kn"
+      ],
+      "direction": "ltr",
+      "zeroLetterSpacing": true,
+      "culture": "kn-IN",
+      "dateFormats": {
+        "longDate": "dddd, d MMMM",
+        "weekdayDate": "ddd, d MMM",
+        "fullDate": "ddd, d MMM yyyy",
+        "dayMonth": "d MMM",
+        "weekday": "ddd",
+        "weekdayLong": "dddd",
+        "time": "h:mm tt",
+        "hourOnly": "h ಗಂಟೆಗೆ",
+        "month": "MMM"
+      }
+    },
+    {
+      "code": "ml-IN",
+      "name": "Malayalam",
+      "nativeName": "മലയാളം",
+      "fallbackPrefixes": [
+        "ml"
+      ],
+      "direction": "ltr",
+      "zeroLetterSpacing": true,
+      "culture": "ml-IN",
+      "dateFormats": {
+        "longDate": "dddd, d MMMM",
+        "weekdayDate": "ddd, d MMM",
+        "fullDate": "ddd, d MMM yyyy",
+        "dayMonth": "d MMM",
+        "weekday": "ddd",
+        "weekdayLong": "dddd",
+        "time": "h:mm tt",
+        "hourOnly": "h മണിക്ക്",
+        "month": "MMM"
+      }
+    },
+    {
+      "code": "id-ID",
+      "name": "Indonesian",
+      "nativeName": "Bahasa Indonesia",
+      "fallbackPrefixes": [
+        "id",
+        "in"
+      ],
+      "direction": "ltr",
+      "zeroLetterSpacing": false,
+      "culture": "id-ID",
+      "dateFormats": {
+        "longDate": "dddd, d MMMM",
+        "weekdayDate": "ddd, d MMM",
+        "fullDate": "ddd, d MMM yyyy",
+        "dayMonth": "d MMM",
+        "weekday": "ddd",
+        "weekdayLong": "dddd",
+        "time": "HH.mm",
+        "hourOnly": "HH.00",
+        "month": "MMM"
+      }
+    },
+    {
+      "code": "tr-TR",
+      "name": "Turkish",
+      "nativeName": "Türkçe",
+      "fallbackPrefixes": [
+        "tr"
+      ],
+      "direction": "ltr",
+      "zeroLetterSpacing": false,
+      "culture": "tr-TR",
+      "dateFormats": {
+        "longDate": "d MMMM dddd",
+        "weekdayDate": "d MMM ddd",
+        "fullDate": "d MMM yyyy ddd",
+        "dayMonth": "d MMM",
+        "weekday": "ddd",
+        "weekdayLong": "dddd",
+        "time": "HH:mm",
+        "hourOnly": "HH.00",
+        "month": "MMM"
+      }
+    },
+    {
+      "code": "pl-PL",
+      "name": "Polish",
+      "nativeName": "Polski",
+      "fallbackPrefixes": [
+        "pl"
+      ],
+      "direction": "ltr",
+      "zeroLetterSpacing": false,
+      "culture": "pl-PL",
+      "dateFormats": {
+        "longDate": "dddd, d MMMM",
+        "weekdayDate": "ddd, d MMM",
+        "fullDate": "ddd, d MMM yyyy",
+        "dayMonth": "d MMM",
+        "weekday": "ddd",
+        "weekdayLong": "dddd",
+        "time": "HH:mm",
+        "hourOnly": "HH",
+        "month": "MMM"
+      }
+    },
+    {
+      "code": "nl-NL",
+      "name": "Dutch",
+      "nativeName": "Nederlands",
+      "fallbackPrefixes": [
+        "nl"
+      ],
+      "direction": "ltr",
+      "zeroLetterSpacing": false,
+      "culture": "nl-NL",
+      "dateFormats": {
+        "longDate": "dddd d MMMM",
+        "weekdayDate": "ddd d MMM",
+        "fullDate": "ddd d MMM yyyy",
+        "dayMonth": "d MMM",
+        "weekday": "ddd",
+        "weekdayLong": "dddd",
+        "time": "HH:mm",
+        "hourOnly": "HH",
+        "month": "MMM"
+      }
+    },
+    {
+      "code": "sv-SE",
+      "name": "Swedish",
+      "nativeName": "Svenska",
+      "fallbackPrefixes": [
+        "sv"
+      ],
+      "direction": "ltr",
+      "zeroLetterSpacing": false,
+      "culture": "sv-SE",
+      "dateFormats": {
+        "longDate": "dddd d MMMM",
+        "weekdayDate": "ddd d MMM",
+        "fullDate": "ddd d MMM yyyy",
+        "dayMonth": "d MMM",
+        "weekday": "ddd",
+        "weekdayLong": "dddd",
+        "time": "HH:mm",
+        "hourOnly": "HH",
+        "month": "MMM"
+      }
+    },
+    {
+      "code": "nb-NO",
+      "name": "Norwegian (Bokmål)",
+      "nativeName": "Norsk (Bokmål)",
+      "fallbackPrefixes": [
+        "nb",
+        "no"
+      ],
+      "direction": "ltr",
+      "zeroLetterSpacing": false,
+      "culture": "nb-NO",
+      "dateFormats": {
+        "longDate": "dddd d. MMMM",
+        "weekdayDate": "ddd d. MMM",
+        "fullDate": "ddd d. MMM yyyy",
+        "dayMonth": "d. MMM",
+        "weekday": "ddd",
+        "weekdayLong": "dddd",
+        "time": "HH:mm",
+        "hourOnly": "HH",
+        "month": "MMM"
+      }
+    },
+    {
+      "code": "da-DK",
+      "name": "Danish",
+      "nativeName": "Dansk",
+      "fallbackPrefixes": [
+        "da"
+      ],
+      "direction": "ltr",
+      "zeroLetterSpacing": false,
+      "culture": "da-DK",
+      "dateFormats": {
+        "longDate": "dddd 'den' d. MMMM",
+        "weekdayDate": "ddd d. MMM",
+        "fullDate": "ddd d. MMM yyyy",
+        "dayMonth": "d. MMM",
+        "weekday": "ddd",
+        "weekdayLong": "dddd",
+        "time": "HH:mm",
+        "hourOnly": "HH",
+        "month": "MMM"
+      }
+    },
+    {
+      "code": "fi-FI",
+      "name": "Finnish",
+      "nativeName": "Suomi",
+      "fallbackPrefixes": [
+        "fi"
+      ],
+      "direction": "ltr",
+      "zeroLetterSpacing": false,
+      "culture": "fi-FI",
+      "dateFormats": {
+        "longDate": "dddd d. MMMM",
+        "weekdayDate": "ddd d. MMM",
+        "fullDate": "ddd d. MMM yyyy",
+        "dayMonth": "d. MMM",
+        "weekday": "ddd",
+        "weekdayLong": "dddd",
+        "time": "H.mm",
+        "hourOnly": "H.00",
+        "month": "MMM"
+      }
+    },
+    {
+      "code": "cs-CZ",
+      "name": "Czech",
+      "nativeName": "Čeština",
+      "fallbackPrefixes": [
+        "cs"
+      ],
+      "direction": "ltr",
+      "zeroLetterSpacing": false,
+      "culture": "cs-CZ",
+      "dateFormats": {
+        "longDate": "dddd d. MMMM",
+        "weekdayDate": "ddd d. MMM",
+        "fullDate": "ddd d. MMM yyyy",
+        "dayMonth": "d. MMM",
+        "weekday": "ddd",
+        "weekdayLong": "dddd",
+        "time": "H:mm",
+        "hourOnly": "H",
+        "month": "MMM"
+      }
+    },
+    {
+      "code": "vi-VN",
+      "name": "Vietnamese",
+      "nativeName": "Tiếng Việt",
+      "fallbackPrefixes": [
+        "vi"
+      ],
+      "direction": "ltr",
+      "zeroLetterSpacing": false,
+      "culture": "vi-VN",
+      "dateFormats": {
+        "longDate": "dddd, d MMMM",
+        "weekdayDate": "ddd, d MMM",
+        "fullDate": "ddd, d MMM yyyy",
+        "dayMonth": "d MMM",
+        "weekday": "ddd",
+        "weekdayLong": "dddd",
+        "time": "HH:mm",
+        "hourOnly": "HH giờ",
+        "month": "MMM"
+      }
+    },
+    {
+      "code": "th-TH",
+      "name": "Thai",
+      "nativeName": "ไทย",
+      "fallbackPrefixes": [
+        "th"
+      ],
+      "direction": "ltr",
+      "zeroLetterSpacing": false,
+      "culture": "th-TH",
+      "dateFormats": {
+        "longDate": "ddddที่ d MMMM",
+        "weekdayDate": "dddที่ d MMM",
+        "fullDate": "dddที่ d MMM yyyy",
+        "dayMonth": "d MMM",
+        "weekday": "ddd",
+        "weekdayLong": "dddd",
+        "time": "HH:mm",
+        "hourOnly": "HH น.",
+        "month": "MMM"
+      }
+    },
+    {
+      "code": "uk-UA",
+      "name": "Ukrainian",
+      "nativeName": "Українська",
+      "fallbackPrefixes": [
+        "uk"
+      ],
+      "direction": "ltr",
+      "zeroLetterSpacing": false,
+      "culture": "uk-UA",
+      "dateFormats": {
+        "longDate": "d MMMM, dddd",
+        "weekdayDate": "ddd, d MMM",
+        "fullDate": "ddd, d MMM yyyy",
+        "dayMonth": "d MMM",
+        "weekday": "ddd",
+        "weekdayLong": "dddd",
+        "time": "HH:mm",
+        "hourOnly": "HH",
+        "month": "MMM"
+      }
+    },
+    {
+      "code": "ro-RO",
+      "name": "Romanian",
+      "nativeName": "Română",
+      "fallbackPrefixes": [
+        "ro"
+      ],
+      "direction": "ltr",
+      "zeroLetterSpacing": false,
+      "culture": "ro-RO",
+      "dateFormats": {
+        "longDate": "dddd, d MMMM",
+        "weekdayDate": "ddd, d MMM",
+        "fullDate": "ddd, d MMM yyyy",
+        "dayMonth": "d MMM",
+        "weekday": "ddd",
+        "weekdayLong": "dddd",
+        "time": "HH:mm",
+        "hourOnly": "HH",
+        "month": "MMM"
+      }
+    },
+    {
+      "code": "hu-HU",
+      "name": "Hungarian",
+      "nativeName": "Magyar",
+      "fallbackPrefixes": [
+        "hu"
+      ],
+      "direction": "ltr",
+      "zeroLetterSpacing": false,
+      "culture": "hu-HU",
+      "dateFormats": {
+        "longDate": "MMMM d., dddd",
+        "weekdayDate": "MMM d., ddd",
+        "fullDate": "MMM d., yyyy ddd",
+        "dayMonth": "MMM d.",
+        "weekday": "ddd",
+        "weekdayLong": "dddd",
+        "time": "H:mm",
+        "hourOnly": "H óra",
+        "month": "MMM"
+      }
+    }
+  ]
+}

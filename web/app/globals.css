@@ -1,0 +1,331 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* ---- Palettes ---------------------------------------------------------------------------- */
+
+/* Light: cream stock and green ink, the printed poster. Dark: the same page after the lights go
+   out — a deep forest canvas, warm cream type, and the accents lifted a little so they still
+   carry on a dark ground. Everything downstream reads these variables. */
+:root {
+  color-scheme: light;
+  --paper-rgb: 255 242 214;
+  --paper-deep-rgb: 247 231 196;
+  --ink-rgb: 22 59 54;
+  --ink-soft-rgb: 43 79 71;
+  --muted-rgb: 91 109 92;
+  --orange-rgb: 246 87 45;
+  --red-rgb: 217 62 38;
+  --leaf-rgb: 184 205 73;
+  --sun-rgb: 255 207 74;
+  --blush-rgb: 245 182 191;
+  --ink-accent-rgb: 255 207 74;
+  --twig-rgb: 22 59 54;
+  --bird-a: #3d7058;
+  --bird-b: #8fc19a;
+  --bird-beak: #f6572d;
+  --halo: rgba(255, 242, 214, 0.9);
+}
+
+.dark {
+  color-scheme: dark;
+  --paper-rgb: 12 32 28;
+  --paper-deep-rgb: 18 44 38;
+  --ink-rgb: 244 233 208;
+  --ink-soft-rgb: 214 208 184;
+  --muted-rgb: 158 174 158;
+  --orange-rgb: 255 122 74;
+  --red-rgb: 233 96 66;
+  --leaf-rgb: 199 220 92;
+  --sun-rgb: 255 214 92;
+  --blush-rgb: 240 152 168;
+  --ink-accent-rgb: 168 57 31;
+  --twig-rgb: 196 220 190;
+  --bird-a: #7fc0a0;
+  --bird-b: #b9e3c2;
+  --bird-beak: #ff8a5f;
+  --halo: rgba(12, 32, 28, 0.9);
+}
+
+/* Warm paper stock: a faint grain and two soft washes so the page reads as printed rather than as
+   a flat colour. The grain rides along with the page instead of being a fixed blended layer — a
+   full-screen multiply layer forces the compositor to re-blend on every scroll. */
+body {
+  background-color: rgb(var(--paper-rgb));
+  background-image:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)' opacity='0.05'/%3E%3C/svg%3E"),
+    radial-gradient(120% 80% at 12% -10%, rgb(var(--orange-rgb) / 0.08), transparent 60%),
+    radial-gradient(90% 70% at 88% 0%, rgb(var(--leaf-rgb) / 0.14), transparent 65%);
+}
+
+::selection {
+  background: rgb(var(--sun-rgb));
+  color: #163b36;
+}
+
+:focus-visible {
+  outline: 3px solid rgb(var(--orange-rgb));
+  outline-offset: 3px;
+  border-radius: 6px;
+}
+
+/* ---- Poster type ------------------------------------------------------------------------- */
+
+/* The display face is drawn once, in ink, with a hard offset block behind it — the way the poster
+   sets its headline. Kept as a utility so headings stay plain h2/p in the markup. */
+.display-shadow {
+  text-shadow: 3px 3px 0 rgb(var(--ink-rgb));
+}
+
+@media (min-width: 768px) {
+  .display-shadow {
+    text-shadow: 4px 5px 0 rgb(var(--ink-rgb));
+  }
+}
+
+/* ---- Marquee ----------------------------------------------------------------------------- */
+
+.marquee {
+  display: flex;
+  width: max-content;
+  animation: marquee 38s linear infinite;
+}
+
+@keyframes marquee {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(-50%);
+  }
+}
+
+/* ---- The forest -------------------------------------------------------------------------- */
+
+/* Every piece of the scene casts the same shadow: a cream rim light and a soft drop, which is what
+   lets brown branches sit on a cream page without going flat. */
+.branch-shadow {
+  filter: drop-shadow(rgba(255, 242, 214, 0.55) 0 0 1px) drop-shadow(rgba(22, 59, 54, 0.16) 2px 4px);
+}
+
+.dark .branch-shadow {
+  filter: drop-shadow(rgba(12, 32, 28, 0.6) 0 0 1px) drop-shadow(rgba(0, 0, 0, 0.4) 3px 5px);
+}
+
+/* Branches sway from the edge they grow out of, never in step: three tempos per side, each with a
+   negative delay so they are already mid-sway on load. */
+.branch-left-a {
+  transform-origin: 0 center;
+  animation: branch-sway-left-slow 9.5s ease-in-out 0s infinite;
+}
+
+.branch-left-b {
+  transform-origin: 0 center;
+  animation: branch-sway-left-gentle 11.4s ease-in-out -3.2s infinite;
+}
+
+.branch-left-c {
+  transform-origin: 0 center;
+  animation: branch-sway-left-slow 13.2s ease-in-out -6.1s infinite;
+}
+
+.branch-right-a {
+  transform-origin: 100% center;
+  animation: branch-sway-right-slow 10.2s ease-in-out -1.8s infinite;
+}
+
+.branch-right-b {
+  transform-origin: 100% center;
+  animation: branch-sway-right-gentle 12.1s ease-in-out -4.7s infinite;
+}
+
+.branch-right-c {
+  transform-origin: 100% center;
+  animation: branch-sway-right-slow 13.8s ease-in-out -7.4s infinite;
+}
+
+@keyframes branch-sway-left-slow {
+  0%,
+  100% {
+    transform: rotate(0deg) translateY(0);
+  }
+  35% {
+    transform: rotate(1.35deg) translateY(2px);
+  }
+  70% {
+    transform: rotate(-1.05deg) translateY(-1.5px);
+  }
+}
+
+@keyframes branch-sway-left-gentle {
+  0%,
+  100% {
+    transform: rotate(-0.4deg) translateY(0);
+  }
+  50% {
+    transform: rotate(1.5deg) translateY(2.5px);
+  }
+}
+
+@keyframes branch-sway-right-slow {
+  0%,
+  100% {
+    transform: rotate(0deg) translateY(0);
+  }
+  40% {
+    transform: rotate(-1.4deg) translateY(2px);
+  }
+  75% {
+    transform: rotate(1.05deg) translateY(-1.5px);
+  }
+}
+
+@keyframes branch-sway-right-gentle {
+  0%,
+  100% {
+    transform: rotate(0.4deg) translateY(0);
+  }
+  50% {
+    transform: rotate(-1.55deg) translateY(2.5px);
+  }
+}
+
+/* Ambient leaves drift down the viewport the whole time, on their own clocks, each drifting a
+   little to one side as it turns. */
+.leaf {
+  animation-name: leaf-fall;
+  animation-timing-function: linear;
+  animation-iteration-count: infinite;
+  will-change: transform, opacity;
+}
+
+@keyframes leaf-fall {
+  0% {
+    transform: translate3d(0, -10vh, 0) rotate(0deg);
+    opacity: 0;
+  }
+  10% {
+    opacity: 0.92;
+  }
+  50% {
+    transform: translate3d(calc(18px * var(--drift, 1)), 52vh, 0) rotate(190deg);
+  }
+  90% {
+    opacity: 0.75;
+  }
+  100% {
+    transform: translate3d(calc(-12px * var(--drift, 1)), 104vh, 0) rotate(370deg);
+    opacity: 0;
+  }
+}
+
+/* A branch that has just been landed on or left shakes itself out. */
+@keyframes branch-rustle {
+  0% {
+    transform: rotate(0deg);
+  }
+  20% {
+    transform: rotate(2.6deg);
+  }
+  45% {
+    transform: rotate(-1.9deg);
+  }
+  70% {
+    transform: rotate(1.1deg);
+  }
+  100% {
+    transform: rotate(0deg);
+  }
+}
+
+/* The little note that floats off a bird when it sings. */
+.chirp-note {
+  animation: chirp-float 1.35s ease-out forwards;
+}
+
+@keyframes chirp-float {
+  0% {
+    opacity: 0;
+    transform: translateY(4px) scale(0.75) rotate(-8deg);
+  }
+  25% {
+    opacity: 1;
+    transform: translate(5px, -8px) scale(1.05) rotate(6deg);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(12px, -26px) scale(0.92) rotate(-6deg);
+  }
+}
+
+/* Paused: branches hold their sway, and the flock stops where it is. */
+.branch-paused {
+  animation-play-state: paused !important;
+}
+
+/* ---- Story steps ------------------------------------------------------------------------- */
+
+.reveal {
+  opacity: 1;
+}
+
+@supports (animation-timeline: view()) {
+  .reveal {
+    animation: reveal-up linear both;
+    animation-timeline: view();
+    animation-range: entry 8% cover 34%;
+  }
+}
+
+@keyframes reveal-up {
+  from {
+    opacity: 0;
+    transform: translateY(26px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .marquee,
+  .leaf,
+  .branch-left-a,
+  .branch-left-b,
+  .branch-left-c,
+  .branch-right-a,
+  .branch-right-b,
+  .branch-right-c {
+    animation: none !important;
+  }
+
+  @supports (animation-timeline: view()) {
+    .reveal {
+      animation: none;
+    }
+  }
+}
+
+/* ---- Stickers ---------------------------------------------------------------------------- */
+
+/* A pastel card that sits on the page like a cut-out: solid ink edge, a hard shadow, a touch of
+   rotation applied inline per card. */
+.sticker-card {
+  border: 2px solid rgb(var(--ink-rgb));
+  border-radius: 18px;
+  box-shadow: 4px 4px 0 rgb(var(--ink-rgb));
+}
+
+.sticker-card:hover {
+  box-shadow: 7px 7px 0 rgb(var(--ink-rgb));
+}
+
+/* Dotted rules used to separate editorial columns. */
+.rule-dots {
+  background-image: radial-gradient(circle, rgb(var(--ink-rgb)) 1px, transparent 1px);
+  background-size: 8px 8px;
+  background-repeat: repeat-x;
+  height: 4px;
+  opacity: 0.35;
+}

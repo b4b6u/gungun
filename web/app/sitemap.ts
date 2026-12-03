@@ -1,0 +1,32 @@
+import type { MetadataRoute } from "next";
+
+const SITE_URL = "https://getgungun.pages.dev";
+
+export default function sitemap(): MetadataRoute.Sitemap {
+  return [
+    {
+      url: `${SITE_URL}/`,
+      lastModified: "2026-11-29",
+      changeFrequency: "monthly",
+      priority: 1
+    },
+    {
+      url: `${SITE_URL}/download-steps`,
+      lastModified: "2026-11-29",
+      changeFrequency: "monthly",
+      priority: 0.8
+    },
+    {
+      url: `${SITE_URL}/privacy`,
+      lastModified: "2026-11-29",
+      changeFrequency: "yearly",
+      priority: 0.3
+    },
+    {
+      url: `${SITE_URL}/licence`,
+      lastModified: "2026-11-29",
+      changeFrequency: "yearly",
+      priority: 0.3
+    }
+  ];
+}

@@ -1,0 +1,52 @@
+# Build output
+bin/
+obj/
+build/
+*.user
+*.suo
+.vs/
+
+# Project-local .NET SDK (installed for compilation, not source)
+.dotnet/
+dotnet-install.ps1
+.dotnet-install.log
+
+# Signing material: never commit a private key or its certificate export
+*.pfx
+*.cer
+*.pvk
+
+# Generated release artifacts (signed zips, hashes)
+dist/
+TestResults/
+
+# Local scratch space, tool checkouts and attachments, never source
+.scratch/
+.bisect/
+.cloud-attachments/
+
+# Local databases, keys and logs (the app writes these to %LOCALAPPDATA%, never to the repo)
+*.db
+*.db-shm
+*.db-wal
+*.log
+crashlog.txt
+gungun.log
+settings.json
+reminders.json
+calendar-auth.bin
+db.key
+.dotnet/
+
+# Local screenshots and QA artefacts
+qa_screenshots/
+docs/local/
+BUG_REPORT.md
+
+# Editor / OS noise
+.DS_Store
+Thumbs.db
+*.swp
+
+# Working clone of the private Pro repository (b4b6u/gungun-pro).
+/pro/

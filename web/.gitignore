@@ -1,0 +1,17 @@
+node_modules/
+.next/
+out/
+.env*.local
+.env
+next-env.d.ts
+*.tsbuildinfo
+.DS_Store
+
+# Signed installers are produced by CI and uploaded to the release, never committed here.
+public/downloads/*.msix
+
+# Compiled output for the node --test suite.
+.test-build/
+
+.vercel
+.env*
