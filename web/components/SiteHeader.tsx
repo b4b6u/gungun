@@ -29,16 +29,22 @@ export default function SiteHeader() {
 
         <nav
           aria-label="Sections"
-          className="hidden items-center gap-7 text-[11px] font-medium uppercase tracking-[0.16em] md:flex"
+          className="hidden items-center gap-6 text-[11px] font-medium uppercase tracking-[0.16em] md:flex"
         >
           <Link className="transition-colors hover:text-orange" href="/#workspace">
             Workspace
           </Link>
+          <Link className="transition-colors hover:text-orange" href="/features">
+            Features
+          </Link>
           <Link className="transition-colors hover:text-orange" href="/#install">
             Install
           </Link>
-          <Link className="transition-colors hover:text-orange" href="/download-steps">
-            The prompt
+          <Link className="transition-colors hover:text-orange" href="/how-to">
+            How-to
+          </Link>
+          <Link className="transition-colors hover:text-orange" href="/changelog">
+            Changelog
           </Link>
         </nav>
 
