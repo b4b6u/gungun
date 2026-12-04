@@ -6,6 +6,7 @@
 
 import Image from "next/image";
 import AppDemo from "../components/AppDemo";
+import CopyCommand from "../components/CopyCommand";
 import SiteFooter from "../components/SiteFooter";
 import SiteHeader from "../components/SiteHeader";
 import TouchpadDemo from "../components/TouchpadDemo";
@@ -661,12 +662,10 @@ export default function Home() {
                 <li>Nothing else — the .NET runtime and Windows App SDK travel inside.</li>
                 <li>No account, no card, no trial clock.</li>
               </ul>
-              <p className="m-0 mt-5 border-t-2 border-paper/20 pt-4 text-[13px] leading-relaxed text-paper/70">
-                Prefer to build it yourself? The source needs the .NET 8 SDK:{" "}
-                <code className="mt-2 block overflow-x-auto rounded bg-black/40 px-3 py-2 font-mono text-[12px] text-paper/90">
-                  dotnet build Gungun/Gungun.csproj -c Release
-                </code>
-              </p>
+              <div className="m-0 mt-5 border-t-2 border-paper/20 pt-4 text-[13px] leading-relaxed text-paper/70">
+                <p className="m-0">Prefer to build it yourself? The source needs the .NET 8 SDK:</p>
+                <CopyCommand command="dotnet build Gungun/Gungun.csproj -c Release" label="Copy build command" />
+              </div>
             </div>
           </div>
         </section>

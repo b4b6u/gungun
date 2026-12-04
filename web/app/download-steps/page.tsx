@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import CopyCommand from "../../components/CopyCommand";
 import SiteFooter from "../../components/SiteFooter";
 import SiteHeader from "../../components/SiteHeader";
 
@@ -276,9 +277,7 @@ export default function DownloadStepsPage() {
                   <p className="m-0 mt-3 text-[12.5px] leading-relaxed text-muted">{check.after}</p>
                 ) : null}
                 {"command" in check && check.command ? (
-                  <code className="mt-3 block overflow-x-auto rounded border-2 border-ink bg-ink px-2.5 py-2 font-mono text-[11.5px] text-paper">
-                    {check.command}
-                  </code>
+                  <CopyCommand command={check.command} label="Copy command" />
                 ) : null}
               </li>
             ))}
