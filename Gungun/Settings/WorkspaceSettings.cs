@@ -101,6 +101,13 @@ public sealed class WorkspaceSettings
     /// <summary>Whether the monochrome level pill is drawn in the idle notch.</summary>
     public bool TouchpadHud { get; set; } = true;
 
+    /// <summary>
+    /// True once the first-run workspace has been written, or deliberately skipped because this
+    /// profile already had tasks. It outlives <see cref="Reset"/>, so clearing the starter rows is
+    /// a decision the app remembers instead of one it undoes on the next launch.
+    /// </summary>
+    public bool FirstRunSeeded { get; set; }
+
     /// <summary>Whether the collapsed notch pill is shown. Off keeps Gungun entirely hidden.</summary>
     public bool ShowPill { get; set; } = true;
 

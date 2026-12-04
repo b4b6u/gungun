@@ -63,6 +63,7 @@
     <Compile Include="..\..\Gungun\Services\Tasks\RecurrenceSpawn.cs" Link="Source\RecurrenceSpawn.cs" />
     <Compile Include="..\..\Gungun\Services\Tasks\FocusBlocks.cs" Link="Source\FocusBlocks.cs" />
     <Compile Include="..\..\Gungun\Data\Entities\TaskPriority.cs" Link="Source\TaskPriority.cs" />
+    <Compile Include="..\..\Gungun\Data\FirstRunSeed.cs" Link="Source\FirstRunSeed.cs" />
     <Compile Include="..\..\Gungun\Services\Layout\CardSizing.cs" Link="Source\CardSizing.cs" />
     <Compile Include="..\..\Gungun\Services\Layout\NotchSilhouette.cs" Link="Source\NotchSilhouette.cs" />
     <Compile Include="..\..\Gungun\Services\Startup\StartupCommand.cs" Link="Source\StartupCommand.cs" />

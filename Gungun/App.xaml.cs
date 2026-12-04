@@ -77,6 +77,13 @@ public partial class App : Application
                 // half-built view model does with rows arriving mid-layout.
                 DemoWorkspace.SeedAsync(new WorkspaceRepository()).GetAwaiter().GetResult();
             }
+            else
+            {
+                // A brand-new profile opens on a welcome rather than four empty cards. Written
+                // before the window exists for the same reason the demo is: rows arriving while the
+                // shell binds its list are a crash, and first launch is the worst place to test that.
+                SeedFirstRunWorkspace(startup);
+            }
 
             _window = new MainWindow();
             Shared = _window;
@@ -109,6 +116,42 @@ public partial class App : Application
         {
             AppLogger.Log("Gungun failed to start", ex);
             Exit();
+        }
+    }
+
+    /// <summary>
+    /// Writes the starter tasks and note for a profile that has never had them, and records that
+    /// the decision was made so it is not made again. Nothing here may throw: a seed that fails is
+    /// a log line, and the workspace simply opens empty as it used to.
+    /// </summary>
+    private static void SeedFirstRunWorkspace(WorkspaceSettings settings)
+    {
+        try
+        {
+            var result = FirstRunSeed
+                .ApplyAsync(new WorkspaceFirstRunStore(new WorkspaceRepository()), settings.FirstRunSeeded)
+                .GetAwaiter()
+                .GetResult();
+
+            if (result.Seeded)
+            {
+                AppLogger.Log("Seeded the first-run workspace: two starter tasks and the starter note.");
+            }
+
+            if (!result.MarkSeeded)
+            {
+                return;
+            }
+
+            settings.FirstRunSeeded = true;
+            if (!new SettingsStore().TrySave(settings))
+            {
+                AppLogger.Log("The first-run seed could not be recorded in settings.json.");
+            }
+        }
+        catch (Exception ex)
+        {
+            AppLogger.Log("The first-run workspace could not be seeded", ex);
         }
     }
 
