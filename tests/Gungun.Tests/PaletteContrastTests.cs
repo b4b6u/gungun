@@ -19,10 +19,10 @@ public sealed class PaletteContrastTests
             Rgb.FromBytes(0x10, 0x10, 0x11),
             new[]
             {
-                Rgb.FromBytes(0x8D, 0xBA, 0x98),
-                Rgb.FromBytes(0xA3, 0x9C, 0xD0),
-                Rgb.FromBytes(0xD2, 0xCA, 0x72),
-                Rgb.FromBytes(0x8C, 0xB1, 0xCD),
+                Rgb.FromBytes(0x9C, 0xC3, 0xA6),
+                Rgb.FromBytes(0xB8, 0xA9, 0xE0),
+                Rgb.FromBytes(0xDF, 0xDC, 0x7A),
+                Rgb.FromBytes(0x9C, 0xC1, 0xDF),
             }),
         new(
             "Graphite",

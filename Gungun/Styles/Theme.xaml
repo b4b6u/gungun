@@ -20,26 +20,26 @@
          ========================================================================== -->
     <LinearGradientBrush x:Key="GungunMintCardBrush" StartPoint="0.5,0" EndPoint="0.5,1">
         <GradientStop Color="#14FFFFFF" Offset="0" />
-        <GradientStop Color="#FF8DBA98" Offset="0.008" />
-        <GradientStop Color="#FF8DBA98" Offset="0.992" />
+        <GradientStop Color="#FF9CC3A6" Offset="0.008" />
+        <GradientStop Color="#FF9CC3A6" Offset="0.992" />
         <GradientStop Color="#12FFFFFF" Offset="1" />
     </LinearGradientBrush>
     <LinearGradientBrush x:Key="GungunLilacCardBrush" StartPoint="0.5,0" EndPoint="0.5,1">
         <GradientStop Color="#14FFFFFF" Offset="0" />
-        <GradientStop Color="#FFA39CD0" Offset="0.008" />
-        <GradientStop Color="#FFA39CD0" Offset="0.992" />
+        <GradientStop Color="#FFB8A9E0" Offset="0.008" />
+        <GradientStop Color="#FFB8A9E0" Offset="0.992" />
         <GradientStop Color="#12FFFFFF" Offset="1" />
     </LinearGradientBrush>
     <LinearGradientBrush x:Key="GungunButterCardBrush" StartPoint="0.5,0" EndPoint="0.5,1">
         <GradientStop Color="#14FFFFFF" Offset="0" />
-        <GradientStop Color="#FFD2CA72" Offset="0.008" />
-        <GradientStop Color="#FFD2CA72" Offset="0.992" />
+        <GradientStop Color="#FFDFDC7A" Offset="0.008" />
+        <GradientStop Color="#FFDFDC7A" Offset="0.992" />
         <GradientStop Color="#12FFFFFF" Offset="1" />
     </LinearGradientBrush>
     <LinearGradientBrush x:Key="GungunSkyCardBrush" StartPoint="0.5,0" EndPoint="0.5,1">
         <GradientStop Color="#14FFFFFF" Offset="0" />
-        <GradientStop Color="#FF8CB1CD" Offset="0.008" />
-        <GradientStop Color="#FF8CB1CD" Offset="0.992" />
+        <GradientStop Color="#FF9CC1DF" Offset="0.008" />
+        <GradientStop Color="#FF9CC1DF" Offset="0.992" />
         <GradientStop Color="#12FFFFFF" Offset="1" />
     </LinearGradientBrush>
 
