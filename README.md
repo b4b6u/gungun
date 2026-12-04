@@ -252,7 +252,7 @@ than everyday work lives here, in five cards:
   - **Pointer catchlight** — whether the key light follows the cursor. Off means the glass is
     completely idle: no frame loop is attached while the pointer is still.
   - **Palette** — five palettes, each with its four card colours as swatches: **Glass** (the shipped
-    look: mist blue, warm apricot, warm sand and muted lavender on a near-black shell),
+    look: sage green, soft lavender, warm pale yellow and soft sky blue on a near-black shell),
     **Graphite** (grey on grey), **Meadow** (greener), **Sunset** (warm) and **Midnight** (dark
     cards, light ink, for a dim room). Choosing one repaints both windows immediately and is
     remembered.
@@ -457,15 +457,16 @@ four-stop gradient: bright top edge, body, body, a faint bounce off the bottom),
 that keeps light ink legible over any wallpaper, and a procedural grain at 3.5%. **Solid paper**
 drops the frost and the veil, makes the fill opaque and doubles the grain to 7.5%.
 
-| Card | Glass (shipped) | Graphite | Warm tint, solid paper |
-| --- | --- | --- | --- |
-| Tasks | `rgba(140,175,225,0.22)` mist blue | `#2F3A38` | `#8CAFE1` |
-| Focus timer | `rgba(232,165,130,0.22)` warm apricot | `#3E3442` | `#E8A582` |
-| Notepad | `rgba(220,210,190,0.20)` warm sand | `#453C24` | `#DCD2BE` |
-| Events / Customize / Today's shape | `rgba(185,160,230,0.22)` muted lavender | `#2C3545` | `#B9A0E6` |
+| Card | Glass (shipped) | Graphite |
+| --- | --- | --- |
+| Tasks | `#9CC3A6` sage green | `#2F3A38` |
+| Focus timer | `#B8A9E0` soft lavender | `#3E3442` |
+| Notepad | `#DFDC7A` warm pale yellow | `#453C24` |
+| Events / Customize / Today's shape | `#9CC1DF` soft sky blue | `#2C3545` |
 
-Glass has no fixed card colour: what the card looks like depends on what is behind it, which is the
-point. The numbers above are the tints mixed into the shell, before the backdrop and the veil. See
+In the shipping Glass palette the four cards carry their opaque hexes in Liquid mode; the frosted
+shell backdrop, specular rim and catchlight still keep them reading as glass rather than flat paper.
+See
 [`docs/GLASS.md`](docs/GLASS.md) for the optic model, the shader, and the one part of it Windows
 will not let anyone run.
 
@@ -488,7 +489,7 @@ further.
 
 ### Themes
 
-The shipped palette is **Glass**: near-black shell, the four tints above, light ink, and a single
+The shipped palette is **Glass**: near-black shell, the four hexes above, dark ink, and a single
 violet thread for progress and brand. Four more are offered in Settings › Appearance: **Graphite**
 (grey on grey), **Meadow** (greener cards, mossy brand), **Sunset** (warm cards, browned ink) and
 **Midnight** (dark cards with light ink for a dim room). The pastel **Paper** set that shipped
