@@ -102,12 +102,33 @@ if (-not (Test-Path $setup)) { throw "Expected $setup to exist" }
 # with the installer's own name in the line so a combined SHA256SUMS file would still parse.
 $hash = (Get-FileHash $setup -Algorithm SHA256).Hash
 $sidecar = "$setup.sha256"
-Set-Content -Path $sidecar -Value ("{0}  {1}" -f $hash, (Split-Path $setup -Leaf)) -Encoding ascii
+# Written as LF, not CRLF: `Set-Content -Encoding ascii` ends the line with \r\n, which makes GNU
+# `sha256sum -c` read the file name with a trailing carriage return and fail to open it. The app's
+# own parser trims, so it never noticed; anyone verifying by hand did.
+[IO.File]::WriteAllText($sidecar, ("{0}  {1}`n" -f $hash, (Split-Path $setup -Leaf)), [Text.UTF8Encoding]::new($false))
+
+# The site, the release notes and the download redirect all point at the version-less alias
+# `releases/latest/download/Gungun-Setup.exe`. If the packaging step forgets to refresh it, `latest`
+# keeps serving the previous release's bytes under this version's number — and nothing downstream
+# can tell, because the versioned file is correct. So the alias is built here, checked against the
+# versioned installer, and given its own sidecar.
+$alias = Join-Path $dist 'Gungun-Setup.exe'
+Copy-Item $setup $alias -Force
+
+$aliasHash = (Get-FileHash $alias -Algorithm SHA256).Hash
+if ($aliasHash -ne $hash) {
+    throw "The version-less alias does not match $setup ($aliasHash vs $hash)."
+}
+
+$aliasSidecar = "$alias.sha256"
+[IO.File]::WriteAllText($aliasSidecar, ("{0}  {1}`n" -f $aliasHash, (Split-Path $alias -Leaf)), [Text.UTF8Encoding]::new($false))
 
 Write-Output ''
 Write-Output ("setup     : {0}" -f $setup)
 Write-Output ("size      : {0:N1} MB" -f ((Get-Item $setup).Length / 1MB))
 Write-Output ("sha256    : {0}" -f $hash)
 Write-Output ("checksum  : {0}" -f $sidecar)
+Write-Output ("alias     : {0}" -f $alias)
+Write-Output ("checksum  : {0}" -f $aliasSidecar)
 Write-Output ''
 Write-Output "Installs per user to %LOCALAPPDATA%\Programs\Gungun — no administrator rights, no certificate."
