@@ -11,12 +11,25 @@ export const metadata: Metadata = {
     title: "Gungun — your day, perfectly anchored",
     description:
       "Tasks, focus timer, notepad and calendar in a Windows overlay that never steals focus.",
-    url: "https://getgungun.pages.dev",
+    url: "https://getgungun.pages.dev/",
     siteName: "Gungun",
-    images: [{ url: "/og-image.png", width: 1200, height: 630, alt: "Gungun for Windows" }],
-    type: "website"
+    type: "website",
+    images: [
+      {
+        url: "/og-image.png",
+        width: 1200,
+        height: 630,
+        alt: "Gungun — your day, perfectly anchored"
+      }
+    ]
   },
-  twitter: { card: "summary_large_image", images: ["/og-image.png"] },
+  twitter: {
+    card: "summary_large_image",
+    title: "Gungun — your day, perfectly anchored",
+    description:
+      "Tasks, focus timer, notepad and calendar in a Windows overlay that never steals focus.",
+    images: ["/og-image.png"]
+  },
   manifest: "/manifest.webmanifest",
   icons: {
     icon: [
