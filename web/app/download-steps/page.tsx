@@ -3,13 +3,15 @@ import Link from "next/link";
 import CopyCommand from "../../components/CopyCommand";
 import SiteFooter from "../../components/SiteFooter";
 import SiteHeader from "../../components/SiteHeader";
+import { pageMetadata } from "../../lib/metadata";
 
-export const metadata: Metadata = {
+export const metadata: Metadata = pageMetadata({
   title: "Installing Gungun — one extra click, explained",
   description:
     "Windows will ask whether you trust Gungun the first time you install it. Here is what that prompt means, why it appears, and the two clicks that get past it.",
-  alternates: { canonical: "/download-steps" }
-};
+  path: "/download-steps",
+  type: "article"
+});
 
 /**
  * A stable alias GitHub keeps pointing at the newest release that contains it, so this link survives

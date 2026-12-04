@@ -61,18 +61,23 @@ security headers live in `web/public/_headers` and the `/download` → latest re
 `web/public/_redirects` — both are copied into `out/` verbatim, because a static export cannot run
 Next.js `headers()`, `redirects()` or `rewrites()`.
 
-The canonical host lives in `web/app/layout.tsx` (`metadataBase`) and in `web/app/robots.ts` +
-`web/app/sitemap.ts`. Change all three together when the domain changes — they generate the absolute
-URLs that crawlers and link previews follow.
+The canonical host is written once, as `SITE_URL` in `web/lib/site.ts` (read from the `SITE_URL`
+environment variable at build time, falling back to the Pages project). `metadataBase`, every
+canonical, `robots.txt` and `sitemap.xml` all read it, so a domain change is one edit. Each page's
+title, description, canonical and link-preview card come from `web/lib/metadata.ts`
+(`pageMetadata()`), and `npm run build` finishes with `web/scripts/verify-metadata.mjs`, which fails
+the export if any page is missing `og:image`, `twitter:image` or `twitter:card`.
 
 Screenshots in `web/public/docs/` are copies of `docs/*.png`; recopy them after re-shooting the app.
-The favicon set, the PWA icons, `manifest.webmanifest` and `og-image.png` live in `web/public/` and
-are generated from `docs/logo-source.png`. `docs/og-card.html` is the 1200 × 630 link-preview card;
-re-render it after changing the copy, writing straight into the app:
+The favicon set, the PWA icons, `manifest.webmanifest` and the link-preview card live in
+`web/public/` and are generated from `docs/logo-source.png`. `docs/og-card.html` is the 1200 × 630
+card; re-render it after changing the copy, writing straight into the app under a **new dated file
+name** and pointing `OG_IMAGE` in `web/lib/site.ts` at it — Facebook, X and LinkedIn cache an image
+by URL for weeks, so overwriting the old path leaves the old card showing:
 
 ```bash
 msedge --headless=new --window-size=1200,630 --force-device-scale-factor=1 \
-  --screenshot=web/public/og-image.png docs/og-card.html
+  --screenshot=web/public/og-image-2027-01.png docs/og-card.html
 ```
 
 ---

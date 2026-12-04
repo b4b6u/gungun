@@ -1,29 +1,23 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import "./globals.css";
 import ForestJourney from "../components/ForestJourney";
-import { OG_IMAGE } from "../lib/site";
+import { pageMetadata } from "../lib/metadata";
+import { SITE_URL } from "../lib/site";
 
+/**
+ * The site-wide defaults: every absolute URL is resolved against `metadataBase`, and the title,
+ * description, canonical and link-preview card come from the same helper the pages use, so the
+ * home page and a subpage cannot disagree about the house style. Pages that export their own
+ * metadata override this object wholesale — see `lib/metadata.ts`.
+ */
 export const metadata: Metadata = {
-  metadataBase: new URL("https://getgungun.pages.dev"),
-  title: "Gungun — your day, perfectly anchored",
-  description:
-    "A top-anchored workspace for Windows: tasks, a focus timer, a scratchpad and today's calendar drop out of the notch. Free.",
-  openGraph: {
+  metadataBase: new URL(SITE_URL),
+  ...pageMetadata({
     title: "Gungun — your day, perfectly anchored",
     description:
-      "Tasks, focus timer, notepad and calendar in a Windows overlay that never steals focus.",
-    url: "https://getgungun.pages.dev/",
-    siteName: "Gungun",
-    type: "website",
-    images: [OG_IMAGE]
-  },
-  twitter: {
-    card: "summary_large_image",
-    title: "Gungun — your day, perfectly anchored",
-    description:
-      "Tasks, focus timer, notepad and calendar in a Windows overlay that never steals focus.",
-    images: [OG_IMAGE.url]
-  },
+      "A top-anchored workspace for Windows: tasks, a focus timer, a scratchpad and today's calendar drop out of the notch. Free.",
+    path: "/"
+  }),
   manifest: "/manifest.webmanifest",
   icons: {
     icon: [
@@ -33,6 +27,18 @@ export const metadata: Metadata = {
     ],
     apple: { url: "/apple-touch-icon.png", sizes: "180x180" }
   }
+};
+
+/**
+ * `themeColor` is a viewport concern: Next 14 warns and silently drops it inside `metadata`. Two
+ * values so the browser chrome follows whichever palette the page is already painting — the cream
+ * poster or the forest dark — matching `--paper-rgb` in globals.css.
+ */
+export const viewport: Viewport = {
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#fff2d6" },
+    { media: "(prefers-color-scheme: dark)", color: "#0c201c" }
+  ]
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {

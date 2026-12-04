@@ -9,8 +9,7 @@ import CopyCommand from "../components/CopyCommand";
 import SiteFooter from "../components/SiteFooter";
 import SiteHeader from "../components/SiteHeader";
 import TouchpadDemo from "../components/TouchpadDemo";
-
-const SITE_URL = "https://getgungun.pages.dev";
+import { OG_IMAGE, SITE_URL } from "../lib/site";
 
 /** Same SoftwareApplication block the standalone page carried, minus the placeholder repo link. */
 const STRUCTURED_DATA = {
@@ -33,7 +32,7 @@ const STRUCTURED_DATA = {
     priceCurrency: "USD",
     availability: "https://schema.org/InStock"
   },
-  image: `${SITE_URL}/og-image.png`,
+  image: `${SITE_URL}${OG_IMAGE.url}`,
   screenshot: [
     `${SITE_URL}/docs/gungun-expanded.png`,
     `${SITE_URL}/docs/gungun-customize.png`,

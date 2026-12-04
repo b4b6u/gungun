@@ -3,13 +3,15 @@ import type { Metadata } from "next";
 import SiteFooter from "../../components/SiteFooter";
 import SiteHeader from "../../components/SiteHeader";
 import { loadChangelog } from "../../lib/changelog";
+import { pageMetadata } from "../../lib/metadata";
 
-export const metadata: Metadata = {
-  title: "Changelog",
+export const metadata: Metadata = pageMetadata({
+  title: "Changelog — Gungun",
   description:
     "The first public Gungun release: the four-card workspace, its pastel palette, Now Playing, Touchpad Edge-Slide, encrypted local storage and zero telemetry.",
-  alternates: { canonical: "/changelog" }
-};
+  path: "/changelog",
+  type: "article"
+});
 
 function Inline({ text }: { text: string }) {
   const pattern = /(\*\*[^*]+\*\*|`[^`]+`|\[[^\]]+\]\([^)]+\)|<https?:\/\/[^>\s]+>)/g;

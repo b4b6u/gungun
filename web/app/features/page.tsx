@@ -6,32 +6,16 @@ import FeatureExplorer from "../../components/FeatureExplorer";
 import Shot from "../../components/Shot";
 import SiteFooter from "../../components/SiteFooter";
 import SiteHeader from "../../components/SiteHeader";
-import { DOWNLOAD_URL, OG_IMAGE, SITE_URL } from "../../lib/site";
+import { pageMetadata } from "../../lib/metadata";
+import { DOWNLOAD_URL } from "../../lib/site";
 
-export const metadata: Metadata = {
+export const metadata: Metadata = pageMetadata({
   title: "Features — Gungun",
   description:
     "Everything inside Gungun: the non-activating top-edge overlay, productivity cards, the Now Playing transport bar, microphone and camera lamps, local insights, encryption, 32 locales and the silent installer. Free, MIT licensed and local-first for Windows 10 and 11.",
-  alternates: { canonical: `${SITE_URL}/features` },
-  /* A page-level openGraph replaces the layout's object rather than merging into it, so the card
-     has to be named here too — otherwise this preview goes out without an image. */
-  openGraph: {
-    title: "Features — Gungun",
-    description:
-      "Everything inside Gungun: the top-edge shell, cards, Now Playing bar, mic and camera lamps, local insights, privacy architecture, locales and installer.",
-    url: `${SITE_URL}/features`,
-    siteName: "Gungun",
-    type: "website",
-    images: [OG_IMAGE]
-  },
-  twitter: {
-    card: "summary_large_image",
-    title: "Features — Gungun",
-    description:
-      "Everything inside Gungun: the top-edge shell, cards, Now Playing bar, mic and camera lamps, local insights, privacy architecture, locales and installer.",
-    images: [OG_IMAGE.url]
-  }
-};
+  path: "/features",
+  type: "website"
+});
 
 const SHOTS = [
   {
