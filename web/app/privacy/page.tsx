@@ -81,8 +81,9 @@ export default function PrivacyPage() {
             <tr>
               <td>gungun.log</td>
               <td>
-                A diagnostic log the app appends to while it runs. It can include the title of a
-                reminder that fired, so treat it as personal if your event names are.
+                A diagnostic log the app appends to while it runs. Reminder events are written by
+                their local identifier only — never an event title, a task title or note text — so
+                the log can be shared for support without describing your day.
               </td>
             </tr>
           </tbody>

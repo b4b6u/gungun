@@ -81,7 +81,10 @@ public sealed class ReminderScheduler : IDisposable
 
         _reminders.Add(reminder);
         Save();
-        AppLogger.Log($"Reminder armed for \"{reminder.Title}\" at {fireAt:h:mm tt} ({reminder.LeadMinutes} min before the start).");
+        // The identifier, never the subject: a reminder carries the calendar event's title, and a
+        // diagnostic log is not the place for what somebody's day says. The id is enough to follow
+        // one reminder through arm, snooze and dismiss in a support log.
+        AppLogger.Log($"Reminder {reminder.Id} armed at {fireAt:h:mm tt} ({reminder.LeadMinutes} min before the start).");
         return reminder;
     }
 
@@ -102,14 +105,14 @@ public sealed class ReminderScheduler : IDisposable
         reminder.FireAt = DateTimeOffset.Now.Add(delay);
         reminder.Notified = false;
         Save();
-        AppLogger.Log($"Reminder \"{reminder.Title}\" snoozed until {reminder.FireAt:h:mm tt}.");
+        AppLogger.Log($"Reminder {reminder.Id} snoozed until {reminder.FireAt:h:mm tt}.");
     }
 
     public void Dismiss(Reminder reminder)
     {
         _reminders.RemoveAll(r => r.Id == reminder.Id);
         Save();
-        AppLogger.Log($"Reminder \"{reminder.Title}\" dismissed.");
+        AppLogger.Log($"Reminder {reminder.Id} dismissed.");
     }
 
     private void OnTick(DispatcherQueueTimer sender, object args) => Check();

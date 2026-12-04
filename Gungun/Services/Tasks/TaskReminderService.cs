@@ -122,7 +122,9 @@ public sealed class TaskReminderService : IDisposable
         {
             // With notifications switched off in Windows there is nothing to clear: keeping the time
             // on the row means the bell still tells the truth when the user looks at the task.
-            AppLogger.Log($"Reminder for '{row.Title}' came due at {ReminderTiming.Label(at)} but Windows would not show a banner.");
+            // Id, not title: the same rule the calendar reminders follow, so a log handed over for
+            // support never says what the person was actually working on.
+            AppLogger.Log($"Reminder {row.Id} came due at {ReminderTiming.Label(at)} but Windows would not show a banner.");
             return;
         }
 
