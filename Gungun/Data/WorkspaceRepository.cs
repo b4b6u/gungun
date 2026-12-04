@@ -1,5 +1,6 @@
-using Gungun.Data.Entities;
 using Gungun.Services;
+using Gungun.Data.Entities;
+using Gungun.Services.Layout;
 using Microsoft.EntityFrameworkCore;
 
 namespace Gungun.Data;
@@ -19,9 +20,7 @@ internal sealed class WorkspaceRepository
 
     internal WorkspaceRepository()
     {
-        var folder = Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-            FolderName);
+        var folder = AppData.Root;
 
         Directory.CreateDirectory(folder);
         DatabasePath = Path.Combine(folder, FileName);
@@ -48,31 +47,6 @@ internal sealed class WorkspaceRepository
     /// <summary>Human readable message when initialization failed; null when healthy.</summary>
     internal string? InitializationError { get; private set; }
 
-    /// <summary>
-    /// Folds the write-ahead log back into gungun.db on the way out, so a clean quit leaves one
-    /// file instead of a .db-wal that a backup or a copy of the folder might miss. Best effort:
-    /// WAL contents are durable on their own, so a failure costs nothing but the tidy file.
-    /// </summary>
-    internal async Task CheckpointAsync(CancellationToken cancellationToken = default)
-    {
-        if (_setupError is not null)
-        {
-            return;
-        }
-
-        try
-        {
-            await using var db = new GungunDbContext(_options);
-            await db.Database
-                .ExecuteSqlRawAsync("PRAGMA wal_checkpoint(TRUNCATE);", cancellationToken)
-                .ConfigureAwait(false);
-        }
-        catch (Exception ex)
-        {
-            AppLogger.Log("WAL checkpoint on shutdown failed", ex);
-        }
-    }
-
     /// <summary>Creates the schema on first run and guarantees the singleton note row exists.</summary>
     internal async Task<bool> InitializeAsync(CancellationToken cancellationToken = default)
     {
@@ -85,6 +59,13 @@ internal sealed class WorkspaceRepository
         try
         {
             await using var db = new GungunDbContext(_options);
+
+            // Write-ahead logging is stored in the file, so setting it once covers every later
+            // connection. A reader stops blocking the writer, and a crash rolls back the open
+            // transaction instead of leaving a hot journal behind for the next launch to recover.
+            await db.Database.ExecuteSqlRawAsync("PRAGMA journal_mode=WAL;", cancellationToken)
+                .ConfigureAwait(false);
+
             await db.Database.EnsureCreatedAsync(cancellationToken).ConfigureAwait(false);
 
             // EnsureCreated only builds a missing database. These statements bring an existing
@@ -129,6 +110,86 @@ internal sealed class WorkspaceRepository
                 "CREATE INDEX IF NOT EXISTS IX_Tasks_CategoryId ON Tasks (CategoryId)",
                 cancellationToken).ConfigureAwait(false);
 
+            // Priority arrived with the sorting work: an integer column, defaulted to Medium so every
+            // task that already exists keeps exactly the urgency it had, which is none.
+            if (!await ColumnExistsAsync(db, "Tasks", "Priority", cancellationToken).ConfigureAwait(false))
+            {
+                await db.Database.ExecuteSqlRawAsync(
+                    "ALTER TABLE Tasks ADD COLUMN Priority INTEGER NOT NULL DEFAULT 2",
+                    cancellationToken).ConfigureAwait(false);
+            }
+
+            await db.Database.ExecuteSqlRawAsync(
+                "CREATE INDEX IF NOT EXISTS IX_Tasks_Priority ON Tasks (Priority)",
+                cancellationToken).ConfigureAwait(false);
+
+            if (!await ColumnExistsAsync(db, "CardLayouts", "Width", cancellationToken).ConfigureAwait(false))
+            {
+                await db.Database.ExecuteSqlRawAsync(
+                    "ALTER TABLE CardLayouts ADD COLUMN Width REAL NULL",
+                    cancellationToken).ConfigureAwait(false);
+            }
+
+            if (!await ColumnExistsAsync(db, "Tasks", "SpawnedTaskId", cancellationToken).ConfigureAwait(false))
+            {
+                await db.Database.ExecuteSqlRawAsync(
+                    "ALTER TABLE Tasks ADD COLUMN SpawnedTaskId TEXT NULL",
+                    cancellationToken).ConfigureAwait(false);
+            }
+
+            // Journal: one line per day, from the end-of-day wrap-up.
+            await db.Database.ExecuteSqlRawAsync(
+                "CREATE TABLE IF NOT EXISTS Journal (Day TEXT NOT NULL PRIMARY KEY, Text TEXT NOT NULL, SavedAt TEXT NOT NULL)",
+                cancellationToken).ConfigureAwait(false);
+
+            // Focus minutes: per-task session length, added with the inline play button.
+            if (!await ColumnExistsAsync(db, "Tasks", "FocusMinutes", cancellationToken).ConfigureAwait(false))
+            {
+                await db.Database.ExecuteSqlRawAsync(
+                    "ALTER TABLE Tasks ADD COLUMN FocusMinutes INTEGER NULL",
+                    cancellationToken).ConfigureAwait(false);
+            }
+
+            // Capacity: how much of the estimate has actually been focused.
+            if (!await ColumnExistsAsync(db, "Tasks", "FocusMinutesDone", cancellationToken).ConfigureAwait(false))
+            {
+                await db.Database.ExecuteSqlRawAsync(
+                    "ALTER TABLE Tasks ADD COLUMN FocusMinutesDone INTEGER NOT NULL DEFAULT 0",
+                    cancellationToken).ConfigureAwait(false);
+            }
+
+            // Repeating tasks: the rule lives on the row that spawned it, and the next instance is
+            // an ordinary task carrying the same rule.
+            if (!await ColumnExistsAsync(db, "Tasks", "RRule", cancellationToken).ConfigureAwait(false))
+            {
+                await db.Database.ExecuteSqlRawAsync(
+                    "ALTER TABLE Tasks ADD COLUMN RRule TEXT NULL",
+                    cancellationToken).ConfigureAwait(false);
+            }
+
+            // Reminders arrived later still: one nullable moment per task, cleared once announced.
+            if (!await ColumnExistsAsync(db, "Tasks", "ReminderAt", cancellationToken).ConfigureAwait(false))
+            {
+                await db.Database.ExecuteSqlRawAsync(
+                    "ALTER TABLE Tasks ADD COLUMN ReminderAt TEXT NULL",
+                    cancellationToken).ConfigureAwait(false);
+            }
+
+            if (!await ColumnExistsAsync(db, "Categories", "Glyph", cancellationToken).ConfigureAwait(false))
+            {
+                await db.Database.ExecuteSqlRawAsync(
+                    "ALTER TABLE Categories ADD COLUMN Glyph TEXT NULL",
+                    cancellationToken).ConfigureAwait(false);
+            }
+
+            // Card sizes: one row per card, written when a drag ends.
+            await db.Database.ExecuteSqlRawAsync(
+                "CREATE TABLE IF NOT EXISTS CardLayouts (" +
+                "Id TEXT NOT NULL CONSTRAINT PK_CardLayouts PRIMARY KEY, " +
+                "Height REAL NOT NULL, " +
+                "UpdatedAt TEXT NOT NULL)",
+                cancellationToken).ConfigureAwait(false);
+
             var noteExists = await db.Notes
                 .AnyAsync(n => n.Id == EphemeralNote.SingletonId, cancellationToken)
                 .ConfigureAwait(false);
@@ -165,6 +226,51 @@ internal sealed class WorkspaceRepository
         catch (Exception ex)
         {
             throw new WorkspaceDataException("Tasks could not be loaded.", ex);
+        }
+    }
+
+    internal async Task SaveJournalAsync(string day, string text, CancellationToken cancellationToken = default)
+    {
+        try
+        {
+            await using var db = new GungunDbContext(_options);
+            var entry = await db.Journal
+                .FirstOrDefaultAsync(row => row.Day == day, cancellationToken)
+                .ConfigureAwait(false);
+
+            if (entry is null)
+            {
+                db.Journal.Add(new JournalEntry { Day = day, Text = text, SavedAt = DateTime.Now });
+            }
+            else
+            {
+                entry.Text = text;
+                entry.SavedAt = DateTime.Now;
+            }
+
+            await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+        }
+        catch (Exception ex)
+        {
+            throw new WorkspaceDataException("The journal line could not be saved.", ex);
+        }
+    }
+
+    internal async Task<string?> LoadJournalAsync(string day, CancellationToken cancellationToken = default)
+    {
+        try
+        {
+            await using var db = new GungunDbContext(_options);
+            var entry = await db.Journal
+                .AsNoTracking()
+                .FirstOrDefaultAsync(row => row.Day == day, cancellationToken)
+                .ConfigureAwait(false);
+
+            return entry?.Text;
+        }
+        catch (Exception ex)
+        {
+            throw new WorkspaceDataException("The journal line could not be read.", ex);
         }
     }
 
@@ -401,6 +507,26 @@ internal sealed class WorkspaceRepository
         }
     }
 
+    internal async Task SetTaskPriorityAsync(Guid taskId, TaskPriority priority, CancellationToken cancellationToken = default)
+    {
+        try
+        {
+            await using var db = new GungunDbContext(_options);
+            var task = await db.Tasks.FindAsync(new object?[] { taskId }, cancellationToken).ConfigureAwait(false);
+            if (task is null)
+            {
+                return;
+            }
+
+            task.Priority = priority;
+            await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+        }
+        catch (Exception ex)
+        {
+            throw new WorkspaceDataException("The task's priority could not be changed.", ex);
+        }
+    }
+
     internal async Task SetTaskCategoryAsync(Guid taskId, Guid? categoryId, CancellationToken cancellationToken = default)
     {
         try
@@ -421,8 +547,120 @@ internal sealed class WorkspaceRepository
         }
     }
 
-    private static async Task<bool> TaskColumnExistsAsync(
+    internal async Task<IReadOnlyDictionary<string, double>> LoadCardHeightsAsync(CancellationToken cancellationToken = default)
+    {
+        try
+        {
+            await using var db = new GungunDbContext(_options);
+            var rows = await db.CardLayouts
+                .AsNoTracking()
+                .ToListAsync(cancellationToken)
+                .ConfigureAwait(false);
+
+            return rows.ToDictionary(row => row.Id, row => row.Height, StringComparer.Ordinal);
+        }
+        catch (Exception ex)
+        {
+            throw new WorkspaceDataException("Saved card sizes could not be read.", ex);
+        }
+    }
+
+    /// <summary>
+    /// The saved lane weights. The column is called Width for history's sake; the value is a star
+    /// weight that decides the card's share of the row rather than a pixel width.
+    /// </summary>
+    internal async Task<IReadOnlyDictionary<string, double>> LoadCardWeightsAsync(CancellationToken cancellationToken = default)
+    {
+        try
+        {
+            await using var db = new GungunDbContext(_options);
+            var rows = await db.CardLayouts
+                .AsNoTracking()
+                .Where(row => row.Width != null)
+                .ToListAsync(cancellationToken)
+                .ConfigureAwait(false);
+
+            return rows.ToDictionary(row => row.Id, row => row.Width!.Value, StringComparer.Ordinal);
+        }
+        catch (Exception ex)
+        {
+            throw new WorkspaceDataException("Saved card sizes could not be read.", ex);
+        }
+    }
+
+    /// <summary>
+    /// One row per card, updated in place. A card that has never been dragged has no row at all,
+    /// which is how "natural height" is spelled.
+    /// </summary>
+    internal async Task SaveCardHeightAsync(string key, double height, CancellationToken cancellationToken = default)
+    {
+        try
+        {
+            await using var db = new GungunDbContext(_options);
+            var row = await db.CardLayouts
+                .FindAsync(new object?[] { key }, cancellationToken)
+                .ConfigureAwait(false);
+
+            if (row is null)
+            {
+                db.CardLayouts.Add(new CardLayout { Id = key, Height = height, UpdatedAt = DateTime.Now });
+            }
+            else
+            {
+                row.Height = height;
+                row.UpdatedAt = DateTime.Now;
+            }
+
+            await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+        }
+        catch (Exception ex)
+        {
+            throw new WorkspaceDataException("The card size could not be saved.", ex);
+        }
+    }
+
+    internal async Task SaveCardWeightAsync(string key, double weight, CancellationToken cancellationToken = default)
+    {
+        try
+        {
+            await using var db = new GungunDbContext(_options);
+            var row = await db.CardLayouts
+                .FindAsync(new object?[] { key }, cancellationToken)
+                .ConfigureAwait(false);
+
+            if (row is null)
+            {
+                db.CardLayouts.Add(new CardLayout
+                {
+                    Id = key,
+                    Height = CardSizing.DefaultHeight,
+                    Width = weight,
+                    UpdatedAt = DateTime.Now,
+                });
+            }
+            else
+            {
+                row.Width = weight;
+                row.UpdatedAt = DateTime.Now;
+            }
+
+            await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+        }
+        catch (Exception ex)
+        {
+            throw new WorkspaceDataException("The card size could not be saved.", ex);
+        }
+    }
+
+    private static Task<bool> TaskColumnExistsAsync(
         GungunDbContext db,
+        string column,
+        CancellationToken cancellationToken) =>
+        ColumnExistsAsync(db, "Tasks", column, cancellationToken);
+
+    private static async Task<bool> ColumnExistsAsync(
+        GungunDbContext db,
+        string table,
         string column,
         CancellationToken cancellationToken)
     {
@@ -433,7 +671,7 @@ internal sealed class WorkspaceRepository
         }
 
         await using var command = connection.CreateCommand();
-        command.CommandText = "PRAGMA table_info(Tasks)";
+        command.CommandText = "PRAGMA table_info(" + table + ")";
 
         await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
         while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
@@ -494,6 +732,60 @@ internal sealed class WorkspaceRepository
         catch (Exception ex)
         {
             throw new WorkspaceDataException("The note could not be saved.", ex);
+        }
+    }
+
+    /// <summary>
+    /// The same write, for the moment the process is ending. A shutdown path cannot await: the
+    /// continuation of an async save needs the UI thread that is closing, which is why the exit
+    /// used to freeze for the length of a timeout and then give up. This runs synchronously and
+    /// throws the same exception type.
+    /// </summary>
+    internal void SaveNoteBlocking(string content)
+    {
+        try
+        {
+            using var db = new GungunDbContext(_options);
+            var note = db.Notes.FirstOrDefault(n => n.Id == EphemeralNote.SingletonId);
+
+            if (note is null)
+            {
+                db.Notes.Add(new EphemeralNote
+                {
+                    Id = EphemeralNote.SingletonId,
+                    Content = content,
+                    LastEdited = DateTime.Now,
+                });
+            }
+            else
+            {
+                note.Content = content;
+                note.LastEdited = DateTime.Now;
+            }
+
+            db.SaveChanges();
+        }
+        catch (Exception ex)
+        {
+            throw new WorkspaceDataException("The note could not be saved.", ex);
+        }
+    }
+
+    /// <summary>
+    /// Folds the write-ahead log back into the database before the process is replaced by an
+    /// installer. The updater swaps the program folder rather than user data, but the log and
+    /// the main file should not be caught mid-merge when the machine changes hands.
+    /// </summary>
+    internal void CheckpointBlocking()
+    {
+        try
+        {
+            using var db = new GungunDbContext(_options);
+            db.Database.ExecuteSqlRaw("PRAGMA wal_checkpoint(TRUNCATE);");
+        }
+        catch (Exception ex)
+        {
+            throw new WorkspaceDataException("The workspace could not be prepared for an update.", ex);
         }
     }
 }

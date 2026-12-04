@@ -13,9 +13,7 @@ internal sealed class CalendarTokenStore
 
     internal CalendarTokenStore()
     {
-        var folder = Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-            "Gungun");
+        var folder = AppData.Root;
 
         Directory.CreateDirectory(folder);
         _path = Path.Combine(folder, "calendar-auth.bin");

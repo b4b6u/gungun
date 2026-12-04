@@ -20,8 +20,6 @@ internal static class WindowStyle
         return value.ToInt64();
     }
 
-    internal static bool HasExStyle(IntPtr hwnd, long flag) => (GetExStyle(hwnd) & flag) == flag;
-
     /// <summary>
     /// Adds or removes one or more extended style flags. Returns false when Win32 reported a
     /// failure (or when the requested state was not applied).
@@ -59,6 +57,29 @@ internal static class WindowStyle
     }
 
     private const long WsDlgFrame = 0x00400000L;
+
+    /// <summary>
+    /// Extends the DWM frame into the whole client area. With no system backdrop attached this is
+    /// what makes the window per-pixel transparent: the compositor keeps the alpha the XAML leaves,
+    /// so the parts of the window nothing is drawn on show the desktop instead of a black rectangle.
+    /// </summary>
+    internal static bool ExtendGlassIntoClientArea(IntPtr hwnd)
+    {
+        if (hwnd == IntPtr.Zero)
+        {
+            return false;
+        }
+
+        try
+        {
+            var margins = new NativeMethods.MARGINS { cxLeftWidth = -1, cxRightWidth = -1, cyTopHeight = -1, cyBottomHeight = -1 };
+            return NativeMethods.DwmExtendFrameIntoClientArea(hwnd, ref margins) == 0;
+        }
+        catch (Exception ex) when (ex is EntryPointNotFoundException or DllNotFoundException)
+        {
+            return false;
+        }
+    }
 
     /// <summary>
     /// Clears WS_DLGFRAME. <c>SetBorderAndTitleBar(false, false)</c> leaves that bit set, and a

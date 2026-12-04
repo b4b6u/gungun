@@ -3,20 +3,22 @@ using System.Collections.Specialized;
 using System.Windows.Input;
 using Gungun.Data;
 using Gungun.Data.Entities;
-using Gungun.Services.Categories;
+using Gungun.Services.Tasks;
+using Gungun.Pro.Categories;
 using Gungun.Hooks;
 using Gungun.Services;
+using Gungun.Services.Entitlement;
 using Gungun.Services.Calendar;
-using Gungun.Services.Glass;
 using Gungun.Settings;
 using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Media;
 
+using Gungun.Localization;
 namespace Gungun.ViewModels;
 
 /// <summary>
-/// State for the whole workspace: tasks, note, focus timer and today's agenda. Every mutation
+/// State for the whole workspace: tasks, note, focus timer and the chosen day's agenda. Every mutation
 /// writes through to SQLite and then updates the bound collections, so the UI is always a
 /// projection of the database rather than a separate copy of it.
 /// </summary>
@@ -28,7 +30,10 @@ public sealed class WorkspaceViewModel : ObservableObject
     private readonly DispatcherQueue _dispatcher;
     private readonly DispatcherQueueTimer _noteSaveTimer;
 
+    private readonly DispatcherQueueTimer _joinTimer;
+
     private string _noteText = string.Empty;
+    private string _lastLogged = string.Empty;
     private string _noteStatus = "Saved";
     private string _banner = string.Empty;
     private string _agendaHint = "Nothing scheduled today";
@@ -51,6 +56,14 @@ public sealed class WorkspaceViewModel : ObservableObject
 
         _noteSaveTimer = dispatcher.CreateTimer();
         _noteSaveTimer.Interval = TimeSpan.FromMilliseconds(700);
+
+        // The join card opens a five-minute window, so the countdown has to move on its own:
+        // a cheap tick that only re-raises the banner's properties, never the network.
+        _joinTimer = dispatcher.CreateTimer();
+        _joinTimer.Interval = TimeSpan.FromSeconds(20);
+        _joinTimer.IsRepeating = true;
+        _joinTimer.Tick += (_, _) => NotifyJoinChanged();
+        _joinTimer.Start();
         _noteSaveTimer.IsRepeating = false;
         _noteSaveTimer.Tick += OnNoteSaveTick;
 
@@ -60,8 +73,122 @@ public sealed class WorkspaceViewModel : ObservableObject
 
     public ObservableCollection<TaskRow> Tasks { get; } = new();
 
-    /// <summary>Every category the user has made, oldest first.</summary>
+    /// <summary>Every category the user has made, oldest first. Free stops at two; Pro does not.</summary>
     public ObservableCollection<Category> Categories { get; } = new();
+
+    private TaskSortMode _sortMode = TaskSortMode.DueDate;
+
+    /// <summary>How the tasks card is read right now; kept for the session, not persisted.</summary>
+    public TaskSortMode SortMode => _sortMode;
+
+    public string SortLabel => TaskSorting.Label(_sortMode);
+
+    private DateTime _selectedDate = DateTime.Today;
+    private DateTime _calendarWeekStart = CalendarWeek.Start(DateTime.Today);
+
+    /// <summary>The week the agenda cache holds, and its events. Never trusted across a week change.</summary>
+    private DateTime _weekEventsStart = DateTime.MinValue;
+    private IReadOnlyList<CalendarEvent> _weekEvents = Array.Empty<CalendarEvent>();
+    private bool _followingCalendarWeek = true;
+
+    /// <summary>The day the two date pickers agree on: what the tasks and the agenda are read for.</summary>
+    public DateTime SelectedDate
+    {
+        get => _selectedDate;
+        set
+        {
+            if (_selectedDate.Date == value.Date)
+            {
+                return;
+            }
+
+            _selectedDate = value.Date;
+            OnPropertyChanged(nameof(SelectedDate));
+            OnPropertyChanged(nameof(SelectedDateLabel));
+            SelectedDateChanged?.Invoke(this, EventArgs.Empty);
+
+            // Picking a day inside the visible week must not move the week; stepping out of it
+            // (the tasks card's day chevrons, say) has to, or the chosen day would be invisible.
+            if (!CalendarWeek.SameWeek(_selectedDate, _calendarWeekStart))
+            {
+                FollowCalendarWeek(_selectedDate);
+            }
+            else
+            {
+                ShowChosenDay();
+            }
+        }
+    }
+
+    public string SelectedDateLabel => DateStripLogic.MonthLabel(_selectedDate);
+
+    /// <summary>The Monday of the week the Events card is showing. Never derived from the chosen day.</summary>
+    public DateTime CalendarWeekStart => _calendarWeekStart;
+
+    public string CalendarWeekLabel => CalendarWeek.Label(_calendarWeekStart);
+
+    /// <summary>Raised when the week window moves, so the strip can redraw.</summary>
+    public event EventHandler? CalendarWeekChanged;
+
+    public void ShiftSelectedDate(int days) => SelectedDate = _selectedDate.AddDays(days);
+
+    /// <summary>Raised when the chosen day moves, so the strip can redraw.</summary>
+    public event EventHandler? SelectedDateChanged;
+
+    /// <summary>
+    /// Pages the Events card a week at a time. Landing back on the current week re-arms the
+    /// automatic follow, so the card keeps up with Monday as it always would have.
+    /// </summary>
+    public void NudgeCalendarWeek(int weeks)
+    {
+        var next = CalendarWeek.Step(_calendarWeekStart, weeks);
+        _followingCalendarWeek = CalendarWeek.SameWeek(next, DateTime.Today);
+        SetCalendarWeek(next);
+    }
+
+    /// <summary>
+    /// Called on the half-minute tick: the week window only moves on its own when the date has
+    /// rolled over into a new week, which is what makes the card's Monday-through-Sunday range
+    /// stable while the user is picking days inside it.
+    /// </summary>
+    public void RefreshCalendarWeek()
+    {
+        if (_followingCalendarWeek && !CalendarWeek.SameWeek(_calendarWeekStart, DateTime.Today))
+        {
+            SetCalendarWeek(CalendarWeek.Start(DateTime.Today));
+        }
+    }
+
+    /// <summary>Points the card at the week holding <paramref name="date"/>, and follows today if that is it.</summary>
+    private void FollowCalendarWeek(DateTime date)
+    {
+        _followingCalendarWeek = CalendarWeek.SameWeek(date, DateTime.Today);
+        SetCalendarWeek(date);
+    }
+
+    private void SetCalendarWeek(DateTime date)
+    {
+        var start = CalendarWeek.Start(date);
+        if (start == _calendarWeekStart)
+        {
+            return;
+        }
+
+        _calendarWeekStart = start;
+        OnPropertyChanged(nameof(CalendarWeekStart));
+        OnPropertyChanged(nameof(CalendarWeekLabel));
+        CalendarWeekChanged?.Invoke(this, EventArgs.Empty);
+
+        // A new week means new days to list; a new day in the same week is already cached.
+        _ = RefreshAgendaAsync();
+    }
+
+    /// <summary>Card id to height, as last committed. Empty means every card is at its natural size.</summary>
+    public Dictionary<string, double> CardHeights { get; } = new(StringComparer.Ordinal);
+
+    /// <summary>Widths the user dragged cards to; absent means "its natural width".</summary>
+    /// <summary>Per-card lane weight, as dragged. A weight is a share of the row, not a pixel width.</summary>
+    public Dictionary<string, double> CardWeights { get; } = new(StringComparer.Ordinal);
 
     public ObservableCollection<CalendarEventRow> Agenda { get; } = new();
 
@@ -100,7 +227,7 @@ public sealed class WorkspaceViewModel : ObservableObject
     /// <summary>Surfaces a one-line message in the existing banner (dictation fallbacks, etc.).</summary>
     public void ShowMessage(string message) => Banner = message;
 
-    /// <summary>Microphone state shown in Customize → General; set by the window on tab open.</summary>
+    /// <summary>Microphone state shown in Settings → Data &amp; Privacy; set by the window when it opens.</summary>
     public string MicrophoneStatusLabel { get; private set; } = "Checking…";
 
     public void SetMicrophoneStatus(string label)
@@ -114,31 +241,309 @@ public sealed class WorkspaceViewModel : ObservableObject
 
     public string DataFolderPath => Path.GetDirectoryName(_repository.DatabasePath) ?? string.Empty;
 
-    /// <summary>Re-reads the privacy labels (the window calls this whenever Customize opens).</summary>
+    /// <summary>Re-reads the privacy labels (the window calls this when Settings opens).</summary>
     public void RefreshPrivacyLabels() => OnPropertyChanged(nameof(DatabaseStatusLabel));
 
+    /// <summary>Re-reads the end-of-day wording, which counts down against the clock.</summary>
+    public void RefreshWrapPrompt() => RaiseWrapPromptChanged();
+
     /// <summary>"To do 4" chip in the tasks card.</summary>
-    public string TaskOpenChip => $"To do {Tasks.Count(t => !t.IsCompleted)}";
+    public string TaskOpenChip =>
+        Loc.T("workspace.to-do", "To do {count}", new { count = Tasks.Count(t => !t.IsCompleted) });
 
     /// <summary>"Completed 1" chip in the tasks card.</summary>
-    public string TaskDoneChip => $"Completed {Tasks.Count(t => t.IsCompleted)}";
+    public string TaskDoneChip =>
+        Loc.T("workspace.completed-chip", "Completed {count}", new { count = Tasks.Count(t => t.IsCompleted) });
 
     /// <summary>Headline of the timer card: whatever the user is working on right now.</summary>
-    public string FocusTaskTitle =>
-        Tasks.FirstOrDefault(t => !t.IsCompleted)?.Title ?? "Focus session";
+    // ===== End-of-day wrap-up =====
 
-    public string TodayLabel => DateTime.Now.ToString("ddd d MMM yyyy");
+    private string _wrapJournalText = string.Empty;
+
+    public string WrapDayLabel =>
+        Dates.When(DateShape.WeekdayDate, DayBoundary.DayOf(DateTime.Now, _settings.RolloverHour));
+
+    /// <summary>Tomorrow, as the wrap-up's timeline plans it: the day after the one being wrapped up.</summary>
+    public DateTime WrapTomorrow => DayBoundary.DayOf(DateTime.Now, _settings.RolloverHour).AddDays(1);
+
+    public IReadOnlyList<TaskRow> WrapDone => Tasks
+        .Where(row => row.IsCompleted && row.Model.CompletedAt is { } at && at >= DayBoundary.DayOf(DateTime.Now, _settings.RolloverHour))
+        .ToList();
+
+    public IReadOnlyList<TaskRow> WrapOpen => Tasks.Where(row => !row.IsCompleted).ToList();
+
+    public string WrapJournalText
+    {
+        get => _wrapJournalText;
+        set => _wrapJournalText = value ?? string.Empty;
+    }
+
+    public async Task LoadJournalAsync()
+    {
+        try
+        {
+            _wrapJournalText = await _repository
+                .LoadJournalAsync(DayBoundary.DayKey(DateTime.Now, _settings.RolloverHour))
+                .ConfigureAwait(true) ?? string.Empty;
+        }
+        catch (WorkspaceDataException ex)
+        {
+            ReportFailure(ex);
+        }
+    }
+
+    public async Task SaveJournalAsync(string text)
+    {
+        _wrapJournalText = text ?? string.Empty;
+
+        try
+        {
+            await _repository.SaveJournalAsync(DayBoundary.DayKey(DateTime.Now, _settings.RolloverHour), _wrapJournalText.Trim())
+                .ConfigureAwait(true);
+        }
+        catch (WorkspaceDataException ex)
+        {
+            ReportFailure(ex);
+        }
+    }
+
+    /// <summary>
+    /// The wrap-up's plan for one task: tomorrow's start and how long it needs. One save covers
+    /// both, so a failure cannot leave a deadline written and the length not.
+    /// </summary>
+    public async Task PlanAsync(TaskRow row, DateTime start, int minutes)
+    {
+        var previousDeadline = row.Model.Deadline;
+        var previousMinutes = row.Model.FocusMinutes;
+
+        try
+        {
+            row.Model.Deadline = start;
+            row.ApplyFocusMinutes(minutes);
+            await _repository.UpdateTaskAsync(row.Model);
+            row.RefreshDeadline();
+            RefreshCapacity();
+        }
+        catch (WorkspaceDataException ex)
+        {
+            row.Model.Deadline = previousDeadline;
+            row.ApplyFocusMinutes(previousMinutes);
+            row.RefreshDeadline();
+            ReportFailure(ex);
+        }
+    }
+
+    // ===== Local MCP server: status and the last few calls it served =====
+
+    private string _mcpStatus = "Off — this server only exists while it is turned on.";
+
+    private string _mcpToken = string.Empty;
+
+    public string McpStatus => _mcpStatus;
+
+    public ObservableCollection<string> McpLog { get; } = new();
+
+    public void ReportMcpStatus(string status)
+    {
+        _mcpStatus = status;
+        OnPropertyChanged(nameof(McpStatus));
+    }
+
+    /// <summary>
+    /// Whether the loopback MCP listener exists at all. Off by default: a task-list endpoint is
+    /// something a person turns on deliberately, not a socket every install carries around.
+    /// </summary>
+    public bool McpEnabled
+    {
+        get => _settings.McpEnabled;
+        set
+        {
+            if (_settings.McpEnabled == value)
+            {
+                return;
+            }
+
+            _settings.McpEnabled = value;
+            _settingsStore.TrySave(_settings);
+            OnPropertyChanged();
+            McpSettingsChanged?.Invoke(this, EventArgs.Empty);
+        }
+    }
+
+    /// <summary>Raised so the host can start or retire the listener.</summary>
+    public event EventHandler? McpSettingsChanged;
+
+    /// <summary>
+    /// Whether updates download in the background and install on the next clean exit. Two states on
+    /// purpose: the pane shows Automatic and Manual as one choice, not a switch plus a dropdown, and
+    /// this is the property both radio buttons bind to.
+    /// </summary>
+    public bool UpdateAutomatic
+    {
+        get => UpdateModes.IsAutomatic(_settings.UpdateMode);
+        set
+        {
+            var mode = value ? UpdateModes.Automatic : UpdateModes.Manual;
+            if (string.Equals(_settings.UpdateMode, mode, StringComparison.Ordinal))
+            {
+                return;
+            }
+
+            _settings.UpdateMode = mode;
+            _settingsStore.TrySave(_settings);
+            OnPropertyChanged();
+        }
+    }
+    /// <summary>The shared secret a client must send; shown in the AI &amp; MCP settings page.</summary>
+    public string McpToken => _mcpToken;
+
+    /// <summary>
+    /// Mints a new token and seals it, then restarts the listener so the old one stops working. Every
+    /// configured client has to be updated afterwards, which is the point of rotating.
+    /// </summary>
+    public void RotateMcpToken()
+    {
+        _mcpToken = Gungun.Pro.Mcp.McpTokenStore.Rotate();
+        OnPropertyChanged(nameof(McpToken));
+        McpSettingsChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    public void ReportMcpLog(string line)
+    {
+        McpLog.Insert(0, $"{DateTime.Now:h:mm:ss}  {line}");
+        while (McpLog.Count > 5)
+        {
+            McpLog.RemoveAt(McpLog.Count - 1);
+        }
+    }
+
+    /// <summary>
+    /// The event worth joining right now: it names a meeting URL and starts within five minutes.
+    /// The card is drawn from this one property so its title, countdown and button always agree.
+    /// </summary>
+    public CalendarEventRow? JoinableEvent => Agenda.FirstOrDefault(row => row.ShouldOfferJoin);
+
+    public Visibility JoinBannerVisibility =>
+        JoinableEvent is null ? Visibility.Collapsed : Visibility.Visible;
+
+    public string JoinTitle => JoinableEvent?.Subject ?? string.Empty;
+
+    public string JoinCountdown => JoinableEvent?.StartsInText ?? string.Empty;
+
+    public string JoinLabel => JoinableEvent?.JoinLabel ?? "Join meeting";
+
+    private void NotifyJoinChanged()
+    {
+        OnPropertyChanged(nameof(JoinBannerVisibility));
+        OnPropertyChanged(nameof(JoinTitle));
+        OnPropertyChanged(nameof(JoinCountdown));
+        OnPropertyChanged(nameof(JoinLabel));
+    }
+
+    /// <summary>Which task the running session belongs to; null falls back to the first open one.</summary>
+    private Guid? _focusTaskId;
+
+    public string FocusTaskTitle =>
+        FocusTask()?.Title ?? Loc.T("workspace.focus-session", "Focus session");
+
+    private TaskRow? FocusTask() =>
+        (_focusTaskId is { } id ? Tasks.FirstOrDefault(task => task.Id == id) : null)
+        ?? Tasks.FirstOrDefault(task => !task.IsCompleted);
+
+    private async Task PersistFocusMinutesAsync(TaskRow row)
+    {
+        try
+        {
+            await _repository.UpdateTaskAsync(row.Model);
+        }
+        catch (WorkspaceDataException ex)
+        {
+            ReportFailure(ex);
+        }
+
+        RefreshCapacity();
+    }
+
+    /// <summary>What the open tasks are asking of a day, for the capacity chip.</summary>
+    public string CapacityLabel
+    {
+        get
+        {
+            var open = Tasks.Where(task => !task.IsCompleted && task.Model.FocusMinutes is > 0).ToList();
+            if (open.Count == 0)
+            {
+                // Short enough to sit in the chip beside "To do 2" without an ellipsis.
+                return Loc.T("workspace.no-estimates", "No estimates");
+            }
+
+            var planned = open.Sum(task => task.Model.FocusMinutes ?? 0);
+            var done = open.Sum(task => task.Model.FocusMinutesDone);
+            return $"{done / 60d:0.#}h / {planned / 60d:0.#}h";
+        }
+    }
+
+    private void RefreshCapacity() => OnPropertyChanged(nameof(CapacityLabel));
+
+    /// <summary>
+    /// The play button on a row. The session takes the task's own length when it has one, so
+    /// "Prep slides" can be a 45 minute session while the default stays 25.
+    /// </summary>
+    public void StartFocusForTask(TaskRow row)
+    {
+        _focusTaskId = row.Id;
+        Timer.SetLength(TimeSpan.FromMinutes(row.Model.FocusMinutes ?? _settings.DefaultFocusMinutes));
+        Timer.Start();
+        OnPropertyChanged(nameof(FocusTaskTitle));
+    }
+
+    public async Task SetFocusMinutesAsync(TaskRow row, int? minutes)
+    {
+        var previous = row.Model.FocusMinutes;
+
+        try
+        {
+            row.Model.FocusMinutes = minutes;
+            await _repository.UpdateTaskAsync(row.Model);
+            row.ApplyFocusMinutes(minutes);
+            RefreshCapacity();
+        }
+        catch (WorkspaceDataException)
+        {
+            row.Model.FocusMinutes = previous;
+            row.ApplyFocusMinutes(previous);
+        }
+    }
+
+    public string TodayLabel => Dates.When(DateShape.FullDate, DateTime.Now);
 
     // ---- Insights -------------------------------------------------------------------
 
-    public string CalendarState => _calendar.IsLinked ? "Calendar: On" : "Calendar: Off";
+    public string CalendarState => _calendar.IsLinked
+        ? Loc.T("calendar.on", "Calendar: On")
+        : Loc.T("calendar.off", "Calendar: Off");
 
     /// <summary>Re-reads the seven-day window from SQLite and rebuilds the Insights card.</summary>
     public Task RefreshInsightsAsync() => Insights.RefreshAsync();
 
+    /// <summary>Writes a task's logged focus time, used when importing or seeding history.</summary>
+    public async Task SetFocusDoneAsync(TaskRow row, int minutes)
+    {
+        if (row.SetFocusDone(minutes))
+        {
+            await PersistFocusMinutesAsync(row).ConfigureAwait(true);
+        }
+    }
+
     /// <summary>A finished countdown becomes a row in FocusSessions, then the week is recounted.</summary>
     private void OnFocusSessionCompleted(int minutes)
     {
+        // A session bound to a task credits that task's estimate, which is what the row's
+        // "1/2" fraction and the capacity chip are counting.
+        if (FocusTask() is { } focused && focused.AddFocusMinutes(minutes))
+        {
+            _ = PersistFocusMinutesAsync(focused);
+        }
+
         _ = LogFocusSessionAsync(minutes);
     }
 
@@ -151,14 +556,14 @@ public sealed class WorkspaceViewModel : ObservableObject
         }
         catch (WorkspaceDataException ex)
         {
-            Banner = ex.Message;
+            ReportFailure(ex);
         }
     }
 
     public string EmptyTasksText =>
         Tasks.Count == 0
-            ? "The hummingbird is resting. Add the next thing that matters."
-            : "All clear. The hummingbird is perched.";
+            ? Loc.T("workspace.empty-resting", "The hummingbird is resting. Add the next thing that matters.")
+            : Loc.T("workspace.empty-clear", "All clear. The hummingbird is perched.");
 
     /// <summary>
     /// Only shown when there are no rows at all: with completed rows still listed, the message
@@ -167,9 +572,12 @@ public sealed class WorkspaceViewModel : ObservableObject
     public Visibility EmptyTasksVisibility =>
         Tasks.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
 
-    public string AgendaSummary => $"TODAY · {DateTime.Now:ddd d MMM}".ToUpperInvariant();
+    /// <summary>Whether the agenda is showing the machine's own day, which changes how the hint reads.</summary>
+    private bool AgendaIsToday => CalendarWeek.SameDay(_selectedDate, DateTime.Today);
 
-    public string AgendaFooter => _calendar.IsLinked ? $"{_calendar.ProviderName} · Connected" : "No calendar linked";
+    public string AgendaFooter => _calendar.IsLinked
+        ? $"{_calendar.ProviderName} {Loc.T("calendar.connected", "· Connected")}"
+        : Loc.T("calendar.not-linked", "No calendar linked");
 
     public string NoteWordCount
     {
@@ -178,7 +586,9 @@ public sealed class WorkspaceViewModel : ObservableObject
             var count = NoteText
                 .Split(new[] { ' ', '\n', '\r', '\t' }, StringSplitOptions.RemoveEmptyEntries)
                 .Length;
-            return $"{count} word{(count == 1 ? string.Empty : "s")}";
+            return count == 1
+                ? Loc.T("notes.word", "{count} word", new { count })
+                : Loc.T("notes.words", "{count} words", new { count });
         }
     }
 
@@ -199,7 +609,8 @@ public sealed class WorkspaceViewModel : ObservableObject
         var ready = await _repository.InitializeAsync();
         if (!ready)
         {
-            Banner = _repository.InitializationError ?? "The local database could not be opened.";
+            Banner = _repository.InitializationError
+                ?? Loc.T("workspace.database-unavailable", "The local database could not be opened.");
         }
 
         try
@@ -219,12 +630,24 @@ public sealed class WorkspaceViewModel : ObservableObject
                 Categories.Add(category);
             }
 
+            CardHeights.Clear();
+            foreach (var pair in await _repository.LoadCardHeightsAsync())
+            {
+                CardHeights[pair.Key] = pair.Value;
+            }
+
+            CardWeights.Clear();
+            foreach (var pair in await _repository.LoadCardWeightsAsync())
+            {
+                CardWeights[pair.Key] = pair.Value;
+            }
+
             ApplyCategoriesToRows();
             RaiseCategoryState();
         }
         catch (WorkspaceDataException ex)
         {
-            Banner = ex.Message;
+            ReportFailure(ex);
         }
 
         RefreshTaskSummary();
@@ -232,33 +655,64 @@ public sealed class WorkspaceViewModel : ObservableObject
         await RefreshAgendaAsync();
     }
 
-    public async Task RefreshAgendaAsync()
+    /// <summary>
+    /// Reads the visible week, then lists the chosen day. The week is fetched once and kept, so
+    /// picking another day is instant and offline; <paramref name="force"/> is for the refresh
+    /// button, the agenda tick, and anything that changes which calendar is linked.
+    /// </summary>
+    public async Task RefreshAgendaAsync(bool force = false)
     {
-        var events = await _calendar.GetTodayAsync();
-        Agenda.Clear();
-        foreach (var item in events)
+        if (force || _weekEventsStart != _calendarWeekStart)
         {
-            Agenda.Add(new CalendarEventRow(item, _reminders.Find(item.Id)?.LeadMinutes));
+            _weekEvents = await _calendar.GetRangeAsync(
+                _calendarWeekStart,
+                _calendarWeekStart.AddDays(CalendarWeek.DayCount));
+
+            _weekEventsStart = _calendarWeekStart;
+        }
+
+        ShowChosenDay();
+    }
+
+    /// <summary>Filters the cached week down to the one day the strip is pointing at.</summary>
+    private void ShowChosenDay()
+    {
+        Agenda.Clear();
+        foreach (var item in _weekEvents)
+        {
+            if (CalendarWeek.CoversDay(item.Start, item.End, _selectedDate))
+            {
+                Agenda.Add(new CalendarEventRow(item, _reminders.Find(item.Id)?.LeadMinutes));
+            }
         }
 
         AgendaHint = _calendar.IsLinked
-            ? _calendar.LastError ?? "Nothing scheduled today"
-            : "No calendar linked. Link Google or Microsoft Calendar in Customize.";
+            ? _calendar.LastError
+                ?? (AgendaIsToday
+                    ? Loc.T("calendar.none-today", "Nothing scheduled today")
+                    : Loc.T("calendar.none-that-day", "Nothing scheduled that day"))
+            : Loc.T("calendar.not-linked-hint", "No calendar linked. Link Google or Microsoft Calendar in Settings.");
 
-        OnPropertyChanged(nameof(AgendaSummary));
         OnPropertyChanged(nameof(AgendaFooter));
         OnPropertyChanged(nameof(AgendaEmptyVisibility));
         OnPropertyChanged(nameof(AgendaListVisibility));
+        OnPropertyChanged(nameof(JoinBannerVisibility));
+        OnPropertyChanged(nameof(JoinTitle));
+        OnPropertyChanged(nameof(JoinCountdown));
+        OnPropertyChanged(nameof(JoinLabel));
         OnPropertyChanged(nameof(AgendaLinkVisibility));
         RaiseCalendarLinkState();
     }
 
-    public async Task AddTaskAsync(string title)
+    public Task<TaskRow?> AddTaskAsync(string title) => AddTaskAsync(title, null);
+
+    /// <summary>Adds a task straight onto a day, which is what the week board's "+ Add task" does.</summary>
+    public async Task<TaskRow?> AddTaskAsync(string title, DateTime? deadline)
     {
         var trimmed = (title ?? string.Empty).Trim();
         if (trimmed.Length == 0)
         {
-            return;
+            return null;
         }
 
         var model = new WorkspaceTask
@@ -267,15 +721,82 @@ public sealed class WorkspaceViewModel : ObservableObject
             CreatedAt = DateTime.Now,
         };
 
+#if GUNGUN_PRO
+        // Pro reads the line before it saves it: "Call the dentist tomorrow at 3pm" becomes a task
+        // with a deadline, and the words that described the deadline leave the title alone.
+        if (Entitlements.Current.IsPro)
+        {
+            var parsed = Pro.Nlp.QuickAddParser.Parse(trimmed, DateTime.Now);
+            if (parsed.Matched && parsed.Title.Length > 0)
+            {
+                model.Title = parsed.Title.Length > 500 ? parsed.Title[..500] : parsed.Title;
+                model.Deadline = parsed.Deadline;
+            }
+        }
+#endif
+
+        if (deadline is { } fixedDeadline)
+        {
+            model.Deadline = fixedDeadline;
+        }
+
         try
         {
             await _repository.AddTaskAsync(model);
-            Tasks.Insert(0, Attach(new TaskRow(model)));
+            var row = Attach(new TaskRow(model));
+            Tasks.Insert(0, row);
             RefreshTaskSummary();
+            return row;
         }
         catch (WorkspaceDataException ex)
         {
-            Banner = ex.Message;
+            ReportFailure(ex);
+            return null;
+        }
+    }
+
+    /// <summary>
+    /// Moves a task to a day, or back to the inbox when <paramref name="deadline"/> is null. The
+    /// entity is updated first and the row only repainted once the write succeeded, so a failed drop
+    /// cannot leave the board showing something the database never recorded.
+    /// </summary>
+    /// <summary>
+    /// Sets or clears the banner time. Written the same way the deadline is: optimism on the row,
+    /// rollback if SQLite refuses, because a bell that lies about a saved reminder is worse than none.
+    /// </summary>
+    public async Task SetReminderAsync(TaskRow row, DateTime? reminderAt)
+    {
+        var previous = row.Model.ReminderAt;
+
+        try
+        {
+            row.Model.ReminderAt = reminderAt is { } at ? ReminderTiming.TrimSeconds(at) : null;
+            await _repository.UpdateTaskAsync(row.Model);
+            row.ApplyReminder(row.Model.ReminderAt);
+        }
+        catch (WorkspaceDataException)
+        {
+            row.Model.ReminderAt = previous;
+            row.ApplyReminder(previous);
+        }
+    }
+
+    public TaskRow? FindTask(Guid id) => Tasks.FirstOrDefault(row => row.Id == id);
+
+    public async Task SetDeadlineAsync(TaskRow row, DateTime? deadline)
+    {
+        var previous = row.Model.Deadline;
+        try
+        {
+            row.Model.Deadline = deadline;
+            await _repository.UpdateTaskAsync(row.Model);
+            row.RefreshDeadline();
+        }
+        catch (WorkspaceDataException ex)
+        {
+            row.Model.Deadline = previous;
+            row.RefreshDeadline();
+            ReportFailure(ex);
         }
     }
 
@@ -290,7 +811,7 @@ public sealed class WorkspaceViewModel : ObservableObject
         }
         catch (WorkspaceDataException ex)
         {
-            Banner = ex.Message;
+            ReportFailure(ex);
         }
     }
 
@@ -300,7 +821,7 @@ public sealed class WorkspaceViewModel : ObservableObject
     /// </summary>
     public bool CompleteFocusTask()
     {
-        var row = Tasks.FirstOrDefault(t => !t.IsCompleted);
+        var row = FocusTask();
         if (row is null)
         {
             return false;
@@ -327,18 +848,51 @@ public sealed class WorkspaceViewModel : ObservableObject
         try
         {
             await _repository.SaveNoteAsync(NoteText);
-            NoteStatus = "Saved";
+            NoteStatus = Loc.T("notes.saved", "Saved");
         }
         catch (WorkspaceDataException ex)
         {
-            NoteStatus = "Not saved";
-            Banner = ex.Message;
+            NoteStatus = Loc.T("notes.not-saved", "Not saved");
+            ReportFailure(ex);
+        }
+    }
+
+    /// <summary>
+    /// The last write before the process ends. Synchronous on purpose: awaiting here would need the
+    /// dispatcher that is already shutting down, which is what made quitting wait out a timeout.
+    /// </summary>
+    public void FlushNoteOnExit()
+    {
+        _noteSaveTimer.Stop();
+        _repository.SaveNoteBlocking(NoteText);
+    }
+
+    /// <summary>
+    /// The database half of the same last moment: the updater is about to replace the program
+    /// folder, and a write-ahead log left mid-merge is the one piece of user data that could be
+    /// caught out by the swap. A failure is logged and does not stop the update.
+    /// </summary>
+    public void CheckpointDatabase()
+    {
+        try
+        {
+            _repository.CheckpointBlocking();
+        }
+        catch (Exception ex)
+        {
+            AppLogger.Log("The database could not be checkpointed before the update", ex);
         }
     }
 
     public void DismissBanner() => Banner = string.Empty;
 
-    /// <summary>Appends a non-fatal startup problem to the banner without losing earlier ones.</summary>
+    /// <summary>
+    /// Appends a non-fatal startup problem to the banner without losing earlier ones, and writes the
+    /// same text to the log: a problem the window mentions must not be invisible in the file a user
+    /// hands over for support. The same message twice in a row is one log line - a startup that
+    /// retries and fails the same way should not bury everything after it - while the banner still
+    /// shows each arrival, because that is the user's live view of what is wrong.
+    /// </summary>
     public void ReportProblem(string message)
     {
         if (string.IsNullOrWhiteSpace(message))
@@ -346,12 +900,102 @@ public sealed class WorkspaceViewModel : ObservableObject
             return;
         }
 
+        if (IsNew(message))
+        {
+            AppLogger.Log(message);
+        }
+
         Banner = string.IsNullOrWhiteSpace(Banner) ? message : $"{Banner}  ·  {message}";
+    }
+
+    /// <summary>
+    /// Answers whether this text is new since the last line, recording it when it is. The banner still
+    /// shows every arrival; the log does not, because a startup that retries or an autosave that keeps
+    /// hitting the same fault would otherwise bury everything after it.
+    /// </summary>
+    private bool IsNew(string text)
+    {
+        if (string.Equals(text, _lastLogged, StringComparison.Ordinal))
+        {
+            return false;
+        }
+
+        _lastLogged = text;
+        return true;
+    }
+
+    /// <summary>
+    /// A data-layer failure the window shows. The banner takes the same text the row used to put
+    /// there - replace, not append - and the exception itself reaches the log, so a task that would
+    /// not save or a journal line that would not load is not missing from the file a user hands over.
+    /// </summary>
+    /// <remarks>
+    /// The line opens with a label, not the message: the logger already writes "label: type: message",
+    /// so handing it <c>ex.Message</c> as the label printed the same sentence twice. The dedupe key is
+    /// still the message, because that is what identifies the failure - a note save that keeps failing
+    /// on a locked database fires every few seconds, and one line per attempt would roll a 1 MB log
+    /// over in minutes.
+    /// </remarks>
+    private void ReportFailure(Exception ex)
+    {
+        Banner = ex.Message;
+
+        if (IsNew(ex.Message))
+        {
+            AppLogger.Log("Workspace data failure", ex);
+        }
     }
 
     private void OnNoteSaveTick(DispatcherQueueTimer sender, object args)
     {
         _ = SaveNoteNowAsync();
+    }
+
+    /// <summary>Called once a width drag ends; a drag itself never touches the database.</summary>
+    public async Task SaveCardWeightAsync(string key, double weight)
+    {
+        CardWeights[key] = weight;
+
+        try
+        {
+            await _repository.SaveCardWeightAsync(key, weight);
+        }
+        catch (WorkspaceDataException ex)
+        {
+            ReportFailure(ex);
+        }
+    }
+
+    /// <summary>Called once a resize drag ends; a drag itself never touches the database.</summary>
+    public async Task SaveCardHeightAsync(string key, double height)
+    {
+        CardHeights[key] = height;
+
+        try
+        {
+            await _repository.SaveCardHeightAsync(key, height);
+        }
+        catch (WorkspaceDataException ex)
+        {
+            ReportFailure(ex);
+        }
+    }
+
+    /// <summary>
+    /// How many things land on a day: the tasks due then, plus today's calendar events, which is what
+    /// the strip's dots are counting.
+    /// </summary>
+    public int ActivityOn(DateTime date)
+    {
+        var day = date.Date;
+        var busy = Tasks.Count(row => row.Model.Deadline?.Date == day);
+
+        if (day == DateTime.Today)
+        {
+            busy += Agenda.Count;
+        }
+
+        return busy;
     }
 
     private void ApplyCategoriesToRows()
@@ -361,22 +1005,25 @@ public sealed class WorkspaceViewModel : ObservableObject
         {
             if (row.Model.CategoryId is { } id && byId.TryGetValue(id, out var category))
             {
-                row.ApplyCategory(id, category.Name, category.Colour);
+                row.ApplyCategory(id, category.Name, category.Colour, CategoryGlyphOf(category));
             }
             else
             {
-                row.ApplyCategory(null, null, -1);
+                row.ApplyCategory(null, null, -1, '\0');
             }
         }
     }
 
-    public bool CanAddCategory => CategoryRules.CanAdd(Categories.Count);
+    /// <summary>Two free, unlimited with a licence. The number lives in one place on purpose.</summary>
+    public int CategoryLimit => CategoryRules.LimitFor(Entitlements.Current.IsPro);
 
-    public string CategorySummary => CategoryRules.LimitMessage(Categories.Count);
+    public bool CanAddCategory => CategoryRules.CanAdd(Categories.Count, Entitlements.Current.IsPro);
+
+    public string CategorySummary => CategoryRules.LimitMessage(Categories.Count, Entitlements.Current.IsPro);
 
     /// <summary>
-    /// Adds a category unless the name is empty or already used. Returns null when it refused, so
-    /// callers can tell "nothing happened" from "saved".
+    /// Adds a category unless the tier's ceiling is reached or the name is already used. Returns null
+    /// when it refused, so callers can tell "nothing happened" from "saved".
     /// </summary>
     public async Task<Category?> AddCategoryAsync(string name)
     {
@@ -391,7 +1038,12 @@ public sealed class WorkspaceViewModel : ObservableObject
             return null;
         }
 
-        var created = new Category { Name = trimmed, Colour = Categories.Count };
+        var created = new Category
+        {
+            Name = trimmed,
+            Colour = CategoryRules.NextColour(Categories.Select(category => category.Colour)),
+            Glyph = CategoryGlyphs.For(trimmed).ToString(),
+        };
 
         try
         {
@@ -402,7 +1054,7 @@ public sealed class WorkspaceViewModel : ObservableObject
         }
         catch (WorkspaceDataException ex)
         {
-            Banner = ex.Message;
+            ReportFailure(ex);
             return null;
         }
     }
@@ -427,7 +1079,7 @@ public sealed class WorkspaceViewModel : ObservableObject
         catch (WorkspaceDataException ex)
         {
             category.Name = previous;
-            Banner = ex.Message;
+            ReportFailure(ex);
         }
     }
 
@@ -443,7 +1095,65 @@ public sealed class WorkspaceViewModel : ObservableObject
         }
         catch (WorkspaceDataException ex)
         {
-            Banner = ex.Message;
+            ReportFailure(ex);
+        }
+    }
+
+    private static char CategoryGlyphOf(Category category) =>
+        string.IsNullOrEmpty(category.Glyph) ? CategoryGlyphs.Fallback : category.Glyph[0];
+
+    /// <summary>Changes how the list is read, without touching a single stored task.</summary>
+    public void SetSortMode(TaskSortMode mode)
+    {
+        if (_sortMode == mode)
+        {
+            return;
+        }
+
+        _sortMode = mode;
+        ApplySort();
+        OnPropertyChanged(nameof(SortMode));
+        OnPropertyChanged(nameof(SortLabel));
+    }
+
+    /// <summary>
+    /// The one order the list is ever in. Completion, priority and category changes all come back
+    /// here, so the card can never end up in a half-sorted state.
+    /// </summary>
+    private void ApplySort()
+    {
+        var ordered = TaskSorting.Apply(Tasks, _sortMode, KeyOf);
+
+        for (var target = 0; target < ordered.Count; target++)
+        {
+            var current = Tasks.IndexOf(ordered[target]);
+            if (current >= 0 && current != target)
+            {
+                Tasks.Move(current, target);
+            }
+        }
+
+        RefreshTaskSummary();
+    }
+
+    private static SortKey KeyOf(TaskRow row) => new(
+        row.Model.IsCompleted,
+        row.Model.Priority,
+        row.Model.Deadline,
+        row.CategoryName,
+        row.Model.CreatedAt);
+
+    public async Task SetPriorityAsync(TaskRow row, TaskPriority priority)
+    {
+        try
+        {
+            await _repository.SetTaskPriorityAsync(row.Id, priority);
+            row.ApplyPriority(priority);
+            ApplySort();
+        }
+        catch (WorkspaceDataException ex)
+        {
+            ReportFailure(ex);
         }
     }
 
@@ -452,11 +1162,15 @@ public sealed class WorkspaceViewModel : ObservableObject
         try
         {
             await _repository.SetTaskCategoryAsync(row.Id, category?.Id);
-            row.ApplyCategory(category?.Id, category?.Name, category?.Colour ?? -1);
+            row.ApplyCategory(
+                category?.Id,
+                category?.Name,
+                category?.Colour ?? -1,
+                category is null ? '\0' : CategoryGlyphOf(category));
         }
         catch (WorkspaceDataException ex)
         {
-            Banner = ex.Message;
+            ReportFailure(ex);
         }
     }
 
@@ -465,7 +1179,14 @@ public sealed class WorkspaceViewModel : ObservableObject
         OnPropertyChanged(nameof(Categories));
         OnPropertyChanged(nameof(CanAddCategory));
         OnPropertyChanged(nameof(CategorySummary));
+        OnPropertyChanged(nameof(CategoryLimit));
     }
+
+    /// <summary>
+    /// Rows whose next instance is being written right now. Two quick completions of the same
+    /// repeating task would otherwise both read the same empty SpawnedTaskId before either saved it.
+    /// </summary>
+    private readonly HashSet<Guid> _spawning = new();
 
     private TaskRow Attach(TaskRow row)
     {
@@ -491,6 +1212,12 @@ public sealed class WorkspaceViewModel : ObservableObject
             // Completion owns its own timestamp: write both fields in one repository call so the
             // chart's day grouping can never disagree with the checkbox.
             await _repository.SetTaskCompletionAsync(row.Id, row.IsCompleted);
+
+            if (row.IsCompleted)
+            {
+                await SpawnNextOccurrenceAsync(row);
+            }
+
             if (Insights.IsLoaded)
             {
                 await Insights.RefreshAsync();
@@ -498,37 +1225,96 @@ public sealed class WorkspaceViewModel : ObservableObject
         }
         catch (WorkspaceDataException ex)
         {
-            Banner = ex.Message;
+            ReportFailure(ex);
         }
     }
 
-    /// <summary>Keeps completed items sunk to the bottom of the list.</summary>
-    private void Reorder(TaskRow row)
+    /// <summary>
+    /// Checking off a repeating task writes the next instance. The finished row stays as the log
+    /// entry it now is; the clone carries the same rule, category and priority forward, and takes
+    /// the next date the RRULE names after today.
+    /// </summary>
+    private async Task SpawnNextOccurrenceAsync(TaskRow row)
     {
-        var index = Tasks.IndexOf(row);
-        if (index < 0)
+        if (row.Model.RRule is not { Length: > 0 } rrule || !_spawning.Add(row.Id))
         {
             return;
         }
 
-        Tasks.RemoveAt(index);
-
-        if (row.IsCompleted)
+        try
         {
-            Tasks.Add(row);
-        }
-        else
-        {
-            var firstCompleted = Tasks.IndexOf(Tasks.FirstOrDefault(t => t.IsCompleted)!);
-            var target = firstCompleted < 0 ? Tasks.Count : firstCompleted;
-            Tasks.Insert(Math.Clamp(target, 0, Tasks.Count), row);
-        }
+            // One pending instance per rule: re-ticking the parent, or completing it from a reminder
+            // banner, must not add a second copy of tomorrow. A clone that was deleted is simply
+            // gone from the list, which is why "not found" reads as "spawn again".
+            var spawned = row.Model.SpawnedTaskId is { } existingId
+                ? Tasks.FirstOrDefault(task => task.Id == existingId)
+                : null;
 
-        RefreshTaskSummary();
+            if (!RecurrenceSpawn.ShouldSpawn(rrule, spawned is { IsCompleted: false }))
+            {
+                return;
+            }
+
+            var anchor = row.Model.Deadline ?? DateTime.Now;
+            if (RecurrenceRules.NextAfter(rrule, anchor, DateTime.Now) is not { } next)
+            {
+                return;
+            }
+
+            var clone = new WorkspaceTask
+            {
+                Title = row.Title,
+                CategoryId = row.Model.CategoryId,
+                Priority = row.Model.Priority,
+                RRule = rrule,
+                Deadline = next,
+            };
+
+            // The pointer is saved before the clone: if either write fails, this row points at a
+            // task that does not exist, which counts as deleted and is replaced next time, rather
+            // than leaving a copy of tomorrow that nothing remembers making.
+            row.Model.SpawnedTaskId = clone.Id;
+            await _repository.UpdateTaskAsync(row.Model);
+            await _repository.AddTaskAsync(clone);
+
+            Tasks.Add(Attach(new TaskRow(clone)));
+            ApplySort();
+            RefreshTaskSummary();
+        }
+        catch (WorkspaceDataException ex)
+        {
+            ReportFailure(ex);
+        }
+        finally
+        {
+            _spawning.Remove(row.Id);
+        }
     }
+
+    /// <summary>Sets or clears the repeat rule; the next instance is only born on completion.</summary>
+    public async Task SetRepeatAsync(TaskRow row, string? rrule)
+    {
+        var previous = row.Model.RRule;
+
+        try
+        {
+            row.Model.RRule = rrule;
+            await _repository.UpdateTaskAsync(row.Model);
+            row.ApplyRepeat(rrule);
+        }
+        catch (WorkspaceDataException)
+        {
+            row.Model.RRule = previous;
+            row.ApplyRepeat(previous);
+        }
+    }
+
+    /// <summary>Keeps completed items sunk to the bottom of the list.</summary>
+    private void Reorder(TaskRow row) => ApplySort();
 
     private void RefreshTaskSummary()
     {
+        RefreshCapacity();
         OnPropertyChanged(nameof(TaskOpenChip));
         OnPropertyChanged(nameof(TaskDoneChip));
         OnPropertyChanged(nameof(FocusTaskTitle));
@@ -537,29 +1323,16 @@ public sealed class WorkspaceViewModel : ObservableObject
     }
     // ===== Preferences: which cards are shown, their order, and focus defaults =====
 
-    private const double CardRowWidth = 980d;
-    private const double CardGap = 8d;
-
     private readonly SettingsStore _settingsStore = new();
     private WorkspaceSettings _settings = new();
 
-    /// <summary>Customize list, in card display order. The ListView reorders this collection.</summary>
+    /// <summary>Settings → Workspace &amp; Cards list, in card display order. The ListView reorders it.</summary>
     public ObservableCollection<CardSettingRow> CardRows { get; } = new();
 
     /// <summary>Raised whenever visibility or order changes, so the view can re-lay the cards.</summary>
     public event EventHandler? CardLayoutChanged;
 
     public int VisibleCardCount => CardRows.Count(c => c.IsVisible);
-
-    /// <summary>Evenly divides the card row between the cards that are currently shown.</summary>
-    public double CardWidth
-    {
-        get
-        {
-            var shown = Math.Max(1, VisibleCardCount);
-            return Math.Floor((CardRowWidth - (CardGap * (shown - 1))) / shown);
-        }
-    }
 
     public Visibility CardsEmptyVisibility =>
         VisibleCardCount == 0 ? Visibility.Visible : Visibility.Collapsed;
@@ -708,7 +1481,7 @@ public sealed class WorkspaceViewModel : ObservableObject
     private bool _capturingShortcut;
 
     public string ShortcutLabel => _capturingShortcut
-        ? "Press keys…"
+        ? Loc.T("workspace.press-keys", "Press keys…")
         : GlobalHotKeyService.Describe((uint)_settings.HotKeyModifiers, (uint)_settings.HotKeyKey);
 
     public string ShortcutUpperLabel => ShortcutLabel.ToUpperInvariant();
@@ -741,49 +1514,6 @@ public sealed class WorkspaceViewModel : ObservableObject
     public int HotKeyModifiers => _settings.HotKeyModifiers;
 
     public int HotKeyKey => _settings.HotKeyKey;
-
-    /// <summary>
-    /// The settings the updater reads and stamps for its six-hour cooldown. Internal on purpose:
-    /// the window changes appearance through the typed properties, so every save stays in one place.
-    /// </summary>
-    internal WorkspaceSettings Settings => _settings;
-
-    /// <summary>Manual (the shipping default) or Automatic; saved as soon as it changes.</summary>
-    public string UpdateMode => _settings.UpdateMode;
-
-    public void SetUpdateMode(string mode)
-    {
-        var normalized = UpdateModes.Normalize(mode);
-        if (string.Equals(_settings.UpdateMode, normalized, StringComparison.Ordinal))
-        {
-            return;
-        }
-
-        _settings.UpdateMode = normalized;
-        _settingsStore.TrySave(_settings);
-        OnPropertyChanged(nameof(UpdateMode));
-    }
-
-    /// <summary>Persists the cooldown stamp the updater writes after a check.</summary>
-    internal void PersistSettings() => _settingsStore.TrySave(_settings);
-
-    /// <summary>
-    /// Flushes the debounced note and folds the WAL into the database before the update installer
-    /// closes this process. The installer's polite close is a second chance, never the first.
-    /// </summary>
-    internal void PrepareForUpdateRestart()
-    {
-        try
-        {
-            SaveNoteNowAsync().Wait(TimeSpan.FromSeconds(2));
-        }
-        catch (Exception ex)
-        {
-            AppLogger.Log("Note flush before the update failed", ex);
-        }
-
-        _repository.CheckpointAsync().Wait(TimeSpan.FromSeconds(1));
-    }
 
     /// <summary>Whether entering the top-edge band opens the workspace.</summary>
     public bool HoverToOpen
@@ -827,6 +1557,184 @@ public sealed class WorkspaceViewModel : ObservableObject
     /// <summary>Raised so the host can show or park the pill immediately.</summary>
     public event EventHandler? ShowPillChanged;
 
+    /// <summary>
+    /// Now the pill behaves, in the words the settings page offers: always on screen, only once
+    /// something has woken it, or never. Kept as one property so the two flags underneath cannot end
+    /// up disagreeing - "always" with the pill switched off is not a state the page can produce.
+    /// </summary>
+    public string PillMode
+    {
+        get => !_settings.ShowPill
+            ? AppearanceIds.PillNever
+            : _settings.PillAlways ? AppearanceIds.PillAlways : AppearanceIds.PillOnHover;
+        set
+        {
+            var next = AppearanceIds.NormalizePillMode(value);
+            if (string.Equals(PillMode, next, StringComparison.Ordinal))
+            {
+                return;
+            }
+
+            _settings.ShowPill = !string.Equals(next, AppearanceIds.PillNever, StringComparison.Ordinal);
+            _settings.PillAlways = string.Equals(next, AppearanceIds.PillAlways, StringComparison.Ordinal);
+            _settingsStore.TrySave(_settings);
+
+            OnPropertyChanged();
+            ShowPillChanged?.Invoke(this, EventArgs.Empty);
+        }
+    }
+
+    // ======================================================================================
+    // Touchpad edge slide
+    // ======================================================================================
+
+    /// <summary>Whether the touchpad's edges drive brightness and volume.</summary>
+    public bool TouchpadEdge
+    {
+        get => _settings.TouchpadEdge;
+        set
+        {
+            if (_settings.TouchpadEdge == value)
+            {
+                return;
+            }
+
+            _settings.TouchpadEdge = value;
+            _settingsStore.TrySave(_settings);
+            OnPropertyChanged();
+            TouchpadSettingsChanged?.Invoke(this, EventArgs.Empty);
+        }
+    }
+
+    /// <summary>Whether sliding down raises the level. Off means up raises it.</summary>
+    public bool TouchpadInvert
+    {
+        get => _settings.TouchpadInvert;
+        set
+        {
+            if (_settings.TouchpadInvert == value)
+            {
+                return;
+            }
+
+            _settings.TouchpadInvert = value;
+            _settingsStore.TrySave(_settings);
+            OnPropertyChanged();
+            TouchpadSettingsChanged?.Invoke(this, EventArgs.Empty);
+        }
+    }
+
+    /// <summary>Whether the left edge drives volume and the right edge brightness.</summary>
+    public bool TouchpadSwapSides
+    {
+        get => _settings.TouchpadSwapSides;
+        set
+        {
+            if (_settings.TouchpadSwapSides == value)
+            {
+                return;
+            }
+
+            _settings.TouchpadSwapSides = value;
+            _settingsStore.TrySave(_settings);
+            OnPropertyChanged();
+            TouchpadSettingsChanged?.Invoke(this, EventArgs.Empty);
+        }
+    }
+
+    /// <summary>Whether a slide draws the level pill in the notch.</summary>
+    public bool TouchpadHud
+    {
+        get => _settings.TouchpadHud;
+        set
+        {
+            if (_settings.TouchpadHud == value)
+            {
+                return;
+            }
+
+            _settings.TouchpadHud = value;
+            _settingsStore.TrySave(_settings);
+            OnPropertyChanged();
+        }
+    }
+
+    /// <summary>Edge band width as a percentage of the pad, 5 to 20.</summary>
+    public double TouchpadZoneWidth
+    {
+        get => _settings.TouchpadZoneWidth;
+        set
+        {
+            var next = (int)Math.Round(Math.Clamp(value, 5, 20));
+            if (_settings.TouchpadZoneWidth == next)
+            {
+                return;
+            }
+
+            _settings.TouchpadZoneWidth = next;
+            _settingsStore.TrySave(_settings);
+            OnPropertyChanged();
+            OnPropertyChanged(nameof(TouchpadZoneWidthLabel));
+            TouchpadSettingsChanged?.Invoke(this, EventArgs.Empty);
+        }
+    }
+
+    public string TouchpadZoneWidthLabel => $"{_settings.TouchpadZoneWidth}% of the pad";
+
+    /// <summary>1 low, 2 medium, 3 high: how far a full traverse moves the level.</summary>
+    public double TouchpadSensitivity
+    {
+        get => _settings.TouchpadSensitivity;
+        set
+        {
+            var next = (int)Math.Round(Math.Clamp(value, 1, 3));
+            if (_settings.TouchpadSensitivity == next)
+            {
+                return;
+            }
+
+            _settings.TouchpadSensitivity = next;
+            _settingsStore.TrySave(_settings);
+            OnPropertyChanged();
+            OnPropertyChanged(nameof(TouchpadSensitivityLabel));
+            TouchpadSettingsChanged?.Invoke(this, EventArgs.Empty);
+        }
+    }
+
+    public string TouchpadSensitivityLabel => _settings.TouchpadSensitivity switch
+    {
+        1 => "Low",
+        3 => "High",
+        _ => "Medium",
+    };
+
+    /// <summary>
+    /// Whether this machine has a precision touchpad. Set by the shell from a probe, because the
+    /// settings page has to know before the listener is allowed to start.
+    /// </summary>
+    public bool TouchpadAvailable { get; private set; }
+
+    /// <summary>The muted footer note under the touchpad card, shown only when there is no pad.</summary>
+    public Visibility TouchpadNoticeVisibility =>
+        TouchpadAvailable ? Visibility.Collapsed : Visibility.Visible;
+
+    /// <summary>Raised when anything the listener reads at touch-down has changed.</summary>
+    public event EventHandler? TouchpadSettingsChanged;
+
+    /// <summary>Records the probe result and repaints the notice.</summary>
+    public void SetTouchpadAvailability(bool available)
+    {
+        if (TouchpadAvailable == available)
+        {
+            return;
+        }
+
+        TouchpadAvailable = available;
+        OnPropertyChanged(nameof(TouchpadAvailable));
+        OnPropertyChanged(nameof(TouchpadNoticeVisibility));
+    }
+
+
     /// <summary>Stores a chord that the host already registered successfully.</summary>
     public void ApplyShortcut(uint modifiers, uint key)
     {
@@ -864,7 +1772,9 @@ public sealed class WorkspaceViewModel : ObservableObject
 
     public Visibility AgendaLinkVisibility => CalendarLinkVisibility;
 
-    public string CalendarLinkLabel => _calendar.IsLinked ? _calendar.ProviderName : "Not linked";
+    public string CalendarLinkLabel => _calendar.IsLinked
+        ? _calendar.ProviderName
+        : Loc.T("calendar.not-linked", "No calendar linked");
 
     public string CalendarClientId
     {
@@ -961,7 +1871,7 @@ public sealed class WorkspaceViewModel : ObservableObject
     /// <summary>Runs the browser sign-in and reloads the agenda when it succeeds.</summary>
     public async Task ConnectCalendarAsync()
     {
-        CalendarStatus = "Waiting for the browser…";
+        CalendarStatus = Loc.T("calendar.waiting", "Waiting for the browser…");
 
         var result = await _calendar.ConnectAsync(_pendingProvider, CalendarClientId, CalendarTenant);
         CalendarStatus = result.Message;
@@ -973,7 +1883,7 @@ public sealed class WorkspaceViewModel : ObservableObject
 
         _calendarPanelOpen = false;
         OnPropertyChanged(nameof(CalendarPanelVisibility));
-        await RefreshAgendaAsync();
+        await RefreshAgendaAsync(force: true);
         RaiseCalendarLinkState();
     }
 
@@ -982,7 +1892,7 @@ public sealed class WorkspaceViewModel : ObservableObject
         _calendar.Disconnect();
         CalendarStatus = string.Empty;
         RaiseCalendarLinkState();
-        _ = RefreshAgendaAsync();
+        _ = RefreshAgendaAsync(force: true);
     }
 
     private void RaiseCalendarLinkState()
@@ -1010,10 +1920,13 @@ public sealed class WorkspaceViewModel : ObservableObject
         row.LeadMinutes = null;
     }
 
-    /// <summary>Space and Enter both step the default session length in the Customize view.</summary>
+    /// <summary>Space and Enter both step the default session length in Focus &amp; Timer.</summary>
     public void NudgeDefaultFocus(int delta)
     {
-        var next = Math.Clamp(_settings.DefaultFocusMinutes + delta, 5, 120);
+        // Three hours is the ceiling: a long session is the point of the timer, and there is no
+        // shorter one to withhold any more.
+        var ceiling = 180;
+        var next = Math.Clamp(_settings.DefaultFocusMinutes + delta, 5, ceiling);
         if (next == _settings.DefaultFocusMinutes)
         {
             return;
@@ -1031,6 +1944,113 @@ public sealed class WorkspaceViewModel : ObservableObject
     }
 
     // ======================================================================================
+    // End of day: when the wrap-up offers itself
+    // ======================================================================================
+
+    /// <summary>The hour the wrap-up sheet opens on its own, in the evening.</summary>
+    public int DayEndHour => _settings.DayEndHour;
+
+    public string DayEndLabel => HourLabel(_settings.DayEndHour);
+
+    /// <summary>Hour the day rolls over; 03:00 by default.</summary>
+    public int RolloverHour => _settings.RolloverHour;
+
+    public string RolloverLabel => HourLabel(_settings.RolloverHour);
+
+    /// <summary>
+    /// What the automatic prompt will do next, in words: due now, tonight at the configured hour,
+    /// or tomorrow. Shown in General beside the two controls so the trigger is observable.
+    /// </summary>
+    public string WrapPromptHint
+    {
+        get
+        {
+            var now = DateTime.Now;
+            var next = DayBoundary.NextPrompt(
+                now,
+                _settings.DayEndHour,
+                _settings.RolloverHour,
+                _settings.LastWrapPromptDay);
+
+            if (next <= now)
+            {
+                return Loc.T("wrap.due-now", "The wrap-up is due now; it opens itself within half a minute.");
+            }
+
+            var day = next.Date == now.Date
+                ? Loc.T("wrap.tonight", "tonight")
+                : next.Date == now.Date.AddDays(1)
+                    ? Loc.T("wrap.tomorrow", "tomorrow")
+                    : Dates.When(DateShape.WeekdayDate, next);
+
+            return Loc.T(
+                "wrap.opens",
+                "Opens by itself {day} at {time}, and again for the next evening once it has been offered.",
+                new { day, time = DayEndLabel });
+        }
+    }
+
+    /// <summary>Whether the wrap-up should open by itself at <paramref name="now"/>.</summary>
+    public bool ShouldPromptWrap(DateTime now) =>
+        DayBoundary.ShouldPromptWrap(now, _settings.DayEndHour, _settings.RolloverHour, _settings.LastWrapPromptDay);
+
+    /// <summary>Records that the sheet was offered, so the same evening is never offered twice.</summary>
+    public void MarkWrapPrompted(DateTime now)
+    {
+        _settings.LastWrapPromptDay = DayBoundary.DayKey(now, _settings.RolloverHour);
+        _settingsStore.TrySave(_settings);
+        RaiseWrapPromptChanged();
+    }
+
+    /// <summary>Moves the wrap-up hour by whole hours, staying inside the evening.</summary>
+    public void NudgeDayEndHour(int hours)
+    {
+        var next = Math.Clamp(
+            _settings.DayEndHour + hours,
+            DayBoundary.MinDayEndHour,
+            DayBoundary.MaxDayEndHour);
+
+        if (next != _settings.DayEndHour)
+        {
+            _settings.DayEndHour = next;
+            SaveWrapHours();
+        }
+    }
+
+    /// <summary>Moves the rollover hour by whole hours, so a late session counts as the evening before.</summary>
+    public void NudgeRolloverHour(int hours)
+    {
+        var next = Math.Clamp(
+            _settings.RolloverHour + hours,
+            DayBoundary.MinRolloverHour,
+            DayBoundary.MaxRolloverHour);
+
+        if (next != _settings.RolloverHour)
+        {
+            _settings.RolloverHour = next;
+            SaveWrapHours();
+        }
+    }
+
+    private void SaveWrapHours()
+    {
+        _settingsStore.TrySave(_settings);
+        RaiseWrapPromptChanged();
+    }
+
+    private void RaiseWrapPromptChanged()
+    {
+        OnPropertyChanged(nameof(DayEndHour));
+        OnPropertyChanged(nameof(DayEndLabel));
+        OnPropertyChanged(nameof(RolloverHour));
+        OnPropertyChanged(nameof(RolloverLabel));
+        OnPropertyChanged(nameof(WrapPromptHint));
+    }
+
+    private static string HourLabel(int hour) =>
+        Dates.When(DateShape.Time, new DateTime(2000, 1, 1, hour, 0, 0));
+
+    // ======================================================================================
     // Settings window: look
     // ======================================================================================
 
@@ -1041,141 +2061,107 @@ public sealed class WorkspaceViewModel : ObservableObject
         set
         {
             var next = AppTheme.Normalize(value);
+            if (!ThemeIds.IsEntitled(next, Entitlements.Current.IsPro))
+            {
+                // A free install cannot select a Pro palette, whatever the radio button sent.
+                return;
+            }
+
             if (string.Equals(_settings.Theme, next, StringComparison.Ordinal))
             {
                 return;
             }
 
             _settings.Theme = next;
-            PersistLook();
+            _settingsStore.TrySave(_settings);
+
+            // One call, not the two surfaces this used to paint by hand: everything the look
+            // consists of is applied in AppearanceService.Apply, so no setting can repaint half of
+            // it and leave the rest on the old palette.
+            AppearanceService.Apply(_settings);
+            OnPropertyChanged(nameof(Theme));
+            OnPropertyChanged(nameof(ThemeName));
         }
     }
 
     public string ThemeName => AppTheme.NameOf(_settings.Theme);
 
-    /// <summary>Liquid glass (shipping) or solid paper: the same palette on a different surface.</summary>
-    public string CardStyle
-    {
-        get => CardStyles.Normalize(_settings.CardStyle);
-        set
-        {
-            var next = CardStyles.Normalize(value);
-            if (string.Equals(CardStyles.Normalize(_settings.CardStyle), next, StringComparison.Ordinal))
-            {
-                return;
-            }
+    /// <summary>The name on the settings profile row; the Windows account name until one is set.</summary>
+    public string DisplayName =>
+        string.IsNullOrWhiteSpace(_settings.DisplayName) ? Environment.UserName : _settings.DisplayName;
 
-            _settings.CardStyle = next;
-            PersistLook();
+    public string ProfileInitial =>
+        DisplayName.Length == 0 ? "?" : DisplayName[..1].ToUpperInvariant();
+
+    /// <summary>Full path of the avatar picture, or an empty string for the initial.</summary>
+    public string PhotoPath => _settings.PhotoPath;
+
+    /// <summary>Stores the profile; a null name keeps the Windows account name.</summary>
+    public void SetProfile(string? name, string? photoPath)
+    {
+        _settings.DisplayName = (name ?? string.Empty).Trim();
+        if (photoPath is not null)
+        {
+            _settings.PhotoPath = photoPath;
         }
+
+        _settingsStore.TrySave(_settings);
+        OnPropertyChanged(nameof(DisplayName));
+        OnPropertyChanged(nameof(ProfileInitial));
+        OnPropertyChanged(nameof(PhotoPath));
     }
 
-    public string CardStyleName => CardStyles.NameOf(_settings.CardStyle);
+    /// <summary>The stored preferences, shared with the Appearance window rather than copied.</summary>
+    internal WorkspaceSettings Settings => _settings;
 
     /// <summary>
-    /// 0-100. At 0 the card is at its most tinted, at 100 its clearest; the veil behind the glass
-    /// moves the other way, which is what keeps the ink readable at both ends.
+    /// The interface language: "auto" to follow Windows, or a bundled tag. Setting it saves the choice
+    /// and switches the running interface in place; nothing here rebuilds a window.
     /// </summary>
-    public int GlassClarity
+    public string Language
     {
-        get => _settings.GlassClarity;
+        get => _settings.Language;
         set
         {
-            var next = Math.Clamp(value, 0, 100);
-            if (_settings.GlassClarity == next)
+            var next = string.IsNullOrWhiteSpace(value) ? Gungun.Localization.LocaleRegistry.AutoCode : value.Trim();
+
+            if (string.Equals(_settings.Language, next, StringComparison.OrdinalIgnoreCase))
             {
                 return;
             }
 
-            _settings.GlassClarity = next;
-            PersistLook();
+            _settings.Language = next;
+            _settingsStore.TrySave(_settings);
+            Gungun.Localization.LocalizationService.Instance.SetLanguage(next);
+            OnPropertyChanged();
         }
     }
 
-    public string GlassClarityLabel => _settings.GlassClarity switch
-    {
-        >= 80 => "Clear",
-        <= 25 => "Tinted",
-        _ => "Balanced"
-    };
+    /// <summary>Applies the saved language before the first window paints.</summary>
+    internal void ApplySavedLanguage() =>
+        Gungun.Localization.LocalizationService.Instance.Initialize(_settings.Language);
 
-    /// <summary>The 1px specular hairline and the Fresnel rim on glass.</summary>
-    public bool GlassOutlines
-    {
-        get => _settings.GlassOutlines;
-        set
-        {
-            if (_settings.GlassOutlines == value)
-            {
-                return;
-            }
+    /// <summary>Whether the notch animates as it opens and folds.</summary>
+    public bool HeroAnimations => _settings.HeroAnimations;
 
-            _settings.GlassOutlines = value;
-            PersistLook();
-        }
-    }
-
-    /// <summary>Whether the pointer drags the catchlight across the glass.</summary>
-    public bool GlassInteractive
-    {
-        get => _settings.GlassInteractive;
-        set
-        {
-            if (_settings.GlassInteractive == value)
-            {
-                return;
-            }
-
-            _settings.GlassInteractive = value;
-            PersistLook();
-        }
-    }
-
-    /// <summary>The grain the shell overlays: a hint on glass, real tooth on paper.</summary>
-    public double GrainOpacity => PaperNoise.OpacityFor(CardStyles.Normalize(_settings.CardStyle));
+    /// <summary>Writes the shared settings object back to settings.json.</summary>
+    internal void SaveSettings() => _settingsStore.TrySave(_settings);
 
     /// <summary>Applies the saved look at startup, before the first window paints.</summary>
     public void ApplySavedTheme()
     {
-        // Saved by a hand-edited file or an older build: settle on a look this build actually ships
-        // and record it, so the settings window and the notch agree on what is painted.
-        var theme = ThemeIds.Normalize(_settings.Theme);
-        var style = CardStyles.Normalize(_settings.CardStyle);
-        var clarity = Math.Clamp(_settings.GlassClarity, 0, 100);
-
-        if (!string.Equals(theme, _settings.Theme, StringComparison.Ordinal)
-            || !string.Equals(style, _settings.CardStyle, StringComparison.Ordinal)
-            || clarity != _settings.GlassClarity)
+        var next = ThemeIds.Resolve(_settings.Theme, Entitlements.Current.IsPro);
+        if (!string.Equals(next, _settings.Theme, StringComparison.Ordinal))
         {
-            _settings.Theme = theme;
-            _settings.CardStyle = style;
-            _settings.GlassClarity = clarity;
+            // Saved while Pro, now expired or downgraded: settle on Paper and record it, so the
+            // settings window and the notch agree on what is actually painted.
+            _settings.Theme = next;
             _settingsStore.TrySave(_settings);
-            RaiseLookChanged();
+            OnPropertyChanged(nameof(Theme));
+            OnPropertyChanged(nameof(ThemeName));
         }
 
-        AppTheme.Apply(Appearance.From(_settings));
-    }
-
-    /// <summary>Saves the look, repaints through the single path, and tells the bindings.</summary>
-    private void PersistLook()
-    {
-        _settingsStore.TrySave(_settings);
-        AppTheme.Apply(Appearance.From(_settings));
-        RaiseLookChanged();
-    }
-
-    private void RaiseLookChanged()
-    {
-        OnPropertyChanged(nameof(Theme));
-        OnPropertyChanged(nameof(ThemeName));
-        OnPropertyChanged(nameof(CardStyle));
-        OnPropertyChanged(nameof(CardStyleName));
-        OnPropertyChanged(nameof(GlassClarity));
-        OnPropertyChanged(nameof(GlassClarityLabel));
-        OnPropertyChanged(nameof(GlassOutlines));
-        OnPropertyChanged(nameof(GlassInteractive));
-        OnPropertyChanged(nameof(GrainOpacity));
+        AppearanceService.Apply(_settings);
     }
 
     public void MoveCard(int from, int to)
@@ -1214,8 +2200,14 @@ public sealed class WorkspaceViewModel : ObservableObject
         OnPropertyChanged(nameof(ChimeVolume));
         OnPropertyChanged(nameof(ChimeVolumeLabel));
         OnPropertyChanged(nameof(ExpiryTray));
-        RaiseLookChanged();
-        AppTheme.Apply(Appearance.From(_settings));
+        OnPropertyChanged(nameof(DayEndHour));
+        OnPropertyChanged(nameof(DayEndLabel));
+        OnPropertyChanged(nameof(RolloverHour));
+        OnPropertyChanged(nameof(RolloverLabel));
+        OnPropertyChanged(nameof(WrapPromptHint));
+        OnPropertyChanged(nameof(Theme));
+        OnPropertyChanged(nameof(ThemeName));
+        AppearanceService.Apply(_settings);
         RaiseExtendChips();
         PersistCards();
     }
@@ -1227,6 +2219,16 @@ public sealed class WorkspaceViewModel : ObservableObject
     {
         CardRows.CollectionChanged -= OnCardOrderChanged;
         _settings = _settingsStore.Load();
+
+        // The token is a secret, so it lives sealed beside the settings rather than inside them. A
+        // plaintext one written by an older build is adopted here and then blanked out of the file.
+        var (token, adopted) = Gungun.Pro.Mcp.McpTokenStore.Load(_settings.McpToken);
+        _mcpToken = token;
+        if (adopted || _settings.McpToken.Length > 0)
+        {
+            _settings.McpToken = string.Empty;
+            _settingsStore.TrySave(_settings);
+        }
 
         // A linked calendar remembers its client id in the encrypted record; reuse it when the
         // settings file predates the panel or was reset.
@@ -1256,10 +2258,10 @@ public sealed class WorkspaceViewModel : ObservableObject
     {
         var (title, glyph) = pref.Id switch
         {
-            WorkspaceSettings.TasksCard => ("Tasks", ""),
-            WorkspaceSettings.TimerCard => ("Focus timer", ""),
-            WorkspaceSettings.NotesCard => ("Notepad", ""),
-            _ => ("Calendar events", ""),
+            WorkspaceSettings.TasksCard => (Loc.T("workspace.tasks-card", "Tasks"), ""),
+            WorkspaceSettings.TimerCard => (Loc.T("workspace.timer-card", "Focus timer"), ""),
+            WorkspaceSettings.NotesCard => (Loc.T("workspace.notes-card", "Notepad"), ""),
+            _ => (Loc.T("workspace.calendar-card", "Calendar events"), ""),
         };
 
         var row = new CardSettingRow(pref.Id, title, glyph, pref.Visible);
@@ -1292,7 +2294,6 @@ public sealed class WorkspaceViewModel : ObservableObject
         _settingsStore.TrySave(_settings);
 
         OnPropertyChanged(nameof(VisibleCardCount));
-        OnPropertyChanged(nameof(CardWidth));
         OnPropertyChanged(nameof(CardsEmptyVisibility));
         OnPropertyChanged(nameof(TasksCardVisibility));
         OnPropertyChanged(nameof(TimerCardVisibility));

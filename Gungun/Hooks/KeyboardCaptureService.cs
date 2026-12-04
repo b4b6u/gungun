@@ -6,7 +6,7 @@ using Microsoft.UI.Dispatching;
 namespace Gungun.Hooks;
 
 /// <summary>
-/// Captures the next chord while Customize is waiting for one.
+/// Captures the next chord while the settings window is waiting for one.
 ///
 /// The overlay is non-activating by design, so it cannot rely on keyboard focus to receive the
 /// keys; a low-level keyboard hook (installed only during capture) sees them no matter which
@@ -24,6 +24,8 @@ internal sealed class KeyboardCaptureService : IDisposable
     private NativeMethods.HookProc? _callback;
     private volatile bool _running;
     private volatile bool _capturing;
+    private long _lastKeyTicks;
+    private int _lastKey;
     private uint _heldModifiers;
     private bool _disposed;
 
@@ -38,19 +40,41 @@ internal sealed class KeyboardCaptureService : IDisposable
     /// <summary>Raised on the UI thread with the pressed key and its modifiers.</summary>
     internal event EventHandler<CapturedKey>? KeyDown;
 
-    internal bool IsCapturing => _capturing;
+    /// <summary>
+    /// Whether the hook has already delivered this very press, so the settings window's fallback can
+    /// leave it alone. The test is per key rather than "the hook heard something recently": Windows
+    /// can stop calling a hook in the middle of a chord, and a hook that saw Ctrl but missed the key
+    /// that completes the chord must not keep the window from taking it.
+    /// </summary>
+    internal bool Heard(uint key)
+    {
+        var ticks = Interlocked.Read(ref _lastKeyTicks);
+        return Volatile.Read(ref _lastKey) == (int)key && Environment.TickCount64 - ticks < 400;
+    }
 
-    internal void Start()
+    /// <summary>
+    /// Arms capture and says whether a hook is actually listening. False means no chord can arrive,
+    /// so the caller can stop pretending the recorder is armed.
+    /// </summary>
+    internal bool Start()
     {
         _heldModifiers = 0;
+        Volatile.Write(ref _lastKey, 0);
+        Interlocked.Exchange(ref _lastKeyTicks, 0);
         _capturing = true;
 
         if (_running)
         {
-            return;
+            return _hook != IntPtr.Zero;
         }
 
         _running = true;
+
+        // Each capture gets a fresh wait: the gate is set by the installing thread, and a previous
+        // capture has already left it set, so without this the wait returns before the new hook is
+        // in place and the caller reads a hook that is not there yet.
+        _installed.Reset();
+
         _callback = HookCallback;
         _thread = new Thread(ThreadMain)
         {
@@ -59,7 +83,24 @@ internal sealed class KeyboardCaptureService : IDisposable
         };
 
         _thread.Start();
-        _installed.Wait(TimeSpan.FromSeconds(2));
+        var installed = _installed.Wait(TimeSpan.FromSeconds(2)) && _hook != IntPtr.Zero;
+
+        // Capture is silent by design until a chord lands, so without this line an install that
+        // never took is indistinguishable from a chord that was never pressed.
+        AppLogger.Log(installed
+            ? "Shortcut capture hook installed; waiting for a chord."
+            : "The shortcut capture hook could not be installed; a chord cannot be recorded.");
+
+        if (!installed)
+        {
+            // A capture with no hook can never deliver a chord, and leaving _running set would make
+            // every later arm return here without starting a thread again - the recorder would look
+            // armed for the rest of the session and never hear anything. Stop cleans the thread and
+            // clears _running so the next arm really tries again.
+            Stop();
+        }
+
+        return installed;
     }
 
     internal void Stop()
@@ -96,6 +137,7 @@ internal sealed class KeyboardCaptureService : IDisposable
         try
         {
             _threadId = NativeMethods.GetCurrentThreadId();
+
             _hook = NativeMethods.SetWindowsHookEx(
                 NativeMethods.WH_KEYBOARD_LL,
                 _callback!,
@@ -109,8 +151,9 @@ internal sealed class KeyboardCaptureService : IDisposable
             }
 
             _installed.Set();
+            AppLogger.Log($"Shortcut capture listening on thread {_threadId}.");
 
-            while (_running && NativeMethods.GetMessage(out var msg, IntPtr.Zero, 0, 0))
+            while (_running && NativeMethods.GetMessage(out var msg, IntPtr.Zero, 0, 0) > 0)
             {
                 NativeMethods.TranslateMessage(ref msg);
                 NativeMethods.DispatchMessage(ref msg);
@@ -123,12 +166,23 @@ internal sealed class KeyboardCaptureService : IDisposable
         }
         finally
         {
+            // Said only when the thread ends while the recorder still believes it is listening: a
+            // normal finish clears _capturing first, so this line means the capture died on its own.
+            if (_capturing)
+            {
+                AppLogger.Log("The shortcut capture thread stopped while it was still meant to be listening.");
+            }
+
             if (_hook != IntPtr.Zero)
             {
                 NativeMethods.UnhookWindowsHookEx(_hook);
                 _hook = IntPtr.Zero;
             }
 
+            // However this thread ended - a quit, a failure, or Windows dropping the hook - the
+            // service is no longer armed, so the next Start has to build a new thread instead of
+            // returning early on a listening flag with nothing behind it.
+            _running = false;
             _installed.Set();
         }
     }
@@ -150,6 +204,8 @@ internal sealed class KeyboardCaptureService : IDisposable
                     // Modifiers are resolved here, not on the UI thread: a chord releases
                     // Ctrl/Alt immediately, long before this event is handled.
                     var captured = new CapturedKey(info.vkCode, _heldModifiers | ReadModifiers());
+                    Volatile.Write(ref _lastKey, (int)info.vkCode);
+                    Interlocked.Exchange(ref _lastKeyTicks, Environment.TickCount64);
 
                     Gungun.Services.UiThread.Post(_dispatcher, () =>
                     {
@@ -192,7 +248,7 @@ internal sealed class KeyboardCaptureService : IDisposable
         }
     }
 
-    private static uint ModifierFor(int virtualKey) => virtualKey switch
+    internal static uint ModifierFor(int virtualKey) => virtualKey switch
     {
         NativeMethods.VK_SHIFT or NativeMethods.VK_LSHIFT or NativeMethods.VK_RSHIFT =>
             NativeMethods.MOD_SHIFT,
@@ -204,7 +260,7 @@ internal sealed class KeyboardCaptureService : IDisposable
         _ => 0,
     };
 
-    private static uint ReadModifiers()
+    internal static uint ReadModifiers()
     {
         uint modifiers = 0;
 

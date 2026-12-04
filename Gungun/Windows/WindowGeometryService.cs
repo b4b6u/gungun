@@ -1,5 +1,7 @@
 using Gungun.Interop;
+using Gungun.Services.Displays;
 using Microsoft.UI;
+using Microsoft.UI.Dispatching;
 using Microsoft.UI.Windowing;
 using Windows.Graphics;
 
@@ -17,7 +19,10 @@ internal sealed class WindowGeometryService : IDisposable
     private readonly WindowId _windowId;
 
     private double _scale = 1d;
-    private SizeInt32 _desiredPhysical = new(1, 1);
+
+    private RectInt32? _followedAnchor;
+    private double _desiredWidthDips = 1;
+    private double _desiredHeightDips = 1;
     private bool _disposed;
 
     internal WindowGeometryService(AppWindow appWindow, WindowId windowId)
@@ -31,14 +36,21 @@ internal sealed class WindowGeometryService : IDisposable
 
     internal double Scale => _scale;
 
+    /// <summary>
+    /// Extra width added on each side before centring, so the window can carry surface that sticks out
+    /// past the body it is anchored by. The notch's concave ears live out here.
+    /// </summary>
+    internal double HorizontalBleed { get; set; }
+
+    /// <summary>
+    /// True when the overlay belongs against the top of the screen rather than the top of the work
+    /// area. The notch is drawn to look like part of the bezel, so it has to sit at the screen edge
+    /// even when a taskbar or an appbar has taken the first strip of the desktop.
+    /// </summary>
+    internal bool AttachToScreenEdge { get; set; }
+
     internal RectInt32 Bounds =>
         new(_appWindow.Position.X, _appWindow.Position.Y, _appWindow.Size.Width, _appWindow.Size.Height);
-
-    /// <summary>Physical size, honouring the current DPI scale.</summary>
-    internal SizeInt32 ToPhysical(double widthDips, double heightDips) =>
-        new(
-            Math.Max(1, (int)Math.Round(widthDips * _scale)),
-            Math.Max(1, (int)Math.Round(heightDips * _scale)));
 
     internal void SetScale(double scale)
     {
@@ -54,7 +66,8 @@ internal sealed class WindowGeometryService : IDisposable
     /// <summary>Sizes the window from DIPs and snaps it back to the top-centre anchor.</summary>
     internal void Fit(double widthDips, double heightDips)
     {
-        _desiredPhysical = ToPhysical(widthDips, heightDips);
+        _desiredWidthDips = widthDips;
+        _desiredHeightDips = heightDips;
         Apply();
     }
 
@@ -87,13 +100,17 @@ internal sealed class WindowGeometryService : IDisposable
             return;
         }
 
-        var workArea = GetWorkArea();
-        var width = Math.Clamp(_desiredPhysical.Width, 1, Math.Max(1, workArea.Width));
-        var height = Math.Clamp(_desiredPhysical.Height, 1, Math.Max(1, workArea.Height));
+        var workArea = GetAnchorRect();
 
-        // Top-centre anchor: X centres the window inside the work area, Y is the top edge.
-        var x = workArea.X + Math.Max(0, (workArea.Width - width) / 2);
-        var y = workArea.Y;
+        // Top-centre anchor, recomputed from DIPs every time so a scale change resizes as well as
+        // moves; the maths itself is in DisplayHandoff.Anchor, which is unit-tested.
+        // The bleed is added symmetrically, so the body stays centred where it would have been
+        // without it and only the window grows.
+        var (x, y, width, height) = DisplayHandoff.Anchor(
+            new WorkRect(workArea.X, workArea.Y, workArea.Width, workArea.Height),
+            _desiredWidthDips + (2 * Math.Max(0, HorizontalBleed)),
+            _desiredHeightDips,
+            _scale);
 
         try
         {
@@ -109,12 +126,46 @@ internal sealed class WindowGeometryService : IDisposable
         GeometryChanged?.Invoke(this, EventArgs.Empty);
     }
 
-    private RectInt32 GetWorkArea()
+    /// <summary>
+    /// Anchors the overlay to a named display instead of whichever one the window is on. This is
+    /// the whole of the multi-monitor handoff: the next Fit/Apply centres on that screen's work area,
+    /// or on the screen itself when <see cref="AttachToScreenEdge"/> is on.
+    /// </summary>
+    internal void Follow(RectInt32 workArea, RectInt32 screenBounds, double scale)
+    {
+        var anchor = AttachToScreenEdge ? screenBounds : workArea;
+
+        var sameArea = _followedAnchor is { } current && current.X == anchor.X && current.Y == anchor.Y &&
+                       current.Width == anchor.Width && current.Height == anchor.Height;
+
+        if (sameArea && Math.Abs(scale - _scale) < 0.001)
+        {
+            return;
+        }
+
+        // Take the destination's scale first: Apply sizes the window from DIPs, so without this the
+        // overlay would land on a 150% screen at the size it had on the 100% one, then jump when
+        // WM_DPICHANGED arrived a frame later.
+        if (scale > 0)
+        {
+            _scale = scale;
+        }
+
+        _followedAnchor = anchor;
+        Apply();
+    }
+
+    private RectInt32 GetAnchorRect()
     {
         try
         {
+            if (_followedAnchor is { } followed)
+            {
+                return followed;
+            }
+
             var area = DisplayArea.GetFromWindowId(_windowId, DisplayAreaFallback.Primary);
-            return area.WorkArea;
+            return AttachToScreenEdge ? area.OuterBounds : area.WorkArea;
         }
         catch (Exception)
         {

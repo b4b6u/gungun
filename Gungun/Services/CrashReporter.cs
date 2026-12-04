@@ -8,7 +8,9 @@ namespace Gungun.Services;
 ///
 /// This is deliberately separate from <see cref="AppLogger"/>: gungun.log rolls over at 1 MB and is
 /// noisy, while crashlog.txt is append-only and reserved for exceptions, so a user can hand over one
-/// short file. Nothing here may throw — a failure in diagnostics must never mask the real crash.
+/// short file. Since it is handed over, it is scrubbed the same way gungun.log is - every path in
+/// the report, including the frames' source paths, goes through <see cref="LogScrub"/> before it is
+/// written. Nothing here may throw — a failure in diagnostics must never mask the real crash.
 /// </summary>
 internal static class CrashReporter
 {
@@ -16,17 +18,21 @@ internal static class CrashReporter
 
     private static readonly object Gate = new();
 
-    internal static string CrashLogPath =>
-        Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-            "Gungun",
-            "crashlog.txt");
+    internal static string CrashLogPath => AppData.File("crashlog.txt");
 
-    internal static void Write(string context, Exception? exception)
+    internal static void Write(string context, Exception? exception) =>
+        WriteTo(CrashLogPath, context, exception);
+
+    /// <summary>
+    /// Writes one report to <paramref name="path"/>. The path is a parameter so a test can write to a
+    /// temporary file and read back exactly what a user would hand over - the scrub is a promise
+    /// about that file, not about the helper it calls.
+    /// </summary>
+    internal static void WriteTo(string path, string context, Exception? exception)
     {
         try
         {
-            var directory = Path.GetDirectoryName(CrashLogPath);
+            var directory = Path.GetDirectoryName(path);
             if (!string.IsNullOrEmpty(directory))
             {
                 Directory.CreateDirectory(directory);
@@ -58,14 +64,16 @@ internal static class CrashReporter
 
             report.AppendLine();
 
+            var entry = LogScrub.Scrub(report.ToString());
+
             lock (Gate)
             {
                 try
                 {
-                    var info = new FileInfo(CrashLogPath);
+                    var info = new FileInfo(path);
                     if (info.Exists && info.Length > MaxCrashLogBytes)
                     {
-                        File.Delete(CrashLogPath);
+                        File.Delete(path);
                     }
                 }
                 catch (Exception)
@@ -73,7 +81,7 @@ internal static class CrashReporter
                     // Keep appending if the old file cannot be removed.
                 }
 
-                File.AppendAllText(CrashLogPath, report.ToString());
+                File.AppendAllText(path, entry);
             }
         }
         catch (Exception)

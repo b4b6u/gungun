@@ -25,11 +25,7 @@ internal static class DatabaseEncryption
 
     private static bool _providerReady;
 
-    internal static string KeyPath =>
-        Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-            "Gungun",
-            "db.key");
+    internal static string KeyPath => AppData.File("db.key");
 
     /// <summary>SQLCipher passphrase for the raw key; hex keeps it quote-safe in PRAGMA/ATTACH.</summary>
     internal static string Passphrase(byte[] key) => Convert.ToHexString(key);
@@ -44,7 +40,12 @@ internal static class DatabaseEncryption
             DataSource = path,
             Password = Passphrase(key),
             Mode = mode,
-            Pooling = pooling
+            Pooling = pooling,
+
+            // Waits for a writer instead of failing the moment another connection holds the lock.
+            // Microsoft.Data.Sqlite applies this as SQLite's busy timeout on each command, so a
+            // UI save and a background scan cannot collide into SQLITE_BUSY.
+            DefaultTimeout = 5,
         }.ToString();
 
     /// <summary>
@@ -112,17 +113,22 @@ internal static class DatabaseEncryption
         }
     }
 
-    /// <summary>Opens an encrypted database read-only and reports whether it is structurally sound.</summary>
+    /// <summary>Opens an encrypted database and reports whether it is structurally sound.</summary>
     internal static bool CanOpen(string path, byte[] key)
     {
         try
         {
+            // Read-write, not read-only: once the journal is WAL the file needs its -wal/-shm sidecars
+            // to be recoverable, and a read-only open of a WAL database can fail before the check runs.
             using var connection = new SqliteConnection(
-                ConnectionString(path, key, SqliteOpenMode.ReadOnly, pooling: false));
+                ConnectionString(path, key, SqliteOpenMode.ReadWrite, pooling: false));
             connection.Open();
 
+            // quick_check skips the index cross-verification integrity_check does. It still catches the
+            // damage that matters at startup (a truncated or foreign file), at a fraction of the cost
+            // of scanning every page and index twice before the first frame.
             using var command = connection.CreateCommand();
-            command.CommandText = "PRAGMA integrity_check;";
+            command.CommandText = "PRAGMA quick_check;";
             return command.ExecuteScalar() is string result &&
                    result.Equals("ok", StringComparison.OrdinalIgnoreCase);
         }

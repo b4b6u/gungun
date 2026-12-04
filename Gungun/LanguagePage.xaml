@@ -1,0 +1,99 @@
+<?xml version="1.0" encoding="utf-8"?>
+<UserControl
+    x:Class="Gungun.LanguagePage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:loc="using:Gungun.Localization"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    mc:Ignorable="d">
+
+    <!--
+        The language picker. It is a search box over a list rather than a combo box, because there
+        are thirty-three rows in here and the one people want is usually the one whose own script
+        they are looking for: typing "te" or "తె" has to narrow the list, and a closed combo box
+        cannot be narrowed.
+
+        Every row is a button, so hover, focus and selection are the app's own rather than a
+        ListView item's, and the current language keeps its tick while the list is filtered.
+    -->
+    <Grid>
+        <ScrollViewer
+            HorizontalScrollMode="Disabled"
+            VerticalScrollBarVisibility="Auto"
+            VerticalScrollMode="Enabled">
+            <StackPanel Spacing="12" Padding="0,0,14,24">
+
+                <Border Style="{ThemeResource SettingsCard}">
+                    <StackPanel Spacing="12">
+                        <TextBlock Style="{ThemeResource SettingsCardTitleText}" loc:Loc.Text="languagepage.language" />
+
+                        <TextBlock
+                            Style="{StaticResource SettingsHintText}"
+                            TextWrapping="Wrap"
+                            loc:Loc.Text="languagepage.hint" />
+
+                        <!-- Search -->
+                        <Border
+                            Height="36"
+                            Padding="10,0"
+                            Background="{ThemeResource SettingsRowBrush}"
+                            CornerRadius="18">
+                            <Grid ColumnSpacing="8">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <FontIcon
+                                    VerticalAlignment="Center"
+                                    FontSize="{StaticResource FontSizeRowDescription}"
+                                    Foreground="{ThemeResource SettingsMutedBrush}"
+                                    Glyph="&#xE721;" />
+                                <TextBox
+                                    x:Name="SearchBox"
+                                    Grid.Column="1"
+                                    VerticalAlignment="Center"
+                                    Background="Transparent"
+                                    BorderThickness="0"
+                                    FontSize="{StaticResource FontSizeRowDescription}"
+                                    Foreground="{ThemeResource SettingsInkBrush}"
+                                    loc:Loc.Name="languagepage.search-languages"
+                                    loc:Loc.Placeholder="languagepage.search-languages"
+                                    PlaceholderForeground="{ThemeResource SettingsMutedBrush}"
+                                    TextChanged="OnSearchTextChanged">
+                                    <TextBox.Resources>
+                                        <!-- The window is always dark; the default focused chrome is not. -->
+                                        <SolidColorBrush x:Key="TextControlForegroundFocused" Color="#FFFFFFFF" />
+                                        <SolidColorBrush x:Key="TextControlForegroundPointerOver" Color="#FFFFFFFF" />
+                                        <SolidColorBrush x:Key="TextControlBackgroundFocused" Color="Transparent" />
+                                        <SolidColorBrush x:Key="TextControlBackgroundPointerOver" Color="Transparent" />
+                                    </TextBox.Resources>
+                                </TextBox>
+                            </Grid>
+                        </Border>
+
+                        <!-- The rows are built in code: one per bundled language, plus System Default. -->
+                        <StackPanel x:Name="LocaleRows" Spacing="2" />
+
+                        <TextBlock
+                            x:Name="EmptyLabel"
+                            Style="{StaticResource SettingsHintText}"
+                            TextWrapping="Wrap"
+                            Visibility="Collapsed"
+                            loc:Loc.Text="languagepage.nothing-matches" />
+                    </StackPanel>
+                </Border>
+
+                <Border Style="{ThemeResource SettingsCard}">
+                    <StackPanel Spacing="6">
+                        <TextBlock Style="{ThemeResource SettingsCardTitleText}" loc:Loc.Text="languagepage.about-title" />
+                        <TextBlock
+                            Style="{StaticResource SettingsHintText}"
+                            TextWrapping="Wrap"
+                            loc:Loc.Text="languagepage.about-hint" />
+                    </StackPanel>
+                </Border>
+            </StackPanel>
+        </ScrollViewer>
+    </Grid>
+</UserControl>

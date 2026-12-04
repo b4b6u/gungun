@@ -6,7 +6,7 @@ namespace Gungun.Hooks;
 /// <summary>
 /// The open gesture via RegisterHotKey. The hotkey is bound to the overlay HWND so WM_HOTKEY
 /// arrives on the UI thread and is dispatched by <see cref="Windows.WindowMessageRouter"/>.
-/// The chord is configurable from Customize; it always keeps at least one modifier.
+/// The chord is configurable from Settings → General; it always keeps at least one modifier.
 /// </summary>
 internal sealed class GlobalHotKeyService : IDisposable
 {

@@ -7,9 +7,6 @@ namespace Gungun.Services;
 /// Event reminders that outlive a restart. Each reminder is anchored to a linked-calendar event
 /// and a lead time; when it comes due the overlay drops the same tray the focus timer uses.
 /// Snoozing re-arms it instead of deleting it, so the reminder can come back.
-///
-/// The list is persisted through <see cref="ReminderVault"/>, which seals it with DPAPI: a reminder
-/// carries the event's subject, and that must not sit in plaintext next to an encrypted database.
 /// </summary>
 public sealed class ReminderScheduler : IDisposable
 {
@@ -28,19 +25,17 @@ public sealed class ReminderScheduler : IDisposable
         WriteIndented = true,
     };
 
-    private readonly string _folder;
+    private readonly string _path;
     private readonly DispatcherQueueTimer _timer;
     private readonly List<Reminder> _reminders = new();
     private bool _disposed;
 
     public ReminderScheduler(DispatcherQueue dispatcher)
     {
-        var folder = Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-            "Gungun");
+        var folder = AppData.Root;
 
         Directory.CreateDirectory(folder);
-        _folder = folder;
+        _path = Path.Combine(folder, "reminders.json");
         Load();
 
         _timer = dispatcher.CreateTimer();
@@ -86,10 +81,7 @@ public sealed class ReminderScheduler : IDisposable
 
         _reminders.Add(reminder);
         Save();
-
-        // The id, never the title: a calendar subject is the user's own data, and this line goes to
-        // disk in a file they may be asked to hand over.
-        AppLogger.Log($"Reminder {reminder.Id:N} armed for {fireAt:h:mm tt} ({reminder.LeadMinutes} min before the start).");
+        AppLogger.Log($"Reminder armed for \"{reminder.Title}\" at {fireAt:h:mm tt} ({reminder.LeadMinutes} min before the start).");
         return reminder;
     }
 
@@ -110,14 +102,14 @@ public sealed class ReminderScheduler : IDisposable
         reminder.FireAt = DateTimeOffset.Now.Add(delay);
         reminder.Notified = false;
         Save();
-        AppLogger.Log($"Reminder {reminder.Id:N} snoozed until {reminder.FireAt:h:mm tt}.");
+        AppLogger.Log($"Reminder \"{reminder.Title}\" snoozed until {reminder.FireAt:h:mm tt}.");
     }
 
     public void Dismiss(Reminder reminder)
     {
         _reminders.RemoveAll(r => r.Id == reminder.Id);
         Save();
-        AppLogger.Log($"Reminder {reminder.Id:N} dismissed.");
+        AppLogger.Log($"Reminder \"{reminder.Title}\" dismissed.");
     }
 
     private void OnTick(DispatcherQueueTimer sender, object args) => Check();
@@ -144,13 +136,12 @@ public sealed class ReminderScheduler : IDisposable
     {
         try
         {
-            var json = ReminderVault.Load(_folder);
-            if (json is null)
+            if (!File.Exists(_path))
             {
                 return;
             }
 
-            var stored = JsonSerializer.Deserialize<List<Reminder>>(json);
+            var stored = JsonSerializer.Deserialize<List<Reminder>>(File.ReadAllText(_path));
             if (stored is null)
             {
                 return;
@@ -203,7 +194,7 @@ public sealed class ReminderScheduler : IDisposable
     {
         try
         {
-            ReminderVault.Save(_folder, JsonSerializer.SerializeToUtf8Bytes(_reminders, SerializerOptions));
+            AtomicFile.WriteAllText(_path, JsonSerializer.Serialize(_reminders, SerializerOptions));
         }
         catch (Exception ex)
         {
@@ -223,7 +214,7 @@ public sealed class ReminderScheduler : IDisposable
         _timer.Tick -= OnTick;
     }
 
-    /// <summary>One armed reminder, serialized to the DPAPI-sealed reminders.bin.</summary>
+    /// <summary>One armed reminder, serialized to reminders.json.</summary>
     public sealed class Reminder
     {
         public Guid Id { get; set; } = Guid.NewGuid();

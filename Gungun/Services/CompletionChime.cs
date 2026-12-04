@@ -45,7 +45,7 @@ public sealed class CompletionChime : IDisposable
 
     public bool IsAvailable => SourcePath is not null;
 
-    /// <summary>Loudness, 0-1. The Customize volume sets this before every play.</summary>
+    /// <summary>Loudness, 0-1. The Focus &amp; Timer volume sets this before every play.</summary>
     public double Volume { get; set; } = 0.8;
 
     /// <summary>Plays the chime once, from the start, whatever the UI is doing.</summary>

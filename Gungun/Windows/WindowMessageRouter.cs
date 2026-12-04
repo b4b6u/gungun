@@ -47,6 +47,9 @@ internal sealed class WindowMessageRouter : IDisposable
 
     internal event EventHandler? EscapePressed;
 
+    /// <summary>Raised with the WM_* mouse message from the notification-area icon.</summary>
+    internal event EventHandler<int>? TrayMessage;
+
     internal bool Attach()
     {
         if (_attached || _hwnd == IntPtr.Zero)
@@ -127,6 +130,15 @@ internal sealed class WindowMessageRouter : IDisposable
                     }
 
                     break;
+
+                case NativeMethods.WM_TRAYICON:
+                    TrayMessage?.Invoke(this, lParam.ToInt32());
+                    return IntPtr.Zero;
+
+                case NativeMethods.WM_ERASEBKGND:
+                    // GDI would fill the window from its class brush before every paint, which is
+                    // the opaque white the shell's unpainted pixels used to show.
+                    return new IntPtr(1);
 
                 case NativeMethods.WM_NCDESTROY:
                     // Window is going away: detach before Win32 frees the window data.

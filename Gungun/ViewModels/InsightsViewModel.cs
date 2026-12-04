@@ -7,6 +7,7 @@ using Microsoft.UI;
 using Microsoft.UI.Xaml;
 using Windows.UI;
 using Microsoft.UI.Xaml.Media;
+using Gungun.Localization;
 
 namespace Gungun.ViewModels;
 
@@ -34,8 +35,8 @@ public sealed class InsightsViewModel : ObservableObject
     private int _plannedTotal;
     private string _focusTimeFormatted = "0m";
     private string _activeDays = "0 of 7";
-    private string _momentumText = "Nothing logged in the last seven days yet.";
-    private string _momentumTitle = "Your week starts here";
+    private string _momentumText = Loc.T("insightsview.momentum-empty", "Nothing logged in the last seven days yet.");
+    private string _momentumTitle = Loc.T("insightsview.momentum-title", "Your week starts here");
     private string _weekRangeText = string.Empty;
 
     internal InsightsViewModel(WorkspaceRepository repository, Action<string>? reportProblem = null)
@@ -122,17 +123,58 @@ public sealed class InsightsViewModel : ObservableObject
         private set => SetProperty(ref _weekRangeText, value);
     }
 
-    public string ChartCaption => _tasksMode ? "Completed" : "Focus minutes";
+    public string ChartCaption => _tasksMode
+        ? Loc.T("insightsview.caption-completed", "Completed")
+        : Loc.T("insightsview.caption-focus", "Focus minutes");
 
     /// <summary>Shown over an all-zero chart so an empty week reads as empty, not broken.</summary>
     public Visibility ChartEmptyVisibility =>
         _chartEmpty ? Visibility.Visible : Visibility.Collapsed;
 
+    /// <summary>The height the bars are scaled to, shared with the axis so both use one scale.</summary>
+    public double PlotHeight => DailyInsight.PlotHeight;
+
+    /// <summary>The value the top grid line stands for: a round number at or above the week's peak.</summary>
+    public int AxisMax => _axisMax;
+
+    public string AxisTop => Number(_axisMax);
+    public string AxisThreeQuarters => Number(_axisMax * 3 / 4);
+    public string AxisHalf => Number(_axisMax / 2);
+    public string AxisQuarter => Number(_axisMax / 4);
+    public string AxisZero => Number(0);
+
+    private int _axisMax = 4;
+
+    /// <summary>A count in the user's digits, without a group separator at these sizes.</summary>
+    private static string Number(int value) =>
+        value.ToString("N0", System.Globalization.CultureInfo.CurrentCulture);
+
+    /// <summary>
+    /// The smallest multiple of four at or above the peak, so every quarter of the axis is a whole
+    /// number and the labels are the values the lines actually stand for.
+    /// </summary>
+    private static int AxisCeiling(int peak) => Math.Max(4, (int)(Math.Ceiling(peak / 4d) * 4));
+
+    /// <summary>Whether anything at all happened in the window: a task, a plan or a session.</summary>
+    private bool HasActivity => _completedPeak > 0 || _plannedPeak > 0 || _focusMinutes > 0;
+
+    private int _focusMinutes;
+
     private bool _chartEmpty = true;
     private double _chartWidth = 48d * WindowDays;
 
+    /// <summary>
+    /// The legend only names series the chart actually draws. A "Completed" swatch beside an empty
+    /// week is a colour that appears nowhere in the chart, which reads as a rendering fault.
+    /// </summary>
+    public Visibility CompletedVisibility =>
+        !_tasksMode || _completedPeak > 0 ? Visibility.Visible : Visibility.Collapsed;
+
     public Visibility PlannedVisibility =>
-        _tasksMode ? Visibility.Visible : Visibility.Collapsed;
+        _tasksMode && _plannedPeak > 0 ? Visibility.Visible : Visibility.Collapsed;
+
+    private int _plannedPeak;
+    private int _completedPeak;
 
     public Visibility FocusLegendVisibility =>
         _tasksMode ? Visibility.Collapsed : Visibility.Visible;
@@ -159,6 +201,12 @@ public sealed class InsightsViewModel : ObservableObject
         }
 
         OnPropertyChanged(nameof(ChartCaption));
+        OnPropertyChanged(nameof(AxisMax));
+        OnPropertyChanged(nameof(AxisTop));
+        OnPropertyChanged(nameof(AxisThreeQuarters));
+        OnPropertyChanged(nameof(AxisHalf));
+        OnPropertyChanged(nameof(AxisQuarter));
+        OnPropertyChanged(nameof(CompletedVisibility));
         OnPropertyChanged(nameof(PlannedVisibility));
         OnPropertyChanged(nameof(FocusLegendVisibility));
         OnPropertyChanged(nameof(TasksPillBackground));
@@ -215,8 +263,15 @@ public sealed class InsightsViewModel : ObservableObject
             .Select(day => sessions.Where(s => s.CompletedAt.Date == day).Sum(s => s.DurationMinutes))
             .ToList();
 
-        var plannedPeak = Math.Max(1, planned.Max());
-        var focusPeak = Math.Max(1, focused.Max());
+        // One scale for both tabs: the axis has to mean the same thing whether the bars are tasks
+        // or minutes, and the bars are fractions of it rather than of the week's own peak.
+        _axisMax = AxisCeiling(Math.Max(Math.Max(planned.Max(), completed.Max()), focused.Max()));
+        var plannedPeak = _axisMax;
+        var focusPeak = _axisMax;
+
+        // The legend is decided by what is actually in the window, not by which tab is up.
+        _plannedPeak = planned.Max();
+        _completedPeak = completed.Max();
 
         WeeklyChartData.Clear();
         for (var i = 0; i < days.Count; i++)
@@ -242,11 +297,13 @@ public sealed class InsightsViewModel : ObservableObject
 
         var focusMinutes = focused.Sum();
         FocusTimeFormatted = FormatMinutes(focusMinutes);
-        ActiveDays = $"{completed.Where((count, index) => count > 0 || focused[index] > 0).Count()} of {WindowDays}";
+        ActiveDays = Loc.T("insightsview.active-days", "{active} of {days}", new { active = completed.Where((count, index) => count > 0 || focused[index] > 0).Count(), days = WindowDays });
+
+        _focusMinutes = focusMinutes;
 
         MomentumTitle = BuildMomentumTitle(TotalTasksCompleted, PreviousTasksCompleted);
-        MomentumText = BuildMomentumText(TotalTasksCompleted, PreviousTasksCompleted, FocusTimeFormatted);
-        WeekRangeText = $"{windowStart:d MMM} \u2013 {today:d MMM}";
+        MomentumText = BuildMomentumText(TotalTasksCompleted, PreviousTasksCompleted, FocusTimeFormatted, HasActivity);
+        WeekRangeText = Dates.When(DateShape.DayMonth, windowStart) + " – " + Dates.When(DateShape.DayMonth, today);
 
         _chartEmpty = completed.Sum() == 0 && focusMinutes == 0;
         OnPropertyChanged(nameof(ChartEmptyVisibility));
@@ -267,23 +324,38 @@ public sealed class InsightsViewModel : ObservableObject
 
     private static string BuildMomentumTitle(int current, int previous) => current switch
     {
-        0 when previous == 0 => "Your week starts here",
-        0 => "Quiet week so far",
-        _ when current > previous => "Momentum is building",
-        _ when current == previous => "Holding steady",
-        _ => "Easing off this week",
+        0 when previous == 0 => Loc.T("insightsview.momentum-title", "Your week starts here"),
+        0 => Loc.T("insightsview.momentum-quiet", "Quiet week so far"),
+        _ when current > previous => Loc.T("insightsview.momentum-building", "Momentum is building"),
+        _ when current == previous => Loc.T("insightsview.momentum-steady", "Holding steady"),
+        _ => Loc.T("insightsview.momentum-easing", "Easing off this week"),
     };
 
-    private static string BuildMomentumText(int current, int previous, string focus) => current switch
+    private static string BuildMomentumText(int current, int previous, string focus, bool activity) => current switch
     {
-        0 when previous == 0 => "Nothing logged in the last seven days yet.",
-        0 => $"Nothing done in the last seven days, after {previous} the week before.",
-        _ when current > previous =>
-            $"{current} tasks done, up from {previous} the week before, with {focus} focused.",
-        _ when current == previous =>
-            $"{current} tasks done, level with {previous} the week before, with {focus} focused.",
-        _ =>
-            $"{current} tasks done, down from {previous} the week before, with {focus} focused.",
+        // "Nothing logged" is a claim about the whole window, so it may only stand when nothing at
+        // all is in it. A focus session or a planned task is something, and saying otherwise
+        // contradicts the two numbers printed underneath the same sentence.
+        0 when previous == 0 && !activity =>
+            Loc.T("insightsview.momentum-empty", "Nothing logged in the last seven days yet."),
+        0 when previous == 0 =>
+            Loc.T("insightsview.momentum-quiet", "Quiet week so far"),
+        0 => Loc.T(
+            "insightsview.momentum-after",
+            "Nothing done in the last seven days, after {previous} the week before.",
+            new { previous }),
+        _ when current > previous => Loc.T(
+            "insightsview.momentum-up",
+            "{current} tasks done, up from {previous} the week before, with {focus} focused.",
+            new { current, previous, focus }),
+        _ when current == previous => Loc.T(
+            "insightsview.momentum-level",
+            "{current} tasks done, level with {previous} the week before, with {focus} focused.",
+            new { current, previous, focus }),
+        _ => Loc.T(
+            "insightsview.momentum-down",
+            "{current} tasks done, down from {previous} the week before, with {focus} focused.",
+            new { current, previous, focus }),
     };
 
     /// <summary>470 → "7h 50m", 45 → "45m", 0 → "0m".</summary>
@@ -308,7 +380,7 @@ public sealed class InsightsViewModel : ObservableObject
     private void ResetWeekRange()
     {
         var today = DateTime.Today;
-        WeekRangeText = $"{today.AddDays(-(WindowDays - 1)):d MMM} \u2013 {today:d MMM}";
+        WeekRangeText = Dates.When(DateShape.DayMonth, today.AddDays(-(WindowDays - 1))) + " – " + Dates.When(DateShape.DayMonth, today);
     }
 
     /// <summary>True once a refresh has produced data; used to skip redundant work on first open.</summary>

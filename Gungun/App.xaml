@@ -2,11 +2,15 @@
 <Application
     x:Class="Gungun.App"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-    RequestedTheme="Dark">
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
 
     <Application.Resources>
         <ResourceDictionary>
+            <!--
+                The app's typeface in one place: "Use system font" and an imported TTF/OTF both
+                resolve through this key, which is chosen at startup before any style is parsed.
+            -->
+            <FontFamily x:Key="GungunUiFontFamily">Segoe UI Variable Text</FontFamily>
             <ResourceDictionary.MergedDictionaries>
                 <XamlControlsResources xmlns="using:Microsoft.UI.Xaml.Controls" />
                 <ResourceDictionary Source="ms-appx:///Styles/Theme.xaml" />

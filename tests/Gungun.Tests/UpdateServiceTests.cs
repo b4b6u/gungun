@@ -32,21 +32,21 @@ public sealed class UpdateServiceTests
     [Fact]
     public void ANewerReleaseSortsAboveTheRunningBuild()
     {
-        Assert.True(Parse("v1.2.0") > Parse("1.1.0"));
+        Assert.True(Parse("v1.2.0") > Parse("1.0.0"));
         Assert.True(Parse("1.10.0") > Parse("1.9.9"));
         Assert.True(Parse("2.0.0") > Parse("1.99.99"));
-        Assert.False(Parse("1.1.0") > Parse("1.2.0"));
+        Assert.False(Parse("1.0.0") > Parse("1.2.0"));
     }
 
     [Fact]
     public void TheSameBuildWrittenTwoWaysIsNotAnUpdate()
     {
-        var assembly = UpdateVersion.From(new Version(1, 1, 0, 0));
+        var assembly = UpdateVersion.From(new Version(1, 0, 0, 0));
 
-        Assert.Equal(0, Parse("v1.1.0").CompareTo(assembly));
-        Assert.Equal(0, Parse("1.1.0.0").CompareTo(Parse("v1.1.0")));
-        Assert.False(Parse("v1.1.0") > assembly);
-        Assert.False(Parse("v1.1.0") < assembly);
+        Assert.Equal(0, Parse("v1.0.0").CompareTo(assembly));
+        Assert.Equal(0, Parse("1.0.0.0").CompareTo(Parse("v1.0.0")));
+        Assert.False(Parse("v1.0.0") > assembly);
+        Assert.False(Parse("v1.0.0") < assembly);
     }
 
     [Theory]
@@ -141,7 +141,7 @@ public sealed class UpdateServiceTests
     [Fact]
     public void ABackgroundCheckHoldsForSixHours()
     {
-        var service = new UpdateService("1.1.0", now: () => Now);
+        var service = new UpdateService("1.0.0", now: () => Now);
         var settings = new WorkspaceSettings();
 
         Assert.False(service.IsWithinCooldown(null));
@@ -158,7 +158,7 @@ public sealed class UpdateServiceTests
     [Fact]
     public void AManualCheckIgnoresTheCooldown()
     {
-        var service = new UpdateService("1.1.0", now: () => Now);
+        var service = new UpdateService("1.0.0", now: () => Now);
         var settings = new WorkspaceSettings { LastUpdateCheckUtc = Now.AddMinutes(-1) };
 
         Assert.False(service.ShouldCheck(settings));
@@ -169,7 +169,7 @@ public sealed class UpdateServiceTests
     public void AStampFromTheFutureIsNotACooldown()
     {
         // A clock that moved backwards must not lock the updater out for the length of the jump.
-        var service = new UpdateService("1.1.0", now: () => Now);
+        var service = new UpdateService("1.0.0", now: () => Now);
 
         Assert.False(service.IsWithinCooldown(Now.AddDays(3)));
     }
@@ -177,7 +177,7 @@ public sealed class UpdateServiceTests
     [Fact]
     public void TheStampIsWrittenInUtc()
     {
-        var service = new UpdateService("1.1.0", now: () => Now);
+        var service = new UpdateService("1.0.0", now: () => Now);
         var settings = new WorkspaceSettings();
 
         service.StampCheck(settings);
@@ -275,7 +275,7 @@ public sealed class UpdateServiceTests
     }
 
     private static UpdateService Service(byte[] installer, byte[] sidecar) =>
-        new("1.1.0", new HttpClient(new StubHandler(installer, sidecar)), () => Now);
+        new("1.0.0", new HttpClient(new StubHandler(installer, sidecar)), () => Now);
 
     private static string Release(string tag, params string[] extraAssets)
     {
@@ -301,10 +301,8 @@ public sealed class UpdateServiceTests
         """.Replace("TAG", tag, StringComparison.Ordinal).Replace("ASSETS", string.Join(",", assets), StringComparison.Ordinal);
     }
 
-    // A release asset URL has to be a host the updater will actually download from, so the stub
-    // speaks the real shape: GitHub over HTTPS. The host gate is proven in NetworkGuardTests.
     private static string Asset(string name, long size) =>
-        "{\"name\":\"" + name + "\",\"browser_download_url\":\"https://github.com/b4b6u/gungun/releases/download/v9.9.9/" + name
+        "{\"name\":\"" + name + "\",\"browser_download_url\":\"https://example.invalid/" + name
         + "\",\"size\":" + size + "}";
 
     /// <summary>A release page that answers with the two files a download asks for, and nothing else.</summary>

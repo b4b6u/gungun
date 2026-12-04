@@ -28,6 +28,9 @@ internal static class NativeMethods
     internal static readonly IntPtr HWND_TOPMOST = new(-1);
 
     // ---- Messages ------------------------------------------------------------------------
+
+    /// <summary>WM_APP + 7: the notification-area icon's callback message.</summary>
+    internal const int WM_TRAYICON = 0x8000 + 7;
     internal const int WM_ACTIVATE = 0x0006;
     internal const int WM_MOUSEACTIVATE = 0x0021;
     internal const int WM_GETMINMAXINFO = 0x0024;
@@ -41,6 +44,29 @@ internal static class NativeMethods
     internal const int WM_QUIT = 0x0012;
     internal const int WM_DISPLAYCHANGE = 0x007E;
     internal const int WM_SETTINGCHANGE = 0x001A;
+
+    // ---- high contrast -------------------------------------------------------------------
+    /// <summary>SPI_GETHIGHCONTRAST: reads the HIGHCONTRAST block without touching WinRT.</summary>
+    internal const uint SPI_GETHIGHCONTRAST = 0x0042;
+
+    /// <summary>The one flag in <see cref="HIGHCONTRAST"/> this app cares about.</summary>
+    internal const uint HCF_HIGHCONTRASTON = 0x00000001;
+
+    [StructLayout(LayoutKind.Sequential)]
+    internal struct HIGHCONTRAST
+    {
+        internal uint Size;
+        internal uint Flags;
+        internal IntPtr DefaultScheme;
+    }
+
+    [DllImport("user32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    internal static extern bool SystemParametersInfo(
+        uint action,
+        uint param,
+        ref HIGHCONTRAST value,
+        uint winIni);
     internal const int WM_WINDOWPOSCHANGING = 0x0046;
 
     internal const int WA_INACTIVE = 0;
@@ -72,6 +98,12 @@ internal static class NativeMethods
 
     // ---- Hooks ---------------------------------------------------------------------------
     internal const int WH_MOUSE_LL = 14;
+
+    /// <summary>The two button messages the pointer probe watches, to know a drag is in flight.</summary>
+    internal const int WM_LBUTTONDOWN = 0x0201;
+
+    internal const int WM_LBUTTONUP = 0x0202;
+
     internal const int WH_KEYBOARD_LL = 13;
 
     // ---- DWM -----------------------------------------------------------------------------
@@ -79,11 +111,43 @@ internal static class NativeMethods
     internal const int DWMWA_WINDOW_CORNER_PREFERENCE = 33;
     internal const int DWMWCP_ROUND = 2;
 
+    /// <summary>DWMWCP_DONOTROUND: the shell draws its own silhouette, so DWM must not round it.</summary>
+    internal const int DWMWCP_DONOTROUND = 1;
+
     /// <summary>Windows 11 draws a 1 px system border around every top-level window.</summary>
     internal const int DWMWA_BORDER_COLOR = 34;
 
     /// <summary>DWMWA_COLOR_NONE: tells DWM not to draw the border at all.</summary>
     internal const int DWMWA_COLOR_NONE = unchecked((int)0xFFFFFFFE);
+
+    // ---- Transparent window --------------------------------------------------------------
+
+    /// <summary>GWL_STYLE bits the shell strips, so Win32 draws no frame of its own.</summary>
+    internal const long WS_BORDER = 0x00800000L;
+    internal const long WS_DLGFRAME = 0x00400000L;
+    internal const long WS_THICKFRAME = 0x00040000L;
+
+    /// <summary>WS_EX_WINDOWEDGE: a raised edge around the window; the silhouette replaces it.</summary>
+    internal const long WS_EX_WINDOWEDGE = 0x00000100L;
+
+    /// <summary>WS_EX_NOREDIRECTIONBITMAP: composite from the DComp tree, not a GDI bitmap.</summary>
+    internal const long WS_EX_NOREDIRECTIONBITMAP = 0x00200000L;
+
+    /// <summary>The class background brush, and the stock object that paints nothing.</summary>
+    internal const int GCLP_HBRBACKGROUND = -10;
+    internal const int NULL_BRUSH = 5;
+
+    /// <summary>GDI repaints the class brush before every paint; the shell answers this itself.</summary>
+    internal const int WM_ERASEBKGND = 0x0014;
+
+    internal const int SW_HIDE = 0;
+
+    // ---- Hit testing -------------------------------------------------------------------
+
+    internal const uint WM_NCHITTEST = 0x0084;
+
+    /// <summary>HTTRANSPARENT: the point belongs to the window underneath.</summary>
+    internal static readonly IntPtr HTTRANSPARENT = new(-1);
 
     [StructLayout(LayoutKind.Sequential)]
     internal struct POINT
@@ -172,6 +236,23 @@ internal static class NativeMethods
     [DllImport("user32.dll")]
     internal static extern uint GetDpiForWindow(IntPtr hWnd);
 
+    /// <summary>Shows a window without making it active - the only safe way back from fullscreen.</summary>
+    internal const int SW_SHOWNOACTIVATE = 4;
+
+    [DllImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    internal static extern bool ShowWindow(IntPtr hWnd, int nCmdShow);
+
+    /// <summary>MDT_EFFECTIVE_DPI: the scale the user actually sees, not the raw panel DPI.</summary>
+    internal const int MDT_EFFECTIVE_DPI = 0;
+
+    /// <summary>
+    /// A monitor's own scale, readable without moving a window onto it - which is what a handoff
+    /// needs, since reading it after the move is exactly the bug.
+    /// </summary>
+    [DllImport("shcore.dll")]
+    internal static extern int GetDpiForMonitor(IntPtr hMonitor, int dpiType, out uint dpiX, out uint dpiY);
+
     [DllImport("user32.dll", SetLastError = true)]
     [return: MarshalAs(UnmanagedType.Bool)]
     internal static extern bool SetForegroundWindow(IntPtr hWnd);
@@ -183,13 +264,56 @@ internal static class NativeMethods
     [return: MarshalAs(UnmanagedType.Bool)]
     internal static extern bool GetCursorPos(out POINT lpPoint);
 
+    [DllImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    internal static extern bool GetWindowRect(IntPtr hWnd, out RECT lpRect);
+
+    // ---- user32: displays -----------------------------------------------------------------
+    internal delegate bool MonitorEnumProc(IntPtr hMonitor, IntPtr hdc, ref RECT rect, IntPtr data);
+
+    internal const int MONITOR_DEFAULTTONEAREST = 2;
+
+    /// <summary>The primary display, for anything that has no window to measure from.</summary>
+    internal const int MONITOR_DEFAULTTOPRIMARY = 1;
+
+    [DllImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    internal static extern bool EnumDisplayMonitors(IntPtr hdc, IntPtr clip, MonitorEnumProc callback, IntPtr data);
+
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    internal static extern bool GetMonitorInfo(IntPtr hMonitor, ref MONITORINFO info);
+
+    [DllImport("user32.dll")]
+    internal static extern IntPtr MonitorFromPoint(POINT point, int flags);
+
+    [DllImport("user32.dll")]
+    internal static extern IntPtr MonitorFromRect(ref RECT rect, int flags);
+
+    [StructLayout(LayoutKind.Sequential)]
+    internal struct MONITORINFO
+    {
+        internal int cbSize;
+        internal RECT rcMonitor;
+        internal RECT rcWork;
+        internal int dwFlags;
+    }
+
+    internal const int MONITORINFOF_PRIMARY = 1;
+
+    [StructLayout(LayoutKind.Sequential)]
+    internal struct RECT
+    {
+        internal int Left;
+        internal int Top;
+        internal int Right;
+        internal int Bottom;
+    }
+
     // ---- user32: hotkeys -----------------------------------------------------------------
     [DllImport("user32.dll", SetLastError = true)]
     [return: MarshalAs(UnmanagedType.Bool)]
     internal static extern bool RegisterHotKey(IntPtr hWnd, int id, uint fsModifiers, uint vk);
-
-    [DllImport("user32.dll")]
-    internal static extern short GetKeyState(int nVirtKey);
 
     [DllImport("user32.dll")]
     internal static extern short GetAsyncKeyState(int nVirtKey);
@@ -210,9 +334,10 @@ internal static class NativeMethods
     internal static extern IntPtr CallNextHookEx(IntPtr hhk, int nCode, IntPtr wParam, IntPtr lParam);
 
     // ---- user32: hook thread message loop ------------------------------------------------
+    // int, not bool: GetMessage returns -1 on error and 0 on WM_QUIT, and collapsing them hides a
+    // dead message loop. BOOL is an int, so there is no marshalling attribute on the return.
     [DllImport("user32.dll")]
-    [return: MarshalAs(UnmanagedType.Bool)]
-    internal static extern bool GetMessage(out MSG lpMsg, IntPtr hWnd, uint wMsgFilterMin, uint wMsgFilterMax);
+    internal static extern int GetMessage(out MSG lpMsg, IntPtr hWnd, uint wMsgFilterMin, uint wMsgFilterMax);
 
     [DllImport("user32.dll")]
     [return: MarshalAs(UnmanagedType.Bool)]
@@ -243,9 +368,35 @@ internal static class NativeMethods
     [return: MarshalAs(UnmanagedType.Bool)]
     internal static extern bool RemoveWindowSubclass(IntPtr hWnd, SubclassProc pfnSubclass, IntPtr uIdSubclass);
 
+    // ---- user32/gdi32: per-pixel transparency --------------------------------------------
+    [DllImport("user32.dll", EntryPoint = "SetClassLongPtrW", SetLastError = true)]
+    internal static extern IntPtr SetClassLongPtr(IntPtr hWnd, int nIndex, IntPtr dwNewLong);
+
+    [DllImport("gdi32.dll")]
+    internal static extern IntPtr GetStockObject(int i);
+
+    internal delegate bool EnumChildProc(IntPtr hwnd, IntPtr lParam);
+
+    [DllImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    internal static extern bool EnumChildWindows(IntPtr hWndParent, EnumChildProc lpEnumFunc, IntPtr lParam);
+
     // ---- dwmapi --------------------------------------------------------------------------
     [DllImport("dwmapi.dll")]
     internal static extern int DwmSetWindowAttribute(IntPtr hwnd, int attribute, ref int pvAttribute, int cbAttribute);
+
+    [StructLayout(LayoutKind.Sequential)]
+    internal struct MARGINS
+    {
+        internal int cxLeftWidth;
+        internal int cxRightWidth;
+        internal int cyTopHeight;
+        internal int cyBottomHeight;
+    }
+
+    /// <summary>-1 on every side extends the frame (glass) into the whole client area.</summary>
+    [DllImport("dwmapi.dll")]
+    internal static extern int DwmExtendFrameIntoClientArea(IntPtr hwnd, ref MARGINS margins);
 
     /// <summary>
     /// The WINDOWPOS block handed to WM_WINDOWPOSCHANGING. Layout matters: two pointer-sized

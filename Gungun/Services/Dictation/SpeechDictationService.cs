@@ -29,8 +29,6 @@ internal sealed class SpeechDictationService : IDisposable
 
     internal SpeechDictationService(DispatcherQueue dispatcher) => _dispatcher = dispatcher;
 
-    internal bool IsListening => _listening;
-
     /// <summary>
     /// Human-readable microphone state for the Settings screen. Never prompts: opening settings
     /// must not raise a consent dialog. Falls back to Win + H is spelled out because that is what

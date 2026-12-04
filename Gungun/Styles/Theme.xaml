@@ -1,102 +1,157 @@
 <?xml version="1.0" encoding="utf-8"?>
 <ResourceDictionary
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-    xmlns:glass="using:Gungun.Services.Glass">
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+
+    <!--
+        ==========================================================================
+         Two themes, one set of keys.
+
+         The settings window and the shell both read these through {ThemeResource}, so a change of
+         RequestedTheme swaps the dictionary underneath an open window instead of needing it rebuilt.
+         "Default" is the dark set the app shipped with; "Light" is the same roles solved against
+         white. Every light value keeps the role's contrast: ink 16.8:1 on the card, secondary
+         #6C6C70 5.1:1, and the support blue lifted to 4.6:1 on white because #0A84FF only reaches
+         3.6:1 there.
+        ==========================================================================
+    -->
+    <ResourceDictionary.ThemeDictionaries>
+        <ResourceDictionary x:Key="Default">
+            <SolidColorBrush x:Key="SettingsWindowBrush" Color="#FF000000" />
+            <SolidColorBrush x:Key="SettingsCardBrush" Color="#FF1C1C1E" />
+            <SolidColorBrush x:Key="SettingsRowBrush" Color="#FF2C2C2E" />
+            <SolidColorBrush x:Key="SettingsInkBrush" Color="#FFF2F2F7" />
+            <SolidColorBrush x:Key="SettingsMutedBrush" Color="#FFAEAEB2" />
+            <SolidColorBrush x:Key="SettingsDividerBrush" Color="#14FFFFFF" />
+            <SolidColorBrush x:Key="SettingsAccentBrush" Color="#FF0A84FF" />
+            <SolidColorBrush x:Key="SettingsPinkBrush" Color="#FFFF2D55" />
+            <SolidColorBrush x:Key="SettingsGoalBrush" Color="#FF4D9BFF" />
+            <SolidColorBrush x:Key="SettingsTextPrimaryBrush" Color="#FFFFFFFF" />
+            <SolidColorBrush x:Key="SettingsTextInactiveBrush" Color="#FFF2F2F7" />
+            <SolidColorBrush x:Key="SettingsTextSecondaryBrush" Color="#FFAEAEB2" />
+            <SolidColorBrush x:Key="SettingsTextTertiaryBrush" Color="#FF8E8E93" />
+            <SolidColorBrush x:Key="ButtonHoverBackgroundBrush" Color="#FF2C2C2E" />
+            <SolidColorBrush x:Key="ButtonPressedBackgroundBrush" Color="#FF3A3A3C" />
+            <SolidColorBrush x:Key="ButtonDisabledForegroundBrush" Color="#FF8E8E96" />
+            <SolidColorBrush x:Key="SettingsRailSeparatorBrush" Color="#1FFFFFFF" />
+            <SolidColorBrush x:Key="SettingsSearchBrush" Color="#FF1C1C1E" />
+        </ResourceDictionary>
+        <ResourceDictionary x:Key="Light">
+            <SolidColorBrush x:Key="SettingsWindowBrush" Color="#FFF7F7F9" />
+            <SolidColorBrush x:Key="SettingsCardBrush" Color="#FFFFFFFF" />
+            <SolidColorBrush x:Key="SettingsRowBrush" Color="#FFEFEFF4" />
+            <SolidColorBrush x:Key="SettingsInkBrush" Color="#FF1C1C1E" />
+            <SolidColorBrush x:Key="SettingsMutedBrush" Color="#FF5B5B60" />
+            <SolidColorBrush x:Key="SettingsDividerBrush" Color="#1A000000" />
+            <SolidColorBrush x:Key="SettingsAccentBrush" Color="#FF007AFF" />
+            <SolidColorBrush x:Key="SettingsPinkBrush" Color="#FFD70036" />
+            <SolidColorBrush x:Key="SettingsGoalBrush" Color="#FF0A62C4" />
+            <SolidColorBrush x:Key="SettingsTextPrimaryBrush" Color="#FF1C1C1E" />
+            <SolidColorBrush x:Key="SettingsTextInactiveBrush" Color="#FF3A3A3C" />
+            <SolidColorBrush x:Key="SettingsTextSecondaryBrush" Color="#FF5B5B60" />
+            <SolidColorBrush x:Key="SettingsTextTertiaryBrush" Color="#FF8A8A8E" />
+            <SolidColorBrush x:Key="ButtonHoverBackgroundBrush" Color="#FFE9E9EE" />
+            <SolidColorBrush x:Key="ButtonPressedBackgroundBrush" Color="#FFDCDCE3" />
+            <SolidColorBrush x:Key="ButtonDisabledForegroundBrush" Color="#FF9A9AA0" />
+            <SolidColorBrush x:Key="SettingsRailSeparatorBrush" Color="#1F000000" />
+            <SolidColorBrush x:Key="SettingsSearchBrush" Color="#FFFFFFFF" />
+        </ResourceDictionary>
+    </ResourceDictionary.ThemeDictionaries>
 
     <!-- ==========================================================================
          Shell: near-black rounded container anchored to the top edge.
          ========================================================================== -->
     <SolidColorBrush x:Key="GungunShellBrush" Color="#FF000000" />
-    <SolidColorBrush x:Key="GungunShellTextBrush" Color="#F2FFFFFF" />
-    <SolidColorBrush x:Key="GungunShellTextMutedBrush" Color="#7AFFFFFF" />
+    <!--
+         The week board's surfaces. The off-today columns are near-opaque on purpose: an 8 % wash let
+         a light window behind the shell write straight through the board's own text. AppTheme
+         repaints these in place, so the light theme lightens them with everything else.
+    -->
+    <SolidColorBrush x:Key="GungunWeekColumnBrush" Color="#FF0C0D0F" />
+    <SolidColorBrush x:Key="GungunBoardScrimBrush" Color="#80050507" />
+    <SolidColorBrush x:Key="GungunBoardHeaderBrush" Color="#B80B0B0C" />
+    <!--
+         The liquid-glass finish, as two brushes rather than two copies of the same gradient: the lit
+         rim and the diagonal wash are painted by the shell's own paths and by any surface that stands
+         on its own window and therefore has no shell behind it to borrow them from. Sharing the
+         brushes is what keeps those surfaces the same material as the notch.
+    -->
+    <LinearGradientBrush x:Key="GungunLiquidRimBrush" StartPoint="0,0" EndPoint="1,1">
+        <GradientStop Color="#D9FFFFFF" Offset="0" />
+        <GradientStop Color="#2EFFFFFF" Offset="0.35" />
+        <GradientStop Color="#17FFFFFF" Offset="0.62" />
+        <GradientStop Color="#A6FFFFFF" Offset="1" />
+    </LinearGradientBrush>
+    <LinearGradientBrush x:Key="GungunLiquidSheenBrush" StartPoint="0,0" EndPoint="1,1">
+        <GradientStop Color="#2EFFFFFF" Offset="0" />
+        <GradientStop Color="#00FFFFFF" Offset="0.26" />
+        <GradientStop Color="#00FFFFFF" Offset="0.74" />
+        <GradientStop Color="#24FFFFFF" Offset="1" />
+    </LinearGradientBrush>
+    <!--
+         The wash over the header band. The pane's lettering sits on glass rather than on a card, so
+         this is what keeps it legible when a white page is directly behind the window. Shared by the
+         shell's header and by the shelf strip, which is the same band in its own window.
+    -->
+    <LinearGradientBrush x:Key="GungunShellHeaderScrimBrush" StartPoint="0,0" EndPoint="0,1">
+        <GradientStop Color="#7305070A" Offset="0" />
+        <GradientStop Color="#2605070A" Offset="0.6" />
+        <GradientStop Color="#0005070A" Offset="1" />
+    </LinearGradientBrush>
+    <SolidColorBrush x:Key="GungunShellTextBrush" Color="#FFFFFFFF" />
+    <SolidColorBrush x:Key="GungunShellTextMutedBrush" Color="#FFAFAFAF" />
     <SolidColorBrush x:Key="GungunHoverBrush" Color="#1AFFFFFF" />
+    <SolidColorBrush x:Key="GungunShellPressedBrush" Color="#2EFFFFFF" />
+    <SolidColorBrush x:Key="GungunShellBorderBrush" Color="#29FFFFFF" />
+    <SolidColorBrush x:Key="GungunShellDisabledBrush" Color="#FF9A9AA1" />
 
     <!-- ==========================================================================
-         Cards: one surface per workspace lane. Each is a four-stop vertical gradient -
-         a 1px specular line, the body, the body, a faint bounce off the bottom edge -
-         because that rim is what reads as glass rather than as a flat swatch. AppTheme
-         writes all four stops from the palette, so the gradient and the ink always agree.
+         Cards: muted pastel surfaces, one per workspace lane.
          ========================================================================== -->
-    <LinearGradientBrush x:Key="GungunMintCardBrush" StartPoint="0.5,0" EndPoint="0.5,1">
-        <GradientStop Color="#14FFFFFF" Offset="0" />
-        <GradientStop Color="#FF9CC3A6" Offset="0.008" />
-        <GradientStop Color="#FF9CC3A6" Offset="0.992" />
-        <GradientStop Color="#12FFFFFF" Offset="1" />
-    </LinearGradientBrush>
-    <LinearGradientBrush x:Key="GungunLilacCardBrush" StartPoint="0.5,0" EndPoint="0.5,1">
-        <GradientStop Color="#14FFFFFF" Offset="0" />
-        <GradientStop Color="#FFB8A9E0" Offset="0.008" />
-        <GradientStop Color="#FFB8A9E0" Offset="0.992" />
-        <GradientStop Color="#12FFFFFF" Offset="1" />
-    </LinearGradientBrush>
-    <LinearGradientBrush x:Key="GungunButterCardBrush" StartPoint="0.5,0" EndPoint="0.5,1">
-        <GradientStop Color="#14FFFFFF" Offset="0" />
-        <GradientStop Color="#FFDFDC7A" Offset="0.008" />
-        <GradientStop Color="#FFDFDC7A" Offset="0.992" />
-        <GradientStop Color="#12FFFFFF" Offset="1" />
-    </LinearGradientBrush>
-    <LinearGradientBrush x:Key="GungunSkyCardBrush" StartPoint="0.5,0" EndPoint="0.5,1">
-        <GradientStop Color="#14FFFFFF" Offset="0" />
-        <GradientStop Color="#FF9CC1DF" Offset="0.008" />
-        <GradientStop Color="#FF9CC1DF" Offset="0.992" />
-        <GradientStop Color="#12FFFFFF" Offset="1" />
-    </LinearGradientBrush>
+    <SolidColorBrush x:Key="GungunMintCardBrush" Color="#FF9BC4A4" />
+    <SolidColorBrush x:Key="GungunLilacCardBrush" Color="#FFACA4D8" />
+    <SolidColorBrush x:Key="GungunButterCardBrush" Color="#FFDED680" />
+    <SolidColorBrush x:Key="GungunSkyCardBrush" Color="#FF9BBED7" />
 
-    <!-- The near-black pane between the desktop and the cards. Its alpha is the legibility dial:
-         GlassOptic tightens it as the tint thins, so light ink clears AA over any wallpaper. -->
-    <SolidColorBrush x:Key="GungunShellVeilBrush" Color="#00000000" />
+    <!-- Fine paper grain, tiled across each card at low opacity. -->
+    <ImageBrush
+        x:Key="GungunPaperGrainBrush"
+        ImageSource="ms-appx:///Assets/card-grain.png"
+        Stretch="UniformToFill" />
 
-    <!-- The live backdrop behind the expanded shell. On: DWM-composited desktop blur. Off: opaque.
-         Only the expanded surface may hold this brush. A composition backdrop brush cannot be
-         committed for a window that is hidden or cloaked, and the app hides itself immediately
-         after its first activation; the pill is visible during exactly that moment, so it paints
-         the veil instead. Trying it there is not a visual bug - the compositor fails fast with
-         E_INVALIDARG and takes the process with it. -->
-    <glass:LiquidGlassBrush
-        x:Key="GungunGlassBackdropBrush"
-        Clarity="0.55"
-        Enabled="False"
-        FallbackColor="#FF0A0A0B" />
-
-    <!-- Procedural grain, filled in at startup (App.InstallPaperGrain) and on every resize. -->
-    <ImageBrush x:Key="GungunGrainBrush" Stretch="Fill" />
-
-    <!-- The lagged catchlight that travels across the glass as the cursor moves. -->
-    <LinearGradientBrush x:Key="GungunSheenBrush" StartPoint="0,0" EndPoint="1,0">
-        <GradientStop Color="#00FFFFFF" Offset="0" />
-        <GradientStop Color="#0EFFFFFF" Offset="0.5" />
-        <GradientStop Color="#00FFFFFF" Offset="1" />
-    </LinearGradientBrush>
-
-    <SolidColorBrush x:Key="GungunInkBrush" Color="#F21B241C" />
-    <SolidColorBrush x:Key="GungunInkMutedBrush" Color="#8A1B241C" />
-    <SolidColorBrush x:Key="GungunInkFaintBrush" Color="#591B241C" />
-    <SolidColorBrush x:Key="GungunRowBrush" Color="#8CFFFFFF" />
-    <SolidColorBrush x:Key="GungunRowStrokeBrush" Color="#33FFFFFF" />
+    <SolidColorBrush x:Key="GungunInkBrush" Color="#FF151B15" />
+    <SolidColorBrush x:Key="GungunInkMutedBrush" Color="#FF38403A" />
+    <SolidColorBrush x:Key="GungunInkFaintBrush" Color="#FF4E5750" />
+    <SolidColorBrush x:Key="GungunRowBrush" Color="#85FFFFFF" />
+    <SolidColorBrush x:Key="GungunRowStrokeBrush" Color="#38FFFFFF" />
     <SolidColorBrush x:Key="GungunChipBrush" Color="#66FFFFFF" />
-    <SolidColorBrush x:Key="GungunChipActiveBrush" Color="#E6FFFFFF" />
+    <SolidColorBrush x:Key="GungunChipHoverBrush" Color="#8FFFFFFF" />
+    <SolidColorBrush x:Key="GungunChipPressedBrush" Color="#A8FFFFFF" />
+    <SolidColorBrush x:Key="GungunChipActiveBrush" Color="#FFFCFEFD" />
+    <SolidColorBrush x:Key="GungunChipStrongTextBrush" Color="#FF191B19" />
 
     <LinearGradientBrush x:Key="GungunBrandBrush" StartPoint="0,0" EndPoint="1,1">
         <GradientStop Color="#BDF3D3" Offset="0" />
         <GradientStop Color="#5FC189" Offset="1" />
     </LinearGradientBrush>
 
-    <SolidColorBrush x:Key="GungunDeepGreenBrush" Color="#2E6B4A" />
+    <SolidColorBrush x:Key="GungunDeepGreenBrush" Color="#FF1E4530" />
     <SolidColorBrush x:Key="GungunChartBarBrush" Color="#E6232530" />
     <SolidColorBrush x:Key="GungunChartCompletedBrush" Color="#FF1A1A1A" />
-    <SolidColorBrush x:Key="GungunChartPlannedBrush" Color="#33000000" />
-    <SolidColorBrush x:Key="GungunChartGridBrush" Color="#1A000000" />
-    <SolidColorBrush x:Key="GungunPillTrackBrush" Color="#26000000" />
-    <SolidColorBrush x:Key="GungunDeepGreenSoftBrush" Color="#2E2E6B4A" />
-    <SolidColorBrush x:Key="GungunDangerBrush" Color="#F0A0A8" />
+    <SolidColorBrush x:Key="GungunChartPlannedBrush" Color="#3D151B15" />
+    <SolidColorBrush x:Key="GungunChartGridBrush" Color="#1C151B15" />
+    <SolidColorBrush x:Key="GungunPillTrackBrush" Color="#22151B15" />
+    <SolidColorBrush x:Key="GungunDeepGreenSoftBrush" Color="#331E4530" />
+    <SolidColorBrush x:Key="GungunDangerBrush" Color="#FF69292E" />
+    <SolidColorBrush x:Key="GungunSelectionBrush" Color="#59BDF3D3" />
     <SolidColorBrush x:Key="GungunTransparentBrush" Color="Transparent" />
 
     <!-- ==========================================================================
          Typography
          ========================================================================== -->
     <Style x:Key="CardTitleTextStyle" TargetType="TextBlock">
-        <Setter Property="FontFamily" Value="Segoe UI Variable Text" />
+        <Setter Property="FontFamily" Value="{StaticResource GungunUiFontFamily}" />
         <Setter Property="FontSize" Value="13.5" />
         <Setter Property="FontWeight" Value="SemiBold" />
         <Setter Property="Foreground" Value="{StaticResource GungunInkBrush}" />
@@ -104,39 +159,24 @@
     </Style>
 
     <Style x:Key="CardMetaTextStyle" TargetType="TextBlock">
-        <Setter Property="UseLayoutRounding" Value="True" />
-        <Setter Property="FontFamily" Value="Segoe UI Variable Text" />
-        <Setter Property="FontSize" Value="12" />
+        <Setter Property="FontFamily" Value="{StaticResource GungunUiFontFamily}" />
+        <Setter Property="FontSize" Value="9.5" />
         <Setter Property="FontWeight" Value="SemiBold" />
         <Setter Property="CharacterSpacing" Value="120" />
         <Setter Property="Foreground" Value="{StaticResource GungunInkMutedBrush}" />
         <Setter Property="VerticalAlignment" Value="Center" />
     </Style>
 
-    <Style x:Key="CardBodyTextStyle" TargetType="TextBlock">
-        <Setter Property="FontFamily" Value="Segoe UI Variable Text" />
-        <Setter Property="FontSize" Value="12" />
-        <Setter Property="Foreground" Value="{StaticResource GungunInkBrush}" />
-        <Setter Property="TextWrapping" Value="Wrap" />
-    </Style>
-
-    <!-- The clock face. Fixed-width digits, so the readout never shuffles sideways between the
-         minutes and the seconds; set quiet and tight, because this is a timer, not a panel. -->
-    <FontFamily x:Key="GungunTimerFontFamily">Consolas</FontFamily>
-
-    <Style x:Key="TimerDisplayTextStyle" TargetType="TextBlock">
-        <Setter Property="FontFamily" Value="{StaticResource GungunTimerFontFamily}" />
-        <Setter Property="FontSize" Value="42" />
-        <Setter Property="FontWeight" Value="SemiBold" />
-        <Setter Property="CharacterSpacing" Value="-20" />
-        <Setter Property="Foreground" Value="{StaticResource GungunInkBrush}" />
-        <Setter Property="IsTextScaleFactorEnabled" Value="False" />
+    <!--  The numbers beside the insights grid lines: quiet, right-aligned, and never the subject.  -->
+    <Style x:Key="ChartAxisTextStyle" TargetType="TextBlock">
+        <Setter Property="FontFamily" Value="{StaticResource GungunUiFontFamily}" />
+        <Setter Property="FontSize" Value="10" />
+        <Setter Property="Foreground" Value="{StaticResource GungunInkMutedBrush}" />
     </Style>
 
     <Style x:Key="CardChipTextStyle" TargetType="TextBlock">
-        <Setter Property="UseLayoutRounding" Value="True" />
-        <Setter Property="FontFamily" Value="Segoe UI Variable Text" />
-        <Setter Property="FontSize" Value="12" />
+        <Setter Property="FontFamily" Value="{StaticResource GungunUiFontFamily}" />
+        <Setter Property="FontSize" Value="10.5" />
         <Setter Property="FontWeight" Value="SemiBold" />
         <Setter Property="Foreground" Value="{StaticResource GungunInkBrush}" />
     </Style>
@@ -144,52 +184,123 @@
     <!-- ==========================================================================
          Controls
          ========================================================================== -->
-    <Style x:Key="ShellIconButtonStyle" TargetType="Button">
-        <Setter Property="Width" Value="26" />
-        <Setter Property="Height" Value="26" />
+    <!--
+         Shell buttons. The header icons, the wordmark chips, the view tabs and the transport keys
+         are all drawn by this one template, so hover, press and disabled are the palette's shell
+         tokens rather than the system Button brushes. That mattered: the shell stays black whatever
+         the app theme is, so a light-theme set of system brushes put dark glyphs on a dark bar and
+         the three header icons measured 1.2:1. Foreground is set on the button and the glyph
+         inherits it, which is what lets the disabled state reach inside the content.
+    -->
+    <ControlTemplate x:Key="ShellFlatButtonTemplate" TargetType="Button">
+        <Grid x:Name="Root" Background="Transparent">
+            <Border
+                x:Name="Chrome"
+                Background="{TemplateBinding Background}"
+                BorderBrush="{TemplateBinding BorderBrush}"
+                BorderThickness="{TemplateBinding BorderThickness}"
+                CornerRadius="{TemplateBinding CornerRadius}" />
+            <!-- A second skin, so the hover and press washes lift whatever Background the button
+                 already carries (the raised tab, the chip track) instead of replacing it. -->
+            <Border
+                x:Name="Wash"
+                Background="Transparent"
+                BorderBrush="Transparent"
+                BorderThickness="{TemplateBinding BorderThickness}"
+                CornerRadius="{TemplateBinding CornerRadius}" />
+            <ContentPresenter
+                x:Name="Label"
+                Padding="{TemplateBinding Padding}"
+                HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
+                VerticalAlignment="{TemplateBinding VerticalContentAlignment}"
+                Content="{TemplateBinding Content}"
+                ContentTemplate="{TemplateBinding ContentTemplate}" />
+            <VisualStateManager.VisualStateGroups>
+                <VisualStateGroup x:Name="CommonStates">
+                    <VisualState x:Name="Normal" />
+                    <VisualState x:Name="PointerOver">
+                        <VisualState.Setters>
+                            <Setter Target="Wash.Background" Value="{StaticResource GungunHoverBrush}" />
+                            <Setter Target="Wash.BorderBrush" Value="{StaticResource GungunShellBorderBrush}" />
+                            <Setter Target="Label.Foreground" Value="{StaticResource GungunShellTextBrush}" />
+                        </VisualState.Setters>
+                    </VisualState>
+                    <VisualState x:Name="Pressed">
+                        <VisualState.Setters>
+                            <Setter Target="Wash.Background" Value="{StaticResource GungunShellPressedBrush}" />
+                            <Setter Target="Wash.BorderBrush" Value="{StaticResource GungunShellBorderBrush}" />
+                            <Setter Target="Label.Foreground" Value="{StaticResource GungunShellTextBrush}" />
+                        </VisualState.Setters>
+                    </VisualState>
+                    <VisualState x:Name="Disabled">
+                        <VisualState.Setters>
+                            <Setter Target="Wash.Background" Value="Transparent" />
+                            <Setter Target="Wash.BorderBrush" Value="Transparent" />
+                            <Setter Target="Label.Foreground" Value="{StaticResource GungunShellDisabledBrush}" />
+                        </VisualState.Setters>
+                    </VisualState>
+                </VisualStateGroup>
+            </VisualStateManager.VisualStateGroups>
+        </Grid>
+    </ControlTemplate>
+
+    <!--
+         The setters every shell button shares: the one flat template, the hairline slot the hover
+         wash uses, and centred content. Each style below adds only what makes it that button, so a
+         change to how shell buttons behave is made here once.
+    -->
+    <Style x:Key="ShellButtonBaseStyle" TargetType="Button">
         <Setter Property="Padding" Value="0" />
-        <Setter Property="CornerRadius" Value="13" />
-        <Setter Property="Background" Value="Transparent" />
-        <Setter Property="BorderThickness" Value="0" />
-        <Setter Property="Foreground" Value="#B8FFFFFF" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="BorderBrush" Value="Transparent" />
+        <Setter Property="Foreground" Value="{StaticResource GungunShellTextBrush}" />
         <Setter Property="HorizontalContentAlignment" Value="Center" />
         <Setter Property="VerticalContentAlignment" Value="Center" />
-        <Setter Property="UseSystemFocusVisuals" Value="True" />
+        <Setter Property="UseSystemFocusVisuals" Value="False" />
+        <Setter Property="Template" Value="{StaticResource ShellFlatButtonTemplate}" />
+    </Style>
+
+        <Style x:Key="ShellIconButtonStyle" TargetType="Button" BasedOn="{StaticResource ShellButtonBaseStyle}">
+        <Setter Property="Width" Value="26" />
+        <Setter Property="Height" Value="26" />
+        <Setter Property="CornerRadius" Value="13" />
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="Foreground" Value="{StaticResource GungunShellTextMutedBrush}" />
     </Style>
 
     <SolidColorBrush x:Key="GungunTabTrackBrush" Color="#1C1F24" />
 
-    <!-- The raised thumb: a hard top specular, the glass body, then a faint bottom falloff. -->
-    <LinearGradientBrush x:Key="GungunTabActiveBrush" StartPoint="0.5,0" EndPoint="0.5,1">
-        <GradientStop Color="#66FFFFFF" Offset="0" />
-        <GradientStop Color="#FF3B424B" Offset="0.35" />
-        <GradientStop Color="#593B424B" Offset="1" />
-    </LinearGradientBrush>
+    <!-- The wordmark chips (Clips, wrap-up, shelf) sit on the raised track and carry an icon. -->
+        <Style x:Key="ShellChipButtonStyle" TargetType="Button" BasedOn="{StaticResource ShellButtonBaseStyle}">
+        <Setter Property="MinWidth" Value="24" />
+        <Setter Property="MinHeight" Value="24" />
+        <Setter Property="CornerRadius" Value="11" />
+        <Setter Property="Background" Value="{StaticResource GungunTabTrackBrush}" />
+    </Style>
 
-    <Style x:Key="ShellTabButtonStyle" TargetType="Button">
+    <SolidColorBrush x:Key="GungunTabActiveTextBrush" Color="#FFFFFFFF" />
+    <SolidColorBrush x:Key="GungunTabInactiveTextBrush" Color="#FFAFAFAF" />
+    <SolidColorBrush x:Key="GungunTabActiveBrush" Color="#3B424B" />
+
+        <Style x:Key="ShellTabButtonStyle" TargetType="Button" BasedOn="{StaticResource ShellButtonBaseStyle}">
         <Setter Property="Padding" Value="10,4" />
         <Setter Property="MinWidth" Value="0" />
         <Setter Property="CornerRadius" Value="9" />
         <Setter Property="Background" Value="Transparent" />
-        <Setter Property="BorderThickness" Value="0" />
-        <Setter Property="FontFamily" Value="Segoe UI Variable Text" />
-        <Setter Property="FontSize" Value="12" />
+        <Setter Property="FontFamily" Value="{StaticResource GungunUiFontFamily}" />
+        <Setter Property="FontSize" Value="10.5" />
         <Setter Property="FontWeight" Value="SemiBold" />
-        <Setter Property="Foreground" Value="#8AFFFFFF" />
-        <Setter Property="UseSystemFocusVisuals" Value="True" />
+        <Setter Property="Foreground" Value="{StaticResource GungunShellTextMutedBrush}" />
     </Style>
 
-    <Style x:Key="StepperButtonStyle" TargetType="Button">
-        <Setter Property="Width" Value="24" />
-        <Setter Property="Height" Value="24" />
-        <Setter Property="Padding" Value="0" />
-        <Setter Property="CornerRadius" Value="12" />
-        <Setter Property="Background" Value="{StaticResource GungunChipBrush}" />
-        <Setter Property="BorderThickness" Value="0" />
-        <Setter Property="Foreground" Value="{StaticResource GungunInkBrush}" />
-        <Setter Property="HorizontalContentAlignment" Value="Center" />
-        <Setter Property="VerticalContentAlignment" Value="Center" />
-        <Setter Property="UseSystemFocusVisuals" Value="True" />
+    <!-- One button of the system media transport pill. The pill is 24 DIP tall inside a 34 DIP bar,
+         so each key is 22 DIP: under the pill with a DIP of air above and below, and over the 24 DIP
+         pointer minimum these 20 DIP keys missed. Quiet until hovered, like the pills beside it. -->
+        <Style x:Key="MediaPillButtonStyle" TargetType="Button" BasedOn="{StaticResource ShellButtonBaseStyle}">
+        <Setter Property="Width" Value="22" />
+        <Setter Property="Height" Value="22" />
+        <Setter Property="CornerRadius" Value="11" />
+        <Setter Property="Background" Value="Transparent" />
     </Style>
 
     <Style x:Key="CardItemContainerStyle" TargetType="ListViewItem">
@@ -200,19 +311,19 @@
         <Setter Property="CornerRadius" Value="10" />
         <Setter Property="Background" Value="Transparent" />
         <Setter Property="IsTabStop" Value="False" />
-        <Setter Property="UseSystemFocusVisuals" Value="True" />
+        <Setter Property="UseSystemFocusVisuals" Value="False" />
     </Style>
 
     <Style x:Key="CardTextBoxStyle" TargetType="TextBox">
         <Setter Property="Background" Value="Transparent" />
         <Setter Property="BorderThickness" Value="0" />
         <Setter Property="Padding" Value="0" />
-        <Setter Property="FontFamily" Value="Segoe UI Variable Text" />
+        <Setter Property="FontFamily" Value="{StaticResource GungunUiFontFamily}" />
         <Setter Property="FontSize" Value="12" />
         <Setter Property="Foreground" Value="{StaticResource GungunInkBrush}" />
         <Setter Property="PlaceholderForeground" Value="{StaticResource GungunInkMutedBrush}" />
-        <Setter Property="SelectionHighlightColor" Value="#402E6B4A" />
-        <Setter Property="UseSystemFocusVisuals" Value="True" />
+        <Setter Property="SelectionHighlightColor" Value="{StaticResource GungunSelectionBrush}" />
+        <Setter Property="UseSystemFocusVisuals" Value="False" />
     </Style>
 
     <Style x:Key="CardNoteTextBoxStyle" TargetType="TextBox" BasedOn="{StaticResource CardTextBoxStyle}">
@@ -229,10 +340,10 @@
         <Setter Property="BorderThickness" Value="0" />
         <Setter Property="CornerRadius" Value="16" />
         <Setter Property="Padding" Value="11,6" />
-        <Setter Property="FontFamily" Value="Segoe UI Variable Text" />
-        <Setter Property="FontSize" Value="12" />
+        <Setter Property="FontFamily" Value="{StaticResource GungunUiFontFamily}" />
+        <Setter Property="FontSize" Value="11.5" />
         <Setter Property="FontWeight" Value="SemiBold" />
-        <Setter Property="UseSystemFocusVisuals" Value="True" />
+        <Setter Property="UseSystemFocusVisuals" Value="False" />
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="Button">
@@ -255,10 +366,10 @@
         <Setter Property="BorderThickness" Value="0" />
         <Setter Property="CornerRadius" Value="16" />
         <Setter Property="Padding" Value="14,8" />
-        <Setter Property="FontFamily" Value="Segoe UI Variable Text" />
+        <Setter Property="FontFamily" Value="{StaticResource GungunUiFontFamily}" />
         <Setter Property="FontSize" Value="12" />
         <Setter Property="FontWeight" Value="SemiBold" />
-        <Setter Property="UseSystemFocusVisuals" Value="True" />
+        <Setter Property="UseSystemFocusVisuals" Value="False" />
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="Button">
@@ -283,29 +394,29 @@
         <Setter Property="MinWidth" Value="0" />
         <Setter Property="BorderThickness" Value="0" />
         <Setter Property="Background" Value="Transparent" />
-        <Setter Property="FontFamily" Value="Segoe UI Variable Text" />
+        <Setter Property="FontFamily" Value="{StaticResource GungunUiFontFamily}" />
         <Setter Property="FontSize" Value="12" />
         <Setter Property="FontWeight" Value="SemiBold" />
         <Setter Property="HorizontalContentAlignment" Value="Center" />
         <Setter Property="VerticalContentAlignment" Value="Center" />
-        <Setter Property="UseSystemFocusVisuals" Value="True" />
+        <Setter Property="UseSystemFocusVisuals" Value="False" />
     </Style>
 
     <Style x:Key="PillActionButtonStyle" TargetType="Button">
         <Setter Property="Background" Value="{StaticResource GungunChipActiveBrush}" />
-        <Setter Property="Foreground" Value="{StaticResource GungunInkBrush}" />
+        <Setter Property="Foreground" Value="{StaticResource GungunChipStrongTextBrush}" />
         <Setter Property="BorderThickness" Value="0" />
         <Setter Property="CornerRadius" Value="14" />
         <Setter Property="Padding" Value="10,7" />
         <Setter Property="HorizontalAlignment" Value="Stretch" />
         <Setter Property="HorizontalContentAlignment" Value="Center" />
-        <Setter Property="FontFamily" Value="Segoe UI Variable Text" />
+        <Setter Property="FontFamily" Value="{StaticResource GungunUiFontFamily}" />
         <Setter Property="FontSize" Value="12" />
         <Setter Property="FontWeight" Value="SemiBold" />
-        <Setter Property="UseSystemFocusVisuals" Value="True" />
+        <Setter Property="UseSystemFocusVisuals" Value="False" />
     </Style>
 
-    <!-- The card text fields live on a tinted card. Their default dark-theme chrome paints a
+    <!-- The card text fields live on pastel paper. Their default dark-theme chrome paints a
          dark slab once they take focus (which dictation does on purpose), so every state stays
          transparent with ink-coloured text. -->
     <SolidColorBrush x:Key="TextControlBackground" Color="Transparent" />
@@ -316,8 +427,8 @@
     <SolidColorBrush x:Key="TextControlBorderBrushPointerOver" Color="Transparent" />
     <SolidColorBrush x:Key="TextControlBorderBrushFocused" Color="Transparent" />
     <SolidColorBrush x:Key="TextControlBorderBrushDisabled" Color="Transparent" />
-    <SolidColorBrush x:Key="TextControlForegroundFocused" Color="#F21B241C" />
-    <SolidColorBrush x:Key="TextControlForegroundPointerOver" Color="#F21B241C" />
+    <SolidColorBrush x:Key="TextControlForegroundFocused" Color="#FF151B15" />
+    <SolidColorBrush x:Key="TextControlForegroundPointerOver" Color="#FF151B15" />
 
     <!-- Microphone buttons on the tasks and notepad cards: a soft cream chip that warms on
          hover and holds a green listening state. -->
@@ -331,7 +442,7 @@
         <Setter Property="Foreground" Value="{StaticResource GungunInkBrush}" />
         <Setter Property="HorizontalContentAlignment" Value="Center" />
         <Setter Property="VerticalContentAlignment" Value="Center" />
-        <Setter Property="UseSystemFocusVisuals" Value="True" />
+        <Setter Property="UseSystemFocusVisuals" Value="False" />
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="Button">
@@ -352,13 +463,13 @@
                                 <VisualState x:Name="Normal" />
                                 <VisualState x:Name="PointerOver">
                                     <VisualState.Setters>
-                                        <Setter Target="Chrome.Background" Value="#B3FFFFFF" />
-                                        <Setter Target="Chrome.BorderBrush" Value="#47FFFFFF" />
+                                        <Setter Target="Chrome.Background" Value="{StaticResource GungunChipHoverBrush}" />
+                                        <Setter Target="Chrome.BorderBrush" Value="{StaticResource GungunRowStrokeBrush}" />
                                     </VisualState.Setters>
                                 </VisualState>
                                 <VisualState x:Name="Pressed">
                                     <VisualState.Setters>
-                                        <Setter Target="Chrome.Background" Value="#E6FFFFFF" />
+                                        <Setter Target="Chrome.Background" Value="{StaticResource GungunChipPressedBrush}" />
                                     </VisualState.Setters>
                                 </VisualState>
                                 <VisualState x:Name="Disabled">
@@ -384,112 +495,255 @@
         <Setter Property="Foreground" Value="{StaticResource GungunInkBrush}" />
         <Setter Property="HorizontalContentAlignment" Value="Center" />
         <Setter Property="VerticalContentAlignment" Value="Center" />
-        <Setter Property="UseSystemFocusVisuals" Value="True" />
+        <Setter Property="UseSystemFocusVisuals" Value="False" />
     </Style>
 
-
-    <!-- ==========================================================================
-         Settings (Customize and Insights): the sky card carries both companion panes.
-         ========================================================================== -->
-
-    <Style x:Key="SettingsHeaderTextStyle" TargetType="TextBlock">
-        <Setter Property="FontFamily" Value="Segoe UI Variable Text" />
-        <Setter Property="FontSize" Value="13" />
-        <Setter Property="FontWeight" Value="SemiBold" />
-        <Setter Property="Foreground" Value="{StaticResource GungunInkBrush}" />
-        <Setter Property="VerticalAlignment" Value="Center" />
-    </Style>
-
-    <Style x:Key="SettingLabelTextStyle" TargetType="TextBlock">
-        <Setter Property="UseLayoutRounding" Value="True" />
-        <Setter Property="FontFamily" Value="Segoe UI Variable Text" />
-        <Setter Property="FontSize" Value="12" />
-        <Setter Property="Foreground" Value="{StaticResource GungunInkBrush}" />
-        <Setter Property="VerticalAlignment" Value="Center" />
-    </Style>
-
-    <Style x:Key="SettingValueTextStyle" TargetType="TextBlock">
-        <Setter Property="UseLayoutRounding" Value="True" />
-        <Setter Property="FontFamily" Value="Segoe UI Variable Text" />
-        <Setter Property="FontSize" Value="12" />
-        <Setter Property="FontWeight" Value="SemiBold" />
-        <Setter Property="Foreground" Value="{StaticResource GungunInkMutedBrush}" />
-        <Setter Property="VerticalAlignment" Value="Center" />
-    </Style>
 
     <Style x:Key="SettingHintTextStyle" TargetType="TextBlock">
-        <Setter Property="UseLayoutRounding" Value="True" />
-        <Setter Property="FontFamily" Value="Segoe UI Variable Text" />
-        <Setter Property="FontSize" Value="12" />
-        <Setter Property="Foreground" Value="{StaticResource GungunInkMutedBrush}" />
+        <Setter Property="FontFamily" Value="{StaticResource GungunUiFontFamily}" />
+        <Setter Property="FontSize" Value="10.5" />
+        <Setter Property="Foreground" Value="{StaticResource GungunInkFaintBrush}" />
         <Setter Property="TextWrapping" Value="Wrap" />
-    </Style>
-
-    <Style x:Key="SettingsSectionHeaderTextStyle" TargetType="TextBlock">
-        <Setter Property="UseLayoutRounding" Value="True" />
-        <Setter Property="FontFamily" Value="Segoe UI Variable Text" />
-        <Setter Property="FontSize" Value="12" />
-        <Setter Property="FontWeight" Value="SemiBold" />
-        <Setter Property="CharacterSpacing" Value="90" />
-        <Setter Property="Foreground" Value="{StaticResource GungunInkMutedBrush}" />
-        <Setter Property="VerticalAlignment" Value="Center" />
-    </Style>
-
-    <!-- Filled action on a card (Connect): the palette ink, so it reads on every card colour. -->
-    <Style x:Key="SettingsPrimaryButtonStyle" TargetType="Button">
-        <Setter Property="Padding" Value="14,6" />
-        <Setter Property="MinWidth" Value="0" />
-        <Setter Property="CornerRadius" Value="9" />
-        <Setter Property="Background" Value="#FF232A38" />
-        <Setter Property="BorderThickness" Value="0" />
-        <Setter Property="FontFamily" Value="Segoe UI Variable Text" />
-        <Setter Property="FontSize" Value="12" />
-        <Setter Property="FontWeight" Value="SemiBold" />
-        <Setter Property="Foreground" Value="#FFF6EFE1" />
-        <Setter Property="UseSystemFocusVisuals" Value="True" />
     </Style>
 
     <Style x:Key="GhostActionButtonStyle" TargetType="Button">
         <Setter Property="Padding" Value="9,4" />
         <Setter Property="MinWidth" Value="0" />
         <Setter Property="CornerRadius" Value="8" />
-        <Setter Property="Background" Value="#5CFFFFFF" />
+        <Setter Property="Background" Value="{StaticResource GungunChipBrush}" />
         <Setter Property="BorderThickness" Value="0" />
-        <Setter Property="FontFamily" Value="Segoe UI Variable Text" />
-        <Setter Property="FontSize" Value="12" />
+        <Setter Property="FontFamily" Value="{StaticResource GungunUiFontFamily}" />
+        <Setter Property="FontSize" Value="10.5" />
         <Setter Property="FontWeight" Value="SemiBold" />
         <Setter Property="Foreground" Value="{StaticResource GungunInkBrush}" />
-        <Setter Property="UseSystemFocusVisuals" Value="True" />
-    </Style>
-
-    <Style x:Key="SettingsToggleStyle" TargetType="ToggleSwitch">
-        <Setter Property="MinWidth" Value="0" />
-        <Setter Property="Margin" Value="0,0,-6,0" />
-        <Setter Property="OnContent" Value="" />
-        <Setter Property="OffContent" Value="" />
-        <Setter Property="HorizontalAlignment" Value="Right" />
-        <Setter Property="UseSystemFocusVisuals" Value="True" />
+        <Setter Property="UseSystemFocusVisuals" Value="False" />
     </Style>
 
 
-    <!-- Switches on the blue Customize card: near-black track, cream knob. -->
-    <SolidColorBrush x:Key="ToggleSwitchFillOn" Color="#FF232A38" />
-    <SolidColorBrush x:Key="ToggleSwitchFillOnPointerOver" Color="#FF303A4C" />
-    <SolidColorBrush x:Key="ToggleSwitchFillOnPressed" Color="#FF1A2029" />
-    <SolidColorBrush x:Key="ToggleSwitchStrokeOn" Color="#FF232A38" />
-    <SolidColorBrush x:Key="ToggleSwitchStrokeOnPointerOver" Color="#FF303A4C" />
-    <SolidColorBrush x:Key="ToggleSwitchKnobFillOn" Color="#FFF6EFE1" />
-    <SolidColorBrush x:Key="ToggleSwitchFillOff" Color="#4DFFFFFF" />
+    <!--
+         Switches: the "on" track is the accent and the knob is white, so both edges of the control
+         clear WCAG 1.4.11 on the charcoal cards (track 4.4:1 against #1C1C1E, knob 3.8:1 against the
+         track). The palette repaints these at runtime; these are the values a window shows before
+         the first Apply.
+    -->
+    <SolidColorBrush x:Key="ToggleSwitchFillOn" Color="#FF0A84FF" />
+    <SolidColorBrush x:Key="ToggleSwitchFillOnPointerOver" Color="#FF2E96FF" />
+    <SolidColorBrush x:Key="ToggleSwitchFillOnPressed" Color="#FF1D6FE0" />
+    <SolidColorBrush x:Key="ToggleSwitchStrokeOn" Color="#FF0A84FF" />
+    <SolidColorBrush x:Key="ToggleSwitchStrokeOnPointerOver" Color="#FF2E96FF" />
+    <SolidColorBrush x:Key="ToggleSwitchKnobFillOn" Color="#FFFFFFFF" />
+    <SolidColorBrush x:Key="ToggleSwitchFillOff" Color="#66FFFFFF" />
     <SolidColorBrush x:Key="ToggleSwitchFillOffPointerOver" Color="#66FFFFFF" />
     <SolidColorBrush x:Key="ToggleSwitchFillOffPressed" Color="#40FFFFFF" />
     <SolidColorBrush x:Key="ToggleSwitchStrokeOff" Color="#59FFFFFF" />
     <SolidColorBrush x:Key="ToggleSwitchStrokeOffPointerOver" Color="#80FFFFFF" />
-    <SolidColorBrush x:Key="ToggleSwitchKnobFillOff" Color="#FFF6EFE1" />
+    <SolidColorBrush x:Key="ToggleSwitchKnobFillOff" Color="#FFFFFFFF" />
 
-    <Style x:Key="SettingsCardRowStyle" TargetType="Border">
-        <Setter Property="Padding" Value="10,8" />
-        <Setter Property="Background" Value="#59FFFFFF" />
-        <Setter Property="CornerRadius" Value="10" />
+
+    <!-- ===== Settings window: pure black shell, charcoal cards ===== -->
+    <!--
+         The support page's blue: the accent, lifted until it clears 4.5:1 on the card, the raised
+         row and the rail pill alike. The shipped #0A84FF only reaches 3.8:1 on the raised row, and
+         this is the figure people read at a glance.
+    -->
+
+    <!--
+         The three states the flat settings template paints itself. The base state is not here on
+         purpose: a button already carries its own Background, Foreground and BorderThickness, and
+         the template only lifts it on hover, settles it on press, and quiets it when disabled.
+         Measured on #1C1C1E: hover wash #2C2C2E 1.6:1, press wash #3A3A3C 2.3:1, disabled ink
+         #8E8E96 5.1:1 - readable but clearly inert.
+    -->
+
+    <!--
+         Settings typography. One scale for the whole window, in DIPs, so a size is decided once and
+         the sidebar, every row title and every description follow it. The sizes are tuned for the
+         two surfaces this window draws on - #000000 shell, #1C1C1E cards - where small text loses a
+         step of weight to the dark background. Contrast is measured against #1C1C1E:
+
+           SettingsTextPrimaryBrush    #FFFFFF   20.4:1   active nav item, row titles
+           SettingsTextInactiveBrush   #F2F2F7   15.9:1   inactive nav item
+           SettingsTextSecondaryBrush  #AEAEB2    7.8:1   descriptions, values, aux labels
+           SettingsTextTertiaryBrush   #8E8E93    5.6:1   sidebar group headers
+
+         Every size here is a whole number of DIPs, and that is a rendering rule rather than a taste
+         one. A 12.5 px run of text lays its glyphs out on half-pixel advances; at 100% and 125% DPI
+         DirectWrite then has to guess where each stem lands, and the caption comes out soft while the
+         15 px title above it stays crisp. Whole sizes give the rasteriser a whole-pixel baseline and
+         integer advances, which is most of what sharp means for small text. 12 DIP is the floor:
+         below it the x-height is too few pixels to hint, and no colour fixes that. The 12.5 and 13.5
+         that used to be here, and the 11 and 11.5 in the code-built rows, were chosen for a half step
+         of visual weight and paid for it in blur.
+
+         Letter spacing is in 1/1000 em, the only unit XAML takes: -15 is the -0.015em the titles
+         want, -10 the -0.01em of a nav item, +10 the 0.01em of a group header.
+    -->
+    <x:Double x:Key="FontSizeSidebarItem">14</x:Double>
+    <x:Double x:Key="FontSizeSidebarGroup">12</x:Double>
+    <x:Double x:Key="FontSizeRowTitle">15</x:Double>
+    <x:Double x:Key="FontSizeRowDescription">13</x:Double>
+    <x:Double x:Key="FontSizeAuxLabel">12</x:Double>
+    <x:Double x:Key="FontSizeCaption">12</x:Double>
+    <x:Double x:Key="LineHeightRowTitle">20</x:Double>
+    <x:Double x:Key="LineHeightRowDescription">19</x:Double>
+    <x:Int32 x:Key="LetterSpacingTitle">-15</x:Int32>
+    <x:Int32 x:Key="LetterSpacingSidebarItem">-10</x:Int32>
+    <x:Int32 x:Key="LetterSpacingGroup">10</x:Int32>
+
+    <Style x:Key="SettingsCard" TargetType="Border">
+        <Setter Property="Background" Value="{ThemeResource SettingsCardBrush}" />
+        <Setter Property="CornerRadius" Value="16" />
+        <Setter Property="Padding" Value="16,14" />
     </Style>
 
+    <Style x:Key="SettingsHeadingText" TargetType="TextBlock">
+        <Setter Property="FontFamily" Value="{StaticResource GungunUiFontFamily}" />
+        <Setter Property="FontSize" Value="26" />
+        <Setter Property="FontWeight" Value="Bold" />
+        <Setter Property="Foreground" Value="{ThemeResource SettingsInkBrush}" />
+    </Style>
+
+    <Style x:Key="SettingsSectionText" TargetType="TextBlock">
+        <Setter Property="FontFamily" Value="{StaticResource GungunUiFontFamily}" />
+        <Setter Property="FontSize" Value="15" />
+        <Setter Property="FontWeight" Value="Medium" />
+        <Setter Property="Foreground" Value="{ThemeResource SettingsTextPrimaryBrush}" />
+    </Style>
+
+    <Style x:Key="SettingsCardTitleText" TargetType="TextBlock">
+        <Setter Property="FontFamily" Value="{StaticResource GungunUiFontFamily}" />
+        <Setter Property="FontSize" Value="{StaticResource FontSizeRowTitle}" />
+        <Setter Property="FontWeight" Value="Medium" />
+        <Setter Property="Foreground" Value="{ThemeResource SettingsTextPrimaryBrush}" />
+        <Setter Property="CharacterSpacing" Value="{StaticResource LetterSpacingTitle}" />
+        <Setter Property="LineHeight" Value="{StaticResource LineHeightRowTitle}" />
+        <Setter Property="LineStackingStrategy" Value="BlockLineHeight" />
+        <Setter Property="TextWrapping" Value="Wrap" />
+    </Style>
+
+    <Style x:Key="SettingsLabelText" TargetType="TextBlock">
+        <Setter Property="FontFamily" Value="{StaticResource GungunUiFontFamily}" />
+        <Setter Property="FontSize" Value="{StaticResource FontSizeRowTitle}" />
+        <Setter Property="FontWeight" Value="Medium" />
+        <Setter Property="Foreground" Value="{ThemeResource SettingsTextPrimaryBrush}" />
+        <Setter Property="CharacterSpacing" Value="{StaticResource LetterSpacingTitle}" />
+        <Setter Property="LineHeight" Value="{StaticResource LineHeightRowTitle}" />
+        <Setter Property="LineStackingStrategy" Value="BlockLineHeight" />
+    </Style>
+
+    <!--
+         Row descriptions. 13.5 at a 19 px line height: four lines of explanation in a card read as a
+         paragraph instead of a block of tight grey. The colour is a solved secondary, never an
+         opacity on the parent, so the text keeps its own contrast.
+    -->
+    <Style x:Key="SettingsHintText" TargetType="TextBlock">
+        <Setter Property="FontFamily" Value="{StaticResource GungunUiFontFamily}" />
+        <Setter Property="FontSize" Value="{StaticResource FontSizeRowDescription}" />
+        <Setter Property="FontWeight" Value="Normal" />
+        <Setter Property="Foreground" Value="{ThemeResource SettingsTextSecondaryBrush}" />
+        <Setter Property="LineHeight" Value="{StaticResource LineHeightRowDescription}" />
+        <Setter Property="LineStackingStrategy" Value="BlockLineHeight" />
+        <Setter Property="TextWrapping" Value="Wrap" />
+    </Style>
+
+    <!-- Auxiliary labels: slider ends, status values, keyboard hints. -->
+    <Style x:Key="SettingsAuxText" TargetType="TextBlock">
+        <Setter Property="FontFamily" Value="{StaticResource GungunUiFontFamily}" />
+        <Setter Property="FontSize" Value="{StaticResource FontSizeAuxLabel}" />
+        <Setter Property="FontWeight" Value="Normal" />
+        <Setter Property="Foreground" Value="{ThemeResource SettingsTextSecondaryBrush}" />
+    </Style>
+
+    <!--
+         The captions: theme hints, language names, the keyboard hints under a slider end. Same
+         12 DIP floor as an aux label, and the same solved secondary - never an Opacity on the
+         parent, because a 60% white on the dark row is 3.8:1 in theory and a muddy 2.6:1 in
+         practice once ClearType has mixed each stem with the row behind it.
+         -->
+    <Style x:Key="SettingsCaptionText" TargetType="TextBlock">
+        <Setter Property="FontFamily" Value="{StaticResource GungunUiFontFamily}" />
+        <Setter Property="FontSize" Value="{StaticResource FontSizeCaption}" />
+        <Setter Property="FontWeight" Value="Normal" />
+        <Setter Property="Foreground" Value="{ThemeResource SettingsTextSecondaryBrush}" />
+        <Setter Property="TextWrapping" Value="Wrap" />
+    </Style>
+
+<!-- Auxiliary labels: slider ends, status values, keyboard hints. -->
+
+    
+    <ControlTemplate x:Key="SettingsFlatButtonTemplate" TargetType="Button">
+        <Grid x:Name="Root" Background="Transparent">
+            <Border
+                x:Name="Chrome"
+                Background="{TemplateBinding Background}"
+                BorderBrush="{TemplateBinding BorderBrush}"
+                BorderThickness="{TemplateBinding BorderThickness}"
+                CornerRadius="{TemplateBinding CornerRadius}" />
+            <Border
+                x:Name="Wash"
+                Background="Transparent"
+                CornerRadius="{TemplateBinding CornerRadius}" />
+            <ContentPresenter
+                x:Name="Label"
+                Padding="{TemplateBinding Padding}"
+                HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
+                VerticalAlignment="{TemplateBinding VerticalContentAlignment}"
+                Content="{TemplateBinding Content}"
+                ContentTemplate="{TemplateBinding ContentTemplate}" />
+            <VisualStateManager.VisualStateGroups>
+                <VisualStateGroup x:Name="CommonStates">
+                    <VisualState x:Name="Normal" />
+                    <VisualState x:Name="PointerOver">
+                        <VisualState.Setters>
+                            <Setter Target="Wash.Background" Value="{ThemeResource ButtonHoverBackgroundBrush}" />
+                            <Setter Target="Label.Foreground" Value="{ThemeResource SettingsInkBrush}" />
+                        </VisualState.Setters>
+                    </VisualState>
+                    <VisualState x:Name="Pressed">
+                        <VisualState.Setters>
+                            <Setter Target="Wash.Background" Value="{ThemeResource ButtonPressedBackgroundBrush}" />
+                            <Setter Target="Label.Foreground" Value="{ThemeResource SettingsInkBrush}" />
+                        </VisualState.Setters>
+                    </VisualState>
+                    <VisualState x:Name="Disabled">
+                        <VisualState.Setters>
+                            <Setter Target="Wash.Background" Value="Transparent" />
+                            <Setter Target="Label.Foreground" Value="{ThemeResource ButtonDisabledForegroundBrush}" />
+                        </VisualState.Setters>
+                    </VisualState>
+                </VisualStateGroup>
+            </VisualStateManager.VisualStateGroups>
+        </Grid>
+    </ControlTemplate>
+
+    <Style x:Key="SettingsNavButtonStyle" TargetType="Button">
+ <!-- Whole-pixel layout: a rail label is 12-14 DIP and a fractional top would soften it. -->
+ <Setter Property="UseLayoutRounding" Value="True" />
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="BorderThickness" Value="0" />
+        <Setter Property="CornerRadius" Value="10" />
+        <Setter Property="Padding" Value="8,8" />
+        <Setter Property="HorizontalAlignment" Value="Stretch" />
+        <Setter Property="HorizontalContentAlignment" Value="Left" />
+        <Setter Property="FontFamily" Value="{StaticResource GungunUiFontFamily}" />
+        <Setter Property="FontSize" Value="{StaticResource FontSizeSidebarItem}" />
+        <Setter Property="FontWeight" Value="Medium" />
+        <Setter Property="CharacterSpacing" Value="{StaticResource LetterSpacingSidebarItem}" />
+        <Setter Property="Foreground" Value="{ThemeResource SettingsTextInactiveBrush}" />
+        <Setter Property="UseSystemFocusVisuals" Value="False" />
+        <Setter Property="Template" Value="{StaticResource SettingsFlatButtonTemplate}" />
+    </Style>
+
+    <Style x:Key="SettingsSegButtonStyle" TargetType="Button">
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="BorderThickness" Value="0" />
+        <Setter Property="CornerRadius" Value="9" />
+        <Setter Property="Height" Value="30" />
+        <Setter Property="HorizontalAlignment" Value="Stretch" />
+        <Setter Property="FontFamily" Value="{StaticResource GungunUiFontFamily}" />
+        <Setter Property="FontSize" Value="12" />
+        <Setter Property="Foreground" Value="{ThemeResource SettingsMutedBrush}" />
+        <Setter Property="UseSystemFocusVisuals" Value="False" />
+        <Setter Property="Template" Value="{StaticResource SettingsFlatButtonTemplate}" />
+    </Style>
 </ResourceDictionary>

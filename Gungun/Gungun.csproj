@@ -8,10 +8,9 @@
     <RootNamespace>Gungun</RootNamespace>
     <AssemblyName>Gungun</AssemblyName>
     <Version>1.1.0</Version>
-    <AssemblyVersion>1.1.0.0</AssemblyVersion>
-    <FileVersion>1.1.0.0</FileVersion>
     <ApplicationManifest>app.manifest</ApplicationManifest>
-    <!-- Gungun is fully open source under the MIT licence. -->
+    <!-- Gungun is fully open source and free; all features are enabled unconditionally. -->
+    <DefineConstants>$(DefineConstants);GUNGUN_PRO;GUNGUN_GRANT_ALL</DefineConstants>
     <ApplicationIcon>Assets\gungun.ico</ApplicationIcon>
 
     <!-- Unpackaged desktop app: no MSIX, no primary window, launched hidden. -->
@@ -38,6 +37,7 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <PackageReference Include="Ical.Net" Version="5.2.4" />
     <PackageReference Include="Microsoft.WindowsAppSDK" Version="1.8.260921001" />
     <PackageReference Include="Microsoft.Windows.SDK.BuildTools" Version="10.0.26100.4654" />
     <!-- SQLCipher: .Core is the EF provider without a bundled SQLite, so the cipher native
@@ -46,6 +46,7 @@
     <PackageReference Include="Microsoft.EntityFrameworkCore.Sqlite.Core" Version="8.0.33" />
     <PackageReference Include="SQLitePCLRaw.bundle_e_sqlcipher" Version="2.1.10" />
     <PackageReference Include="Microsoft.Win32.SystemEvents" Version="8.0.0" />
+    <PackageReference Include="System.Management" Version="8.0.0" />
   </ItemGroup>
 
   <!-- Brand assets: tile/splash logos for the packaged build, the executable icon and the
@@ -61,16 +62,19 @@
     <Content Include="Assets\*.m4a" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
-  <!-- The 32 language files ship as locales/ next to the executable, so LocalizationService can
-       read them at runtime - Debug, Release, publish and the installer payload alike. -->
+  <!--
+      The thirty-two bundled languages and the registry that lists them. They live at the repository
+      root so translators (and the validator) see one folder, and are linked into every build output
+      as locales/ next to the executable - Debug, Release, publish and the installer payload alike.
+      Nothing here is downloaded at run time: a missing folder means English only, not a network call.
+  -->
   <ItemGroup>
     <Content Include="..\locales\**\*.json" Link="locales\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
 
-  <!-- The third-party notices travel with the binary, so Settings › About › Licences can show them
-       without a browser. -->
+  <!-- Reference-only: the packaged identity manifest kept for an MSIX build. Not compiled into
+       the unpackaged build. -->
   <ItemGroup>
-    <Content Include="..\THIRD_PARTY_NOTICES.md" Link="THIRD_PARTY_NOTICES.md" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>

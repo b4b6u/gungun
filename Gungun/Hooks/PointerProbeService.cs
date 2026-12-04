@@ -1,5 +1,6 @@
 using System.Runtime.InteropServices;
 using Gungun.Interop;
+using Gungun.Services;
 using Microsoft.UI.Dispatching;
 using Windows.Graphics;
 
@@ -36,9 +37,22 @@ internal sealed class PointerProbeService : IDisposable
     private int _windowTop;
     private int _windowRight;
     private int _windowBottom;
+    private int _shelfLeft;
+    private int _shelfTop;
+    private int _shelfRight;
+    private int _shelfBottom;
 
     private bool _insideZone;
     private bool _insideWindow;
+    private bool _leftDown;
+    private bool _pressOutside;
+    private bool _shelfArmed;
+
+    /// <summary>How far the pointer has to travel after a press before it counts as a drag.</summary>
+    private const int DragThreshold = 6;
+
+    private int _pressX;
+    private int _pressY;
 
     // Read from the UI thread to decide whether an idle shell may collapse.
     private volatile bool _pointerInsideWindow;
@@ -51,15 +65,17 @@ internal sealed class PointerProbeService : IDisposable
     /// <summary>Raised (UI thread) when the cursor enters the top-centre trigger zone.</summary>
     internal event EventHandler? TriggerZoneEntered;
 
-    /// <summary>
-    /// Raised on the hook thread when the probe could not be installed, with the message to show.
-    /// Asynchronous because <see cref="Start"/> does not wait: the overlay must not hold its first
-    /// frame on a hook thread.
-    /// </summary>
-    internal event EventHandler<string>? Failed;
-
     /// <summary>Raised (UI thread) when the cursor leaves the overlay's own bounds.</summary>
     internal event EventHandler? PointerLeftWindow;
+
+    /// <summary>
+    /// Raised (UI thread) when something is being dragged into the top-edge shelf band: a button is
+    /// down, the drag did not start on the overlay, and the cursor has reached the band.
+    /// </summary>
+    internal event EventHandler? ShelfDragEntered;
+
+    /// <summary>Raised (UI thread) when that drag leaves the band or is let go.</summary>
+    internal event EventHandler? ShelfDragLeft;
 
     internal string? Error { get; private set; }
 
@@ -72,6 +88,15 @@ internal sealed class PointerProbeService : IDisposable
         _zoneTop = zone.Y;
         _zoneRight = zone.X + zone.Width;
         _zoneBottom = zone.Y + zone.Height;
+    }
+
+    /// <summary>The band along the top edge that accepts drops. Empty while the shelf is switched off.</summary>
+    internal void SetShelfZone(RectInt32 zone)
+    {
+        _shelfLeft = zone.X;
+        _shelfTop = zone.Y;
+        _shelfRight = zone.X + zone.Width;
+        _shelfBottom = zone.Y + zone.Height;
     }
 
     /// <summary>Pass an empty rectangle while the window is hidden.</summary>
@@ -91,6 +116,7 @@ internal sealed class PointerProbeService : IDisposable
         }
 
         _running = true;
+        _installed.Reset();
         _callback = HookCallback;
         _thread = new Thread(ThreadMain)
         {
@@ -99,11 +125,15 @@ internal sealed class PointerProbeService : IDisposable
         };
 
         _thread.Start();
+        _installed.Wait(TimeSpan.FromSeconds(3));
 
-        // Deliberately no wait on _installed here. Start() runs while the overlay is being built,
-        // and a hook thread that is slow to reach SetWindowsHookEx would otherwise hold the first
-        // frame for up to three seconds. Installation is reported through Failed instead.
-        return true;
+        // Said once per launch: a probe that never installed looks exactly like a pointer that
+        // never arrived, and the pointer leaves no trace of its own.
+        AppLogger.Log(_hook != IntPtr.Zero
+            ? "Pointer probe hook installed on its own thread."
+            : Error ?? "The pointer probe hook could not be installed.");
+
+        return _hook != IntPtr.Zero;
     }
 
     private void ThreadMain()
@@ -120,7 +150,6 @@ internal sealed class PointerProbeService : IDisposable
             if (_hook == IntPtr.Zero)
             {
                 Error = $"The global pointer probe could not start (Win32 error {Marshal.GetLastWin32Error()}).";
-                Failed?.Invoke(this, Error);
                 _installed.Set();
                 return;
             }
@@ -128,7 +157,7 @@ internal sealed class PointerProbeService : IDisposable
             _installed.Set();
 
             // Low-level hooks require a message loop on the installing thread.
-            while (_running && NativeMethods.GetMessage(out var msg, IntPtr.Zero, 0, 0))
+            while (_running && NativeMethods.GetMessage(out var msg, IntPtr.Zero, 0, 0) > 0)
             {
                 NativeMethods.TranslateMessage(ref msg);
                 NativeMethods.DispatchMessage(ref msg);
@@ -136,8 +165,10 @@ internal sealed class PointerProbeService : IDisposable
         }
         catch (Exception ex)
         {
+            // Nothing registers this otherwise: the failure surface is a notice on the overlay,
+            // which a folded-away shell never shows.
+            AppLogger.Log("The pointer probe thread stopped", ex);
             Error = $"Pointer probe failed: {ex.Message}";
-            Failed?.Invoke(this, Error);
             _installed.Set();
         }
         finally
@@ -185,6 +216,38 @@ internal sealed class PointerProbeService : IDisposable
                     {
                         Raise(PointerLeftWindow);
                     }
+                }
+
+                // A drag is only worth following once a button goes down somewhere other than the
+                // overlay itself: dragging the shell about should not open the shelf. The pointer
+                // also has to have travelled since that press, because a click near the top of the
+                // screen - a browser tab, a window title - is not the start of a drag, and the strip
+                // window it would otherwise summon is a black band appearing under the pointer.
+                var message = (int)wParam;
+
+                if (message == NativeMethods.WM_LBUTTONDOWN)
+                {
+                    _leftDown = true;
+                    _pressOutside = !insideWindow;
+                    _pressX = x;
+                    _pressY = y;
+                }
+                else if (message == NativeMethods.WM_LBUTTONUP)
+                {
+                    _leftDown = false;
+                }
+
+                var insideShelf = _shelfRight > _shelfLeft
+                    && x >= _shelfLeft && x < _shelfRight
+                    && y >= _shelfTop && y < _shelfBottom;
+
+                var travelled = Math.Abs(x - _pressX) >= DragThreshold || Math.Abs(y - _pressY) >= DragThreshold;
+
+                var armed = _leftDown && _pressOutside && travelled && insideShelf;
+                if (armed != _shelfArmed)
+                {
+                    _shelfArmed = armed;
+                    Raise(armed ? ShelfDragEntered : ShelfDragLeft);
                 }
             }
             catch (Exception)

@@ -84,8 +84,9 @@ internal sealed class OverlayWindowController
         // top-most band is also applied directly to the HWND.
         EnsureTopMost();
 
-        // 4. Rounded corners, dark frame and no system border so the overlay reads as a pure
-        //    black surface dropping from the bezel.
+        // 4. Rounded corners, dark frame and no system border, so the overlay reads as a single
+        //    pane of glass dropping from the bezel instead of a window with a hairline round it.
+        //    The XAML shell uses the same 8 DIP radius the system rounds to.
         ApplyDwmPolish();
     }
 
@@ -113,14 +114,19 @@ internal sealed class OverlayWindowController
 
     /// <summary>
     /// Suppresses the 1 px Windows 11 system border (DWMWA_BORDER_COLOR = DWMWA_COLOR_NONE),
-    /// rounds the corners and opts into dark mode. Without the border override the shell shows a
-    /// light hairline that reads as a picture frame around the whole overlay.
+    /// rounds the corners and opts into dark mode. The border has to be DWMWA_COLOR_NONE: any
+    /// opaque colour, black included, is still painted, and a 1 px black rectangle around a
+    /// translucent shell reads as a stray outline that the tint cannot cover. The XAML shell's
+    /// corner radius deliberately matches the system's 8 DIP rounding so the lip and the inner
+    /// ring are clipped by the same arc rather than sliced off mid-corner.
     /// </summary>
     internal void ApplyDwmPolish()
     {
         try
         {
-            var corner = NativeMethods.DWMWCP_ROUND;
+            // The shell draws its own silhouette - square against the bezel, flared at the top
+            // corners, round at the bottom - so DWM must not round the window underneath it.
+            var corner = NativeMethods.DWMWCP_DONOTROUND;
             NativeMethods.DwmSetWindowAttribute(
                 _hwnd,
                 NativeMethods.DWMWA_WINDOW_CORNER_PREFERENCE,
@@ -134,8 +140,10 @@ internal sealed class OverlayWindowController
                 ref dark,
                 sizeof(int));
 
-            // DWMWA_COLOR_NONE (0xFFFFFFFE) removes the system border entirely.
-            var border = 0x00000000;
+            // DWMWA_COLOR_NONE removes the system border entirely. An opaque colour here - black
+            // in particular - is still painted as a 1 px frame, so it reads as a stray outline
+            // around the translucent shell instead of blending into it.
+            var border = NativeMethods.DWMWA_COLOR_NONE;
             var hr = NativeMethods.DwmSetWindowAttribute(
                 _hwnd,
                 NativeMethods.DWMWA_BORDER_COLOR,
@@ -166,7 +174,27 @@ internal sealed class OverlayWindowController
         _appWindow.Show();
 
         // Presenting can restore the WinUI window style, so the frame removal and the DWM border
-        // override are re-asserted after every show.
+        // override are re-asserted after every show - including the alpha path, which WinUI clears.
+        WindowTransparency.Apply(_hwnd);
+        WindowStyle.RemoveDialogFrame(_hwnd);
+        ApplyDwmPolish();
+        EnsureTopMost();
+    }
+
+    /// <summary>
+    /// Brings the overlay back after it stepped aside for a full-screen app. SW_SHOWNOACTIVATE
+    /// leaves the foreground window alone: the video that pushed us out stays focused and the
+    /// overlay never becomes the active window, so no menu or palette loses its selection.
+    /// </summary>
+    internal void ShowWithoutActivation()
+    {
+        if (!NativeMethods.ShowWindow(_hwnd, NativeMethods.SW_SHOWNOACTIVATE))
+        {
+            // Fall back to the presenter, which keeps WS_EX_NOACTIVATE in force.
+            _appWindow.Show();
+        }
+
+        WindowTransparency.Apply(_hwnd);
         WindowStyle.RemoveDialogFrame(_hwnd);
         ApplyDwmPolish();
         EnsureTopMost();

@@ -1,5 +1,9 @@
-using Gungun.Services;
 using Microsoft.UI.Xaml;
+using Gungun.Data;
+using Gungun.Services;
+using Gungun.Services.Updates;
+using Gungun.Settings;
+using Gungun.ViewModels;
 
 namespace Gungun;
 
@@ -13,6 +17,9 @@ public partial class App : Application
 
     private static Mutex? _singleInstance;
     private MainWindow? _window;
+
+    /// <summary>The overlay, for windows that need to hand focus back to it (the week board does).</summary>
+    internal static MainWindow? Shared { get; private set; }
 
     public App()
     {
@@ -42,19 +49,37 @@ public partial class App : Application
         // calendar provider is written to gungun.log instead of happening silently.
         NetworkGuard.Start();
 
-        // Language before any window exists: the service loads en-US as the floor, then the saved
-        // choice (or the system language when that choice is "auto"), so the first frame is already
-        // drawn in the right script.
-        var language = new Settings.SettingsStore().Load().Language;
-        Localization.LocalizationService.Instance.Initialize(language);
-
         // Packaged builds get a desktop shortcut on first launch (MSIX has no install scripts);
         // the portable build has no package identity, so this is a no-op there.
         DesktopShortcut.Ensure();
 
         try
         {
+            // The typeface is part of style parsing, so it is chosen before the first window
+            // exists; every other appearance setting is applied once the window is built.
+            var startup = new SettingsStore().Load();
+            AppearanceService.ApplyStartupFont(startup);
+
+            // The language is settled before the window is built too, so the first frame is already
+            // in the right one: a person whose Windows is Japanese should never see Gungun flash
+            // English on the way in. "auto" resolves against the OS here, once, and the resolved tag
+            // is what the picker reports afterwards.
+            Localization.LocalizationService.Instance.Initialize(startup.Language);
+
+            if (AppData.IsDemo)
+            {
+                // Said once, loudly, in the log the demo's screenshots are taken beside: this run
+                // cannot see the real database, and nothing it does survives into it.
+                AppLogger.Log($"Demo mode: using {AppData.Root} and invented content.");
+
+                // Seeds before the window exists. Doing it while the shell was binding its task list
+                // crashed the process outright, and a demo is not a good place to find out what a
+                // half-built view model does with rows arriving mid-layout.
+                DemoWorkspace.SeedAsync(new WorkspaceRepository()).GetAwaiter().GetResult();
+            }
+
             _window = new MainWindow();
+            Shared = _window;
 
             // The saved look is painted before the first frame, so the overlay never flashes Paper.
             _window.ViewModel.ApplySavedTheme();
@@ -63,6 +88,22 @@ public partial class App : Application
             // Gungun must not present a primary window on launch.
             _window.Activate();
             _window.HideToBackground();
+
+            // "Always" is a choice about what is on screen before anything happens, so the pill is
+            // painted now rather than after the first hover.
+            if (_window.ViewModel.Settings.PillAlways && _window.ViewModel.Settings.ShowPill)
+            {
+                _window.ShowPillNow();
+            }
+
+            // The update check is deliberately last and deliberately quiet: twenty seconds
+            // after the notch is up, never in the demo, and never anything a person has to
+            // dismiss. A download in Automatic mode happens in the background; the swap
+            // waits for a clean exit.
+            if (!AppData.IsDemo)
+            {
+                _ = CheckForUpdatesQuietlyAsync(_window.ViewModel);
+            }
         }
         catch (Exception ex)
         {
@@ -72,6 +113,37 @@ public partial class App : Application
     }
 
     /// <summary>
+    /// The delayed startup check. It respects the six-hour stamp, records every attempt so an
+    /// offline machine does not retry on each launch, and reports nothing: a failure is a log
+    /// line, never a dialog, a toast or a notch banner.
+    /// </summary>
+    private static async Task CheckForUpdatesQuietlyAsync(WorkspaceViewModel viewModel)
+    {
+        try
+        {
+            await Task.Delay(TimeSpan.FromSeconds(20));
+
+            var service = UpdateService.Shared;
+            var settings = viewModel.Settings;
+            if (!service.ShouldCheck(settings))
+            {
+                return;
+            }
+
+            var result = await service.RefreshAsync(settings, force: false);
+            viewModel.SaveSettings();
+
+            if (result.State == UpdateCheckState.Available && UpdateModes.IsAutomatic(settings.UpdateMode))
+            {
+                await service.DownloadPendingAsync();
+            }
+        }
+        catch (Exception ex)
+        {
+            AppLogger.Log("The background update check failed", ex);
+        }
+    }
+    /// <summary>
     /// One-time move of the folder the app used under an older name - %LOCALAPPDATA%\Nectar, and
     /// %LOCALAPPDATA%\TopSpace before that - into the Gungun folder, renaming the database, its
     /// SQLite companions and the log with it. Best effort: a failure leaves the old files
@@ -79,6 +151,12 @@ public partial class App : Application
     /// </summary>
     private static void MigrateLegacyWorkspace()
     {
+        // A demo run must not move anything, in either direction.
+        if (AppData.IsDemo)
+        {
+            return;
+        }
+
         try
         {
             var local = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
@@ -169,16 +247,51 @@ public partial class App : Application
     }
 
     /// <summary>
-    /// Exceptions raised on the XAML dispatcher. Handled is set so the overlay does not vanish
-    /// mid-session; the cost is that a genuinely corrupt UI state survives until the next action
-    /// fails, which is why every one of these is written to crashlog.txt as well as gungun.log.
+    /// Exceptions raised on the XAML dispatcher. Handled is set so a single bad frame does not take
+    /// the overlay down; the cost is that a genuinely corrupt UI state survives. A burst of faults is
+    /// the signal that it is no longer one bad frame: after a handful inside a few seconds the
+    /// exception is left unhandled, so the process exits with a crash record instead of looping on a
+    /// broken window that never recovers.
     /// </summary>
     private void OnUnhandledException(object sender, Microsoft.UI.Xaml.UnhandledExceptionEventArgs e)
     {
         CrashReporter.Write("Unhandled UI exception (dispatcher)", e.Exception);
         AppLogger.Log("Unhandled UI exception", e.Exception);
 
-        e.Handled = true;
+        if (!ShouldStopHandling(DateTime.UtcNow))
+        {
+            e.Handled = true;
+            return;
+        }
+
+        AppLogger.Log("Repeated UI exceptions; leaving this one unhandled so the process restarts cleanly.");
+        e.Handled = false;
+    }
+
+    private const int FaultLimit = 5;
+
+    private static readonly TimeSpan FaultWindow = TimeSpan.FromSeconds(10);
+
+    private static readonly object FaultGate = new();
+
+    private static readonly Queue<DateTime> RecentFaults = new();
+
+    /// <summary>
+    /// True when the window already holds the maximum faults; each call records one and forgets the
+    /// ones that have aged out, so the limit is a rate rather than a lifetime total.
+    /// </summary>
+    private static bool ShouldStopHandling(DateTime now)
+    {
+        lock (FaultGate)
+        {
+            RecentFaults.Enqueue(now);
+            while (RecentFaults.Count > 0 && now - RecentFaults.Peek() > FaultWindow)
+            {
+                RecentFaults.Dequeue();
+            }
+
+            return RecentFaults.Count > FaultLimit;
+        }
     }
 
     /// <summary>

@@ -5,17 +5,16 @@ namespace Gungun.Services;
 
 /// <summary>
 /// Watches every <see cref="HttpClient"/> request the process starts and logs a warning when the
-/// destination is not one this app is meant to reach: the two calendar providers and the GitHub
-/// release feed the updater reads when asked. Gungun is local-only by design; this makes an
-/// accidental telemetry or analytics call visible in gungun.log instead of silent.
+/// destination is not a calendar provider, the support feed or the release page the updater reads. Gungun is local-only by design;
+/// this makes an accidental telemetry, update or analytics call visible in gungun.log instead of
+/// silent.
 ///
 /// It is a tripwire, not a firewall: the request is not blocked. Blocking here would break the
-/// calendar and the updater silently, while a warning names the host and keeps the unexpected call
-/// diagnosable.
+/// calendar silently, while a warning names the host and keeps the unexpected call diagnosable.
 /// </summary>
 internal static class NetworkGuard
 {
-    /// <summary>Exactly the hosts this app may reach; no suffix or wildcard matching.</summary>
+    /// <summary>Exactly the hosts the app is allowed to use; no suffix or wildcard matching.</summary>
     private static readonly string[] AllowedHosts =
     {
         "accounts.google.com",
@@ -24,23 +23,37 @@ internal static class NetworkGuard
         "login.microsoftonline.com",
         "graph.microsoft.com",
 
-        // The updater: the release document, then the assets it names and the object host the
-        // download redirects to.
+        // The support page's figures: one static file the project's own site publishes. It
+        // carries a month, a percentage and the public names Ko-fi already shows; nothing about
+        // this machine leaves it.
+        "getgungun.pages.dev",
+
+        // The updater: GitHub's own API for "the newest release" and the assets it points at. A
+        // download link is followed to whatever host GitHub redirects it to. Nothing about this
+        // machine is sent beyond the user agent the check has always carried.
         "api.github.com",
         "github.com",
-        "objects.githubusercontent.com",
-        "release-assets.githubusercontent.com",
-    };
+        "objects.githubusercontent.com",    };
 
     private static readonly object Gate = new();
 
     private static bool _started;
     private static Action<string> _warn = AppLogger.Log;
-    private static IDisposable? _httpListener;
+
+    /// <summary>
+    /// Every HTTP listener in the process, subscribed once each. A process can hold more than one -
+    /// the handler's own, and one a test creates to prove the wiring - and each carries only the
+    /// events written to it, so keeping the newest alone meant a request written on the other went
+    /// unseen. The subscriptions are not kept: the guard lives as long as the process, so nothing
+    /// would ever dispose them.
+    /// </summary>
+    private static readonly HashSet<DiagnosticListener> Listeners = new();
 
     /// <summary>
     /// Subscribes once per process. Safe to call before any HttpClient exists: AllListeners
-    /// replays existing listeners to a new subscriber.
+    /// replays existing listeners to a new subscriber. A sink given here is the one that is kept -
+    /// App calls this once and pays for nothing else, and a later call asking for a different sink
+    /// would make the guard's output depend on who started it last.
     /// </summary>
     internal static void Start(Action<string>? warn = null)
     {
@@ -52,6 +65,7 @@ internal static class NetworkGuard
             }
 
             _started = true;
+
             if (warn is not null)
             {
                 _warn = warn;
@@ -61,7 +75,7 @@ internal static class NetworkGuard
         }
     }
 
-    /// <summary>True only for https requests to a known calendar host.</summary>
+    /// <summary>True only for https requests to a calendar provider, the support feed or GitHub.</summary>
     internal static bool IsAllowed(Uri uri) =>
         uri.Scheme == Uri.UriSchemeHttps &&
         AllowedHosts.Contains(uri.Host, StringComparer.OrdinalIgnoreCase);
@@ -75,7 +89,7 @@ internal static class NetworkGuard
         }
 
         // Host only: a URL can carry a query string, and this line goes to disk.
-        _warn($"Network guard: unexpected request to {uri.Scheme}://{uri.Host} — only calendar providers should be contacted.");
+        _warn($"Network guard: unexpected request to {uri.Scheme}://{uri.Host} — only calendar providers and the support feed should be contacted.");
     }
 
     /// <summary>HttpClient's diagnostic payload is an anonymous <c>{ Request }</c> object.</summary>
@@ -107,8 +121,12 @@ internal static class NetworkGuard
 
             lock (Gate)
             {
-                _httpListener?.Dispose();
-                _httpListener = listener.Subscribe(new RequestObserver());
+                // Subscribed once per listener: OnNext can arrive twice for the same one, and a
+                // second subscription would warn about the same request twice.
+                if (Listeners.Add(listener))
+                {
+                    listener.Subscribe(new RequestObserver());
+                }
             }
         }
 

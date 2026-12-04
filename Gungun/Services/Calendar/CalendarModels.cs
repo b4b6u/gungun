@@ -14,7 +14,8 @@ public sealed record CalendarEvent(
     DateTimeOffset Start,
     DateTimeOffset End,
     string Subject,
-    string Location);
+    string Location,
+    string Notes = "");
 
 /// <summary>OAuth material kept between launches. RefreshToken is never logged.</summary>
 public sealed record CalendarTokens(

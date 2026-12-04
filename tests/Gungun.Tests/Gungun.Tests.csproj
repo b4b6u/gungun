@@ -5,6 +5,9 @@
        plain net8.0 library. This keeps `dotnet test` runnable on any Windows SDK machine. -->
   <PropertyGroup>
     <TargetFramework>net8.0</TargetFramework>
+    <!-- These tests cover the Pro entitlement service on purpose; the free build has its own
+         tests and does not compile Gungun/Pro. -->
+    <DefineConstants>$(DefineConstants);GUNGUN_PRO</DefineConstants>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <LangVersion>latest</LangVersion>
@@ -17,6 +20,7 @@
     <PackageReference Include="xunit" Version="2.9.2" />
     <PackageReference Include="xunit.runner.visualstudio" Version="2.8.2" />
     <PackageReference Include="Microsoft.Data.Sqlite.Core" Version="8.0.33" />
+    <PackageReference Include="Ical.Net" Version="5.2.4" />
     <PackageReference Include="SQLitePCLRaw.bundle_e_sqlcipher" Version="2.1.10" />
   </ItemGroup>
 
@@ -24,28 +28,74 @@
     <Compile Include="..\..\Gungun\Data\DatabaseEncryption.cs" Link="Source\DatabaseEncryption.cs" />
     <Compile Include="..\..\Gungun\Interop\DataProtection.cs" Link="Source\DataProtection.cs" />
     <Compile Include="..\..\Gungun\Services\AtomicFile.cs" Link="Source\AtomicFile.cs" />
+    <Compile Include="..\..\Gungun\Services\Fonts\TrueTypeNameReader.cs" Link="Source\TrueTypeNameReader.cs" />
     <Compile Include="..\..\Gungun\Services\NetworkGuard.cs" Link="Source\NetworkGuard.cs" />
-    <Compile Include="..\..\Gungun\Services\ShellTarget.cs" Link="Source\ShellTarget.cs" />
-    <Compile Include="..\..\Gungun\Services\BugReport.cs" Link="Source\BugReport.cs" />
-    <Compile Include="..\..\Gungun\Services\ReminderVault.cs" Link="Source\ReminderVault.cs" />
-    <Compile Include="..\..\Gungun\Services\Updates\UpdateChecksum.cs" Link="Source\UpdateChecksum.cs" />
-    <Compile Include="..\..\Gungun\Services\Updates\UpdateInfo.cs" Link="Source\UpdateInfo.cs" />
-    <Compile Include="..\..\Gungun\Services\Updates\UpdateService.cs" Link="Source\UpdateService.cs" />
-    <Compile Include="..\..\Gungun\Services\Updates\UpdateVersion.cs" Link="Source\UpdateVersion.cs" />
-    <Compile Include="..\..\Gungun\Settings\UpdateModes.cs" Link="Source\UpdateModes.cs" />
     <Compile Include="..\..\Gungun\Services\Dictation\DictationFallback.cs" Link="Source\DictationFallback.cs" />
+    <Compile Include="..\..\Gungun\Services\Entitlement\IEntitlementService.cs" Link="Source\IEntitlementService.cs" />
+    <Compile Include="..\..\Gungun\Settings\ThemeColor.cs" Link="Source\ThemeColor.cs" />
+    <Compile Include="..\..\Gungun\Settings\AppearanceComposition.cs" Link="Source\AppearanceComposition.cs" />
+    <Compile Include="..\..\Gungun\Settings\AppearanceAccents.cs" Link="Source\AppearanceAccents.cs" />
+    <Compile Include="..\..\Gungun\Settings\ShellCopy.cs" Link="Source\ShellCopy.cs" />
+    <Compile Include="..\..\Gungun\Settings\SystemAppearancePolicy.cs" Link="Source\SystemAppearancePolicy.cs" />
+    <Compile Include="..\..\Gungun\Settings\ThemePalettes.cs" Link="Source\ThemePalettes.cs" />
     <Compile Include="..\..\Gungun\Settings\ThemeIds.cs" Link="Source\ThemeIds.cs" />
-    <Compile Include="..\..\Gungun\Settings\CardStyles.cs" Link="Source\CardStyles.cs" />
-    <Compile Include="..\..\Gungun\Settings\Appearance.cs" Link="Source\Appearance.cs" />
-    <Compile Include="..\..\Gungun\Services\Glass\GlassOptic.cs" Link="Source\GlassOptic.cs" />
-    <Compile Include="..\..\Gungun\Services\Glass\PaperNoise.cs" Link="Source\PaperNoise.cs" />
-    <Compile Include="..\..\Gungun\Localization\DateFormats.cs" Link="Source\DateFormats.cs" />
-    <Compile Include="..\..\Gungun\Localization\LocaleFile.cs" Link="Source\LocaleFile.cs" />
-    <Compile Include="..\..\Gungun\Localization\LocaleRegistry.cs" Link="Source\LocaleRegistry.cs" />
-    <Compile Include="..\..\Gungun\Localization\Strings.cs" Link="Source\Strings.cs" />
-    <Compile Include="..\..\Gungun\Settings\WorkspaceSettings.cs" Link="Source\WorkspaceSettings.cs" />
-    <Compile Include="..\..\Gungun\Services\Categories\CategoryRules.cs" Link="Source\CategoryRules.cs" />
+    <Compile Include="..\..\Gungun\Settings\PalettePreview.cs" Link="Source\PalettePreview.cs" />
+    <Compile Include="..\..\Gungun\Settings\AppearanceIds.cs" Link="Source\AppearanceIds.cs" />
+    <Compile Include="..\..\Gungun\Services\AppData.cs" Link="Source\AppData.cs" />
     <Compile Include="..\..\Gungun\Services\WorkspaceMigration.cs" Link="Source\WorkspaceMigration.cs" />
+    <Compile Include="..\..\Gungun\Wrap\TomorrowBlock.cs" Link="Source\TomorrowBlock.cs" />
+    <Compile Include="..\..\Gungun\Settings\SettingsSearchIndex.cs" Link="Source\SettingsSearchIndex.cs" />
+    <Compile Include="..\..\Gungun\Settings\SettingsGlyph.cs" Link="Source\SettingsGlyph.cs" />
+    <Compile Include="..\..\Gungun\Settings\SettingsChrome.cs" Link="Source\SettingsChrome.cs" />
+    <Compile Include="..\..\Gungun\Settings\SupportCopy.cs" Link="Source\SupportCopy.cs" />
+    <Compile Include="..\..\Gungun\Pro\Nlp\QuickAddParser.cs" Link="Source\QuickAddParser.cs" />
+    <Compile Include="..\..\Gungun\Pro\Week\WeekBoard.cs" Link="Source\WeekBoard.cs" />
+    <Compile Include="..\..\Gungun\Pro\Categories\CategoryRules.cs" Link="Source\CategoryRules.cs" />
+    <Compile Include="..\..\Gungun\Pro\Categories\CategoryGlyphs.cs" Link="Source\CategoryGlyphs.cs" />
+    <Compile Include="..\..\Gungun\Services\Tasks\PriorityRules.cs" Link="Source\PriorityRules.cs" />
+    <Compile Include="..\..\Gungun\Services\Tasks\TaskSorting.cs" Link="Source\TaskSorting.cs" />
+    <Compile Include="..\..\Gungun\Services\Tasks\ReminderTiming.cs" Link="Source\ReminderTiming.cs" />
+    <Compile Include="..\..\Gungun\Services\Tasks\RecurrenceRules.cs" Link="Source\RecurrenceRules.cs" />
+    <Compile Include="..\..\Gungun\Services\Calendar\MeetingLinks.cs" Link="Source\MeetingLinks.cs" />
+    <Compile Include="..\..\Gungun\Services\Displays\DisplayHandoff.cs" Link="Source\DisplayHandoff.cs" />
+    <Compile Include="..\..\Gungun\Services\Displays\OverlayRestore.cs" Link="Source\OverlayRestore.cs" />
+    <Compile Include="..\..\Gungun\Services\Tasks\DayBoundary.cs" Link="Source\DayBoundary.cs" />
+    <Compile Include="..\..\Gungun\Services\Tasks\RecurrenceSpawn.cs" Link="Source\RecurrenceSpawn.cs" />
+    <Compile Include="..\..\Gungun\Services\Tasks\FocusBlocks.cs" Link="Source\FocusBlocks.cs" />
+    <Compile Include="..\..\Gungun\Data\Entities\TaskPriority.cs" Link="Source\TaskPriority.cs" />
+    <Compile Include="..\..\Gungun\Services\Layout\CardSizing.cs" Link="Source\CardSizing.cs" />
+    <Compile Include="..\..\Gungun\Services\Layout\NotchSilhouette.cs" Link="Source\NotchSilhouette.cs" />
+    <Compile Include="..\..\Gungun\Services\Startup\StartupCommand.cs" Link="Source\StartupCommand.cs" />
+    <Compile Include="..\..\Gungun\Controls\DotMatrix.cs" Link="Source\DotMatrix.cs" />
+    <Compile Include="..\..\Gungun\Services\Media\MediaRepeat.cs" Link="Source\MediaRepeat.cs" />
+    <Compile Include="..\..\Gungun\Services\Privacy\PrivacyUsage.cs" Link="Source\PrivacyUsage.cs" />
+    <Compile Include="..\..\Gungun\Services\Hardware\TouchpadSlide.cs" Link="Source\TouchpadSlide.cs" />
+    <Compile Include="..\..\Gungun\Services\Hardware\HidValueCaps.cs" Link="Source\HidValueCaps.cs" />
+    <Compile Include="..\..\Gungun\Services\Media\MediaSnapshot.cs" Link="Source\MediaSnapshot.cs" />
+    <Compile Include="..\..\Gungun\Services\Calendar\CalendarWeek.cs" Link="Source\CalendarWeek.cs" />
+    <Compile Include="..\..\Gungun\Services\Calendar\DateStripLogic.cs" Link="Source\DateStripLogic.cs" />
+    <Compile Include="..\..\Gungun\Pro\Clips\ClipItem.cs" Link="Source\ClipItem.cs" />
+    <Compile Include="..\..\Gungun\Pro\Clips\ClipStore.cs" Link="Source\ClipStore.cs" />
+    <Compile Include="..\..\Gungun\Pro\Clips\OcrText.cs" Link="Source\OcrText.cs" />
+    <Compile Include="..\..\Gungun\Pro\Shelf\ShelfItem.cs" Link="Source\ShelfItem.cs" />
+    <Compile Include="..\..\Gungun\Pro\Shelf\ShelfPaths.cs" Link="Source\ShelfPaths.cs" />
+    <Compile Include="..\..\Gungun\Pro\Shelf\ShelfStore.cs" Link="Source\ShelfStore.cs" />
+    <Compile Include="..\..\Gungun\Pro\Mcp\McpToken.cs" Link="Source\McpToken.cs" />
+    <Compile Include="..\..\Gungun\Services\LogScrub.cs" Link="Source\LogScrub.cs" />
+    <Compile Include="..\..\Gungun\Services\CrashReporter.cs" Link="Source\CrashReporter.cs" />
+    <Compile Include="..\..\Gungun\Services\BugReport.cs" Link="Source\BugReport.cs" />
+    <Compile Include="..\..\Gungun\Pro\Mcp\McpProtocol.cs" Link="Source\McpProtocol.cs" />
+    <Compile Include="..\..\Gungun\Pro\Mcp\McpHttpListener.cs" Link="Source\McpHttpListener.cs" />
+    <Compile Include="..\..\Gungun\Settings\WorkspaceSettings.cs" Link="Source\WorkspaceSettings.cs" />
+    <Compile Include="..\..\Gungun\Localization\DateFormats.cs" Link="Source\DateFormats.cs" />
+    <Compile Include="..\..\Gungun\Localization\LocaleRegistry.cs" Link="Source\LocaleRegistry.cs" />
+    <Compile Include="..\..\Gungun\Localization\LocaleFile.cs" Link="Source\LocaleFile.cs" />
+    <Compile Include="..\..\Gungun\Localization\Strings.cs" Link="Source\Strings.cs" />
+    <Compile Include="..\..\Gungun\Services\Updates\UpdateVersion.cs" Link="Source\UpdateVersion.cs" />
+    <Compile Include="..\..\Gungun\Services\Updates\UpdateInfo.cs" Link="Source\UpdateInfo.cs" />
+    <Compile Include="..\..\Gungun\Services\Updates\UpdateChecksum.cs" Link="Source\UpdateChecksum.cs" />
+    <Compile Include="..\..\Gungun\Services\Updates\UpdateService.cs" Link="Source\UpdateService.cs" />
+    <Compile Include="..\..\Gungun\Settings\UpdateModes.cs" Link="Source\UpdateModes.cs" />
   </ItemGroup>
 
 </Project>

@@ -1,5 +1,6 @@
 using Microsoft.UI.Xaml;
 
+using Gungun.Localization;
 namespace Gungun.ViewModels;
 
 /// <summary>
@@ -27,7 +28,7 @@ public sealed class DailyInsight : ObservableObject
 
     public DateTime Date { get; }
 
-    public string DayName => Date.ToString("ddd");
+    public string DayName => Dates.When(DateShape.Weekday, Date);
 
     public string DateNumber => Date.Day.ToString();
 
@@ -92,7 +93,7 @@ public sealed class DailyInsight : ObservableObject
         _showPlanned ? Visibility.Visible : Visibility.Collapsed;
 
     public string Tooltip =>
-        $"{Date:ddd d MMM} · {CompletedCount} of {PlannedCount} tasks · {FocusMinutes} min focused";
+        $"{Dates.When(DateShape.WeekdayDate, Date)} · {CompletedCount} of {PlannedCount} tasks · {FocusMinutes} min focused";
 
     internal void SetCounts(
         int planned,

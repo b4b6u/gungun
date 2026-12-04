@@ -4,552 +4,1202 @@
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
-    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
     xmlns:loc="using:Gungun.Localization"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    xmlns:vm="using:Gungun.ViewModels"
     mc:Ignorable="d">
 
     <!--
-        The settings window. Everything that is plumbing rather than everyday work lives here:
-        linking a calendar, what is on disk and in the microphone, permissions and updates, the
-        look, and the reset. The notch itself keeps Workspace, Insights and Customize.
+        Settings is its own black window: a 260 px sidebar of sections, and one scrolling pane of
+        charcoal cards. It stays dark whatever the app theme is, because the sidebar's colour
+        chips and the notch previews are the only colour in here on purpose.
+    -->
+    <!--
+        The window's own fill is assigned in code from the theme dictionary (see PaintChrome), and
+        starts at the dark value so the first frame is never transparent. The cards, rows and text
+        inside read {ThemeResource} directly, which is what lets RequestedTheme reach them.
     -->
     <Grid
-        Padding="14,10,14,14"
-        Background="{StaticResource GungunShellBrush}"
-        RowSpacing="10"
+        x:Name="Root"
+        Background="#FF000000"
         UseLayoutRounding="True">
-        <Grid.KeyboardAccelerators>
-            <KeyboardAccelerator Key="Escape" Invoked="OnEscapeInvoked" />
-        </Grid.KeyboardAccelerators>
+
+        <!--
+            Whole-pixel layout is inherited from the root, and set again on the two
+            scrollers that hold text: a 12 DIP caption inside a scroll offset is exactly
+            the case where a half-pixel top becomes a smeared baseline.
+        -->
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
         </Grid.RowDefinitions>
 
-        <Grid ColumnSpacing="8">
+        <!-- Drag region: ExtendsContentIntoTitleBar hands the caption to us. -->
+        <Grid
+            x:Name="TitleBarArea"
+            Height="42"
+            Padding="290,0,12,0"
+            Background="Transparent"
+            ColumnSpacing="8">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="*" />
                 <ColumnDefinition Width="Auto" />
             </Grid.ColumnDefinitions>
 
-            <StackPanel Orientation="Horizontal" Spacing="8">
-                <FontIcon
-                    FontSize="14"
-                    Foreground="{StaticResource GungunShellTextMutedBrush}"
-                    Glyph="&#xE713;" />
-                <TextBlock
-                    VerticalAlignment="Center"
-                    FontSize="15"
-                    FontWeight="SemiBold"
-                    Foreground="{StaticResource GungunShellTextBrush}"
-                    loc:Loc.Text="settingswindow.settings" />
-                <Border
-                    Padding="8,3"
-                    VerticalAlignment="Center"
-                    Background="{StaticResource GungunTabTrackBrush}"
-                    CornerRadius="8">
-                    <TextBlock Style="{StaticResource CardMetaTextStyle}" Text="{x:Bind ViewModel.ThemeName, Mode=OneWay}" />
-                </Border>
-            </StackPanel>
+            <TextBlock
+                x:Name="WindowCaption"
+                VerticalAlignment="Center"
+                FontSize="{StaticResource FontSizeAuxLabel}"
+                FontWeight="SemiBold"
+                Foreground="{ThemeResource SettingsMutedBrush}"
+                loc:Loc.Text="settingswindow.settings" />
 
-            <Button
-                Grid.Column="1"
-                loc:Loc.Name="common.close"
-                Click="OnCloseClick"
-                Style="{StaticResource ShellIconButtonStyle}"
-                loc:Loc.ToolTip="common.close">
-                <FontIcon FontSize="10" Glyph="&#xE711;" />
-            </Button>
         </Grid>
 
-        <ScrollViewer
-            Grid.Row="1"
-            HorizontalScrollMode="Disabled"
-            VerticalScrollBarVisibility="Auto"
-            VerticalScrollMode="Enabled">
-            <StackPanel Spacing="10">
+        <Grid Grid.Row="1" ColumnSpacing="0">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="260" />
+                <ColumnDefinition Width="1" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
 
-                <!-- ===== Calendar ===== -->
+            <!-- ===== Sidebar ===== -->
+            <Grid Padding="14,4,14,14" RowSpacing="10">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" />
+                </Grid.RowDefinitions>
+
+                <!-- Search -->
                 <Border
-                    Padding="14,12"
-                    Background="{StaticResource GungunMintCardBrush}"
+                    Height="36"
+                    Padding="10,0"
+                    Background="{ThemeResource SettingsCardBrush}"
                     CornerRadius="18">
-                    <StackPanel Spacing="9">
-                        <StackPanel Orientation="Horizontal" Spacing="7">
-                            <FontIcon FontSize="12" Foreground="{StaticResource GungunInkMutedBrush}" Glyph="&#xE787;" />
-                            <TextBlock Style="{StaticResource CardTitleTextStyle}" loc:Loc.Text="settingswindow.linked-calendar" />
-                            <Border
-                                Padding="8,3"
-                                Margin="4,0,0,0"
-                                Background="{StaticResource GungunChipBrush}"
-                                CornerRadius="8">
-                                <TextBlock Style="{StaticResource CardMetaTextStyle}" Text="{x:Bind ViewModel.CalendarLinkLabel, Mode=OneWay}" />
-                            </Border>
-                        </StackPanel>
-
-                        <TextBlock
-                            Style="{StaticResource SettingHintTextStyle}"
-                            loc:Loc.Text="settingswindow.one-calendar-at-a-time-tokens"
-                            TextWrapping="Wrap" />
-
-                        <StackPanel Orientation="Horizontal" Spacing="6">
-                            <Button
-                                loc:Loc.Name="settingswindow.link-a-calendar"
-                                Click="OnOpenCalendarLinkClick"
-                                loc:Loc.Content="settingswindow.link-calendar"
-                                Style="{StaticResource GhostActionButtonStyle}"
-                                Visibility="{x:Bind ViewModel.CalendarLinkVisibility, Mode=OneWay}" />
-                            <Button
-                                loc:Loc.Name="settingswindow.disconnect-the-calendar"
-                                Click="OnDisconnectCalendarClick"
-                                loc:Loc.Content="settingswindow.disconnect"
-                                Style="{StaticResource GhostActionButtonStyle}"
-                                Visibility="{x:Bind ViewModel.CalendarDisconnectVisibility, Mode=OneWay}" />
-                        </StackPanel>
-
-                        <StackPanel Spacing="7" Visibility="{x:Bind ViewModel.CalendarPanelVisibility, Mode=OneWay}">
-                            <Border
-                                Padding="3"
-                                HorizontalAlignment="Left"
-                                Background="#26000000"
-                                CornerRadius="13">
-                                <StackPanel Orientation="Horizontal" Spacing="2">
-                                    <Button
-                                        loc:Loc.Name="settingswindow.use-google-calendar"
-                                        Background="{x:Bind ViewModel.GoogleChipBackground, Mode=OneWay}"
-                                        Click="OnCalendarProviderGoogleClick"
-                                        loc:Loc.Content="settingswindow.google"
-                                        Foreground="{x:Bind ViewModel.GoogleChipForeground, Mode=OneWay}"
-                                        Style="{StaticResource TrayChipButtonStyle}" />
-                                    <Button
-                                        loc:Loc.Name="settingswindow.use-microsoft-calendar"
-                                        Background="{x:Bind ViewModel.MicrosoftChipBackground, Mode=OneWay}"
-                                        Click="OnCalendarProviderMicrosoftClick"
-                                        loc:Loc.Content="settingswindow.microsoft"
-                                        Foreground="{x:Bind ViewModel.MicrosoftChipForeground, Mode=OneWay}"
-                                        Style="{StaticResource TrayChipButtonStyle}" />
-                                </StackPanel>
-                            </Border>
-
-                            <Border
-                                Padding="9,3"
-                                Background="#59FFFFFF"
-                                CornerRadius="9">
-                                <TextBox
-                                    loc:Loc.Name="settingswindow.oauth-client-id"
-                                    FontSize="12"
-                                    loc:Loc.Placeholder="settingswindow.oauth-client-id"
-                                    Style="{StaticResource CardTextBoxStyle}"
-                                    Text="{x:Bind ViewModel.CalendarClientId, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
-                            </Border>
-
-                            <Border
-                                Padding="9,3"
-                                Background="#59FFFFFF"
-                                CornerRadius="9"
-                                Visibility="{x:Bind ViewModel.CalendarTenantVisibility, Mode=OneWay}">
-                                <TextBox
-                                    loc:Loc.Name="settingswindow.microsoft-tenant"
-                                    FontSize="10.5"
-                                    loc:Loc.Placeholder="settingswindow.tenant-common"
-                                    Style="{StaticResource CardTextBoxStyle}"
-                                    Text="{x:Bind ViewModel.CalendarTenant, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
-                            </Border>
-
-                            <Button
-                                HorizontalAlignment="Left"
-                                loc:Loc.Name="settingswindow.connect-the-calendar"
-                                Click="OnConnectCalendarClick"
-                                loc:Loc.Content="settingswindow.connect"
-                                Style="{StaticResource SettingsPrimaryButtonStyle}" />
-
-                            <TextBlock Style="{StaticResource SettingHintTextStyle}" Text="{x:Bind ViewModel.CalendarStatus, Mode=OneWay}" />
-                            <TextBlock
-                                Style="{StaticResource SettingHintTextStyle}"
-                                loc:Loc.Text="settingswindow.use-a-desktop-app-oauth-client-gungun"
-                                TextWrapping="Wrap" />
-                        </StackPanel>
-                    </StackPanel>
+                    <Grid ColumnSpacing="8">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <FontIcon
+                            VerticalAlignment="Center"
+                            FontSize="{StaticResource FontSizeAuxLabel}"
+                            Foreground="{ThemeResource SettingsMutedBrush}"
+                            Glyph="&#xE721;" />
+                        <TextBox
+                            x:Name="SearchBox"
+                            Grid.Column="1"
+                            VerticalAlignment="Center"
+                            loc:Loc.Name="settingswindow.search-settings"
+                            Background="Transparent"
+                            BorderThickness="0"
+                            FontSize="{StaticResource FontSizeRowDescription}"
+                            Foreground="{ThemeResource SettingsInkBrush}"
+                            PlaceholderForeground="{ThemeResource SettingsMutedBrush}"
+                            loc:Loc.Placeholder="settingswindow.search-settings"
+                            TextChanged="OnSearchTextChanged">
+                            <TextBox.Resources>
+                                <!-- The default focused foreground comes from the app's theme; this window is
+                                     always dark, so the typed query would vanish against the pill. -->
+                                <SolidColorBrush x:Key="TextControlForegroundFocused" Color="#FFFFFFFF" />
+                                <SolidColorBrush x:Key="TextControlForegroundPointerOver" Color="#FFFFFFFF" />
+                                <SolidColorBrush x:Key="TextControlBackgroundFocused" Color="Transparent" />
+                                <SolidColorBrush x:Key="TextControlBackgroundPointerOver" Color="Transparent" />
+                            </TextBox.Resources>
+                        </TextBox>
+                    </Grid>
                 </Border>
 
-                <!-- ===== Privacy & data ===== -->
-                <Border
-                    Padding="14,12"
-                    Background="{StaticResource GungunLilacCardBrush}"
-                    CornerRadius="18">
-                    <StackPanel Spacing="9">
-                        <StackPanel Orientation="Horizontal" Spacing="7">
-                            <FontIcon FontSize="12" Foreground="{StaticResource GungunInkMutedBrush}" Glyph="&#xE72E;" />
-                            <TextBlock Style="{StaticResource CardTitleTextStyle}" loc:Loc.Text="settings.section.privacy.title" />
-                        </StackPanel>
+                <!-- Profile -->
+                <Button
+                    x:Name="ProfileButton"
+                    Grid.Row="1"
+                    Padding="6,4"
+                    HorizontalAlignment="Stretch"
+                    HorizontalContentAlignment="Left"
+                    loc:Loc.Name="settingswindow.edit-name-and-photo"
+                    Background="Transparent"
+                    BorderThickness="0"
+                    Click="OnEditProfileClick"
+                    CornerRadius="10">
+                    <Grid ColumnSpacing="10">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
 
-                        <Grid ColumnSpacing="8">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="*" />
-                                <ColumnDefinition Width="Auto" />
-                            </Grid.ColumnDefinitions>
-                            <StackPanel Spacing="1">
-                                <TextBlock Style="{StaticResource SettingLabelTextStyle}" loc:Loc.Text="settingswindow.microphone" />
-                                <TextBlock
-                                    Style="{StaticResource SettingHintTextStyle}"
-                                    Text="{x:Bind ViewModel.MicrophoneStatusLabel, Mode=OneWay}"
-                                    TextWrapping="Wrap" />
-                            </StackPanel>
-                            <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6">
-                                <Button
-                                    loc:Loc.Name="settingswindow.check-the-microphone-again"
-                                    Click="OnCheckMicrophoneClick"
-                                    loc:Loc.Content="settingswindow.check"
-                                    Style="{StaticResource GhostActionButtonStyle}" />
-                                <Button
-                                    loc:Loc.Name="settingswindow.open-microphone-privacy-settings"
-                                    Click="OnOpenMicrophoneSettingsClick"
-                                    loc:Loc.Content="settingswindow.mic-settings"
-                                    Style="{StaticResource GhostActionButtonStyle}" />
-                            </StackPanel>
-                        </Grid>
-
-                        <Grid ColumnSpacing="8">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="*" />
-                                <ColumnDefinition Width="Auto" />
-                            </Grid.ColumnDefinitions>
-                            <StackPanel Spacing="1">
-                                <TextBlock Style="{StaticResource SettingLabelTextStyle}" loc:Loc.Text="settingswindow.database" />
-                                <TextBlock
-                                    Style="{StaticResource SettingHintTextStyle}"
-                                    Text="{x:Bind ViewModel.DatabaseStatusLabel, Mode=OneWay}"
-                                    TextWrapping="Wrap" />
-                            </StackPanel>
-                            <Button
-                                Grid.Column="1"
+                        <Grid Width="36" Height="36">
+                            <Ellipse x:Name="ProfileInitialCircle" Fill="{ThemeResource SettingsRowBrush}" />
+                            <TextBlock
+                                x:Name="ProfileInitial"
+                                HorizontalAlignment="Center"
                                 VerticalAlignment="Center"
-                                loc:Loc.Name="settingswindow.show-the-gungun-data-folder"
-                                Click="OnRevealDataFolderClick"
-                                loc:Loc.Content="settingswindow.show-folder"
-                                Style="{StaticResource GhostActionButtonStyle}" />
+                                FontSize="14"
+                                FontWeight="SemiBold"
+                                Foreground="{ThemeResource SettingsInkBrush}"
+                                Text="?" />
+                            <Ellipse x:Name="ProfilePhoto" Visibility="Collapsed" />
                         </Grid>
 
-                        <TextBlock
-                            Style="{StaticResource SettingHintTextStyle}"
-                            loc:Loc.Text="settingswindow.database-hint"
-                            TextWrapping="Wrap" />
-                    </StackPanel>
-                </Border>
-
-                <!-- ===== Permissions & updates ===== -->
-                <Border
-                    Padding="14,12"
-                    Background="{StaticResource GungunSkyCardBrush}"
-                    CornerRadius="18">
-                    <StackPanel Spacing="8">
-                        <StackPanel Orientation="Horizontal" Spacing="7">
-                            <FontIcon FontSize="12" Foreground="{StaticResource GungunInkMutedBrush}" Glyph="&#xE7BA;" />
-                            <TextBlock Style="{StaticResource CardTitleTextStyle}" loc:Loc.Text="settingswindow.permissions-and-updates" />
-                        </StackPanel>
-
-                        <Grid>
-                            <TextBlock Style="{StaticResource SettingLabelTextStyle}" loc:Loc.Text="settingswindow.calendar-access" />
+                        <StackPanel Grid.Column="1" Spacing="2" VerticalAlignment="Center">
                             <TextBlock
-                                HorizontalAlignment="Right"
-                                Style="{StaticResource CardMetaTextStyle}"
-                                Text="{x:Bind ViewModel.CalendarState, Mode=OneWay}" />
-                        </Grid>
-
-                        <Grid>
-                            <TextBlock Style="{StaticResource SettingLabelTextStyle}" loc:Loc.Text="settingswindow.notifications" />
-                            <TextBlock HorizontalAlignment="Right" Style="{StaticResource CardMetaTextStyle}" loc:Loc.Text="settingswindow.on" />
-                        </Grid>
-
-                        <Grid>
-                            <TextBlock Style="{StaticResource SettingLabelTextStyle}" loc:Loc.Text="settingswindow.version" />
-                            <TextBlock HorizontalAlignment="Right" Style="{StaticResource CardMetaTextStyle}" Text="{x:Bind VersionLabel}" />
-                        </Grid>
-
-                        <Grid>
-                            <TextBlock Style="{StaticResource SettingLabelTextStyle}" loc:Loc.Text="updatespage.how-updates-arrive" />
-                            <ComboBox
-                                x:Name="UpdateModeBox"
-                                HorizontalAlignment="Right"
-                                MinWidth="126"
-                                SelectionChanged="OnUpdateModeChanged">
-                                <ComboBoxItem loc:Loc.Content="updatespage.manual" Tag="manual" />
-                                <ComboBoxItem loc:Loc.Content="updatespage.automatic" Tag="automatic" />
-                            </ComboBox>
-                        </Grid>
-
-                        <StackPanel Orientation="Horizontal" Spacing="8">
-                            <Button
-                                x:Name="CheckUpdatesButton"
-                                loc:Loc.Name="updatespage.check-for-updates"
-                                Click="OnCheckUpdatesClick"
-                                loc:Loc.Content="updatespage.check-for-updates"
-                                Style="{StaticResource GhostActionButtonStyle}" />
-                            <Button
-                                x:Name="InstallUpdateButton"
-                                loc:Loc.Name="updatespage.download-and-install"
-                                Click="OnInstallUpdateClick"
-                                loc:Loc.Content="updatespage.download-and-install"
-                                Style="{StaticResource GhostActionButtonStyle}"
-                                Visibility="Collapsed" />
+                                x:Name="ProfileName"
+                                FontSize="{StaticResource FontSizeRowDescription}"
+                                FontWeight="SemiBold"
+                                Foreground="{ThemeResource SettingsInkBrush}"
+                                Text="Gungun" />
+                            <TextBlock Style="{StaticResource SettingsCaptionText}" loc:Loc.Text="settingswindow.edit-name-and-photo" />
                         </StackPanel>
+                    </Grid>
+                </Button>
 
-                        <TextBlock
-                            x:Name="UpdateStatusText"
-                            Style="{StaticResource SettingHintTextStyle}"
-                            TextWrapping="Wrap" />
+                <!-- Support: the rail's one two-line row, built in code so it wears the same
+                     coloured tile as every other entry. It shows the month's funding bar rather
+                     than the licence state, which now lives on the page itself. -->
+                <StackPanel
+                    x:Name="SupportRowHost"
+                    Grid.Row="2" />
 
-                        <Button
-                            HorizontalAlignment="Left"
-                            loc:Loc.Name="settingswindow.open-the-releases-page"
-                            Click="OnOpenReleasesClick"
-                            loc:Loc.Content="settingswindow.latest-release"
-                            Style="{StaticResource GhostActionButtonStyle}" />
-                    </StackPanel>
-                </Border>
+                <!-- Sections -->
+                <ScrollViewer
+                    Grid.Row="3"
+                    Padding="0,0,6,0"
+                    HorizontalScrollMode="Disabled"
+                    VerticalScrollBarVisibility="Auto"
+                    VerticalScrollMode="Enabled">
+                    <!--
+                        The rail's own scrollbar, widened so it reads as a control rather than as a
+                        stray hairline next to the divider. Only the width is set: the template and
+                        the thumb behaviour stay the ones the platform draws.
+                    -->
+                    <ScrollViewer.Resources>
+                        <Style TargetType="ScrollBar">
+                            <Setter Property="Width" Value="10" />
+                            <Setter Property="MinWidth" Value="10" />
+                        </Style>
+                    </ScrollViewer.Resources>
+                    <StackPanel x:Name="NavList" Spacing="3" UseLayoutRounding="True" />
+                </ScrollViewer>
+            </Grid>
 
-                <!-- ===== Appearance ===== -->
-                <Border
-                    Padding="14,12"
-                    Background="{StaticResource GungunButterCardBrush}"
-                    CornerRadius="18">
-                    <StackPanel Spacing="8">
-                        <StackPanel Orientation="Horizontal" Spacing="7">
-                            <FontIcon FontSize="12" Foreground="{StaticResource GungunInkMutedBrush}" Glyph="&#xE790;" />
-                            <TextBlock Style="{StaticResource CardTitleTextStyle}" loc:Loc.Text="settingswindow.appearance" />
-                        </StackPanel>
+            <!--  The rail's edge, not a scrollbar: the rail's own is the wider, rounded one.  -->
+            <Rectangle Grid.Column="1" Fill="{ThemeResource SettingsRailSeparatorBrush}" />
 
-                        <TextBlock
-                            Style="{StaticResource SettingHintTextStyle}"
-                            loc:Loc.Text="settingswindow.appearance-hint"
-                            TextWrapping="Wrap" />
+            <!-- ===== Content pane ===== -->
+            <Grid Grid.Column="2" Padding="24,4,24,0" RowSpacing="14">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" />
+                </Grid.RowDefinitions>
 
-                        <StackPanel x:Name="ThemeChoices" Spacing="6" />
+                <!-- Sticky header -->
+                <StackPanel Spacing="2">
+                    <TextBlock
+                        x:Name="SectionTitle"
+                        Style="{StaticResource SettingsHeadingText}"
+                        loc:Loc.Text="settingswindow.appearance" />
+                    <TextBlock
+                        x:Name="SectionSubtitle"
+                        Style="{StaticResource SettingsHintText}"
+                        loc:Loc.Text="settingswindow.the-finish-the-colour-and-the-type" />
+                </StackPanel>
 
-                        <!-- ===== Appearance stage =================================================
-                             A deliberately loud backdrop, because glass that only reads right over
-                             black is not glass. Every colour here is the same brush instance the
-                             shell paints with, so a slider moves the preview and the notch in the
-                             same frame - there is no second styling path to drift from. -->
-                        <Border Height="152" Margin="0,4,0,0" CornerRadius="14">
-                            <Border.Background>
-                                <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
-                                    <GradientStop Color="#FF241543" Offset="0" />
-                                    <GradientStop Color="#FFC0622E" Offset="0.52" />
-                                    <GradientStop Color="#FF15605E" Offset="1" />
-                                </LinearGradientBrush>
-                            </Border.Background>
+                <ScrollViewer
+                    Grid.Row="1"
+                    HorizontalScrollMode="Disabled"
+                    UseLayoutRounding="True"
+                    VerticalScrollBarVisibility="Auto"
+                    VerticalScrollMode="Enabled">
+                    <Grid>
+                        <!-- Appearance is a page of its own: it has the most on it. -->
+                        <StackPanel x:Name="SectionAppearance" Spacing="12" Padding="0,0,0,24" />
 
-                            <Border
-                                Margin="10"
-                                Padding="10"
-                                Background="{StaticResource GungunShellVeilBrush}"
-                                CornerRadius="12">
-                                <Grid RowSpacing="8">
-                                    <Grid.RowDefinitions>
-                                        <RowDefinition Height="Auto" />
-                                        <RowDefinition Height="*" />
-                                    </Grid.RowDefinitions>
+                        <!-- The shell's own page: the notch, not the palette. -->
+                        <StackPanel x:Name="SectionShell" Spacing="12" Padding="0,0,14,24" Visibility="Collapsed" />
 
-                                    <Grid ColumnSpacing="8">
+                        <!-- Language: the picker is its own page, built in code so one row is one language. -->
+                        <StackPanel x:Name="SectionLanguage" Spacing="12" Padding="0,0,14,24" Visibility="Collapsed" />
+
+                        <!-- Support development: the goal, the ways to give, the thank-yous. -->
+                        <StackPanel x:Name="SectionSupport" Spacing="12" Padding="0,0,14,24" Visibility="Collapsed" />
+
+                        <!-- ===== Focus & Timer ===== -->
+                        <StackPanel x:Name="SectionFocus" Spacing="12" Padding="0,0,14,24" Visibility="Collapsed">
+                            <Border Style="{ThemeResource SettingsCard}">
+                                <StackPanel Spacing="8">
+                                    <TextBlock Style="{ThemeResource SettingsCardTitleText}" loc:Loc.Text="settingswindow.default-timer" />
+
+                                    <!--
+                                        The description and the stepper share one row so the stepper
+                                        is centred against the words beside it. Stacked, it sat a
+                                        row lower than every other control on the page.
+                                    -->
+                                    <Grid ColumnSpacing="10">
                                         <Grid.ColumnDefinitions>
                                             <ColumnDefinition Width="*" />
                                             <ColumnDefinition Width="Auto" />
                                         </Grid.ColumnDefinitions>
-
-                                        <StackPanel Orientation="Horizontal" Spacing="8">
-                                            <Border Padding="8,2" Background="{StaticResource GungunTabActiveBrush}" CornerRadius="8">
-                                                <TextBlock FontSize="9.5" FontWeight="SemiBold" Foreground="White" loc:Loc.Text="shellpage.workspace" />
-                                            </Border>
-                                            <TextBlock VerticalAlignment="Center" FontSize="9.5" Foreground="{StaticResource GungunShellTextMutedBrush}" loc:Loc.Text="shellpage.insights" />
-                                            <TextBlock VerticalAlignment="Center" FontSize="9.5" Foreground="{StaticResource GungunShellTextMutedBrush}" loc:Loc.Text="mainwindow.customize" />
+                                        <TextBlock
+                                            VerticalAlignment="Center"
+                                            Style="{StaticResource SettingsHintText}"
+                                            TextWrapping="Wrap"
+                                            loc:Loc.Text="settingswindow.how-long-a-new-focus-session-runs" />
+                                        <StackPanel
+                                            Grid.Column="1"
+                                            VerticalAlignment="Center"
+                                            Orientation="Horizontal"
+                                            Spacing="10">
+                                        <Button
+                                            Width="28"
+                                            Height="28"
+                                            Padding="0"
+                                            loc:Loc.Name="settingswindow.shorter-sessions"
+                                            Background="{ThemeResource SettingsRowBrush}"
+                                            BorderThickness="0"
+                                            Click="OnFocusMinusClick"
+                                            CornerRadius="14">
+                                            <FontIcon FontSize="10" Foreground="{ThemeResource SettingsInkBrush}" Glyph="&#xE738;" />
+                                        </Button>
+                                        <TextBlock
+                                            MinWidth="54"
+                                            VerticalAlignment="Center"
+                                            FontSize="{StaticResource FontSizeRowDescription}"
+                                            FontWeight="SemiBold"
+                                            Foreground="{ThemeResource SettingsInkBrush}"
+                                            Text="{x:Bind ViewModel.FocusMinutesLabel, Mode=OneWay}"
+                                            TextAlignment="Center" />
+                                        <Button
+                                            Width="28"
+                                            Height="28"
+                                            Padding="0"
+                                            loc:Loc.Name="settingswindow.longer-sessions"
+                                            Background="{ThemeResource SettingsRowBrush}"
+                                            BorderThickness="0"
+                                            Click="OnFocusPlusClick"
+                                            CornerRadius="14">
+                                            <FontIcon FontSize="10" Foreground="{ThemeResource SettingsInkBrush}" Glyph="&#xE710;" />
+                                        </Button>
                                         </StackPanel>
+                                    </Grid>
+                                </StackPanel>
+                            </Border>
 
-                                        <Border Grid.Column="1" Padding="7,2" CornerRadius="8" Background="{StaticResource GungunShellVeilBrush}">
-                                            <TextBlock FontFamily="{StaticResource GungunTimerFontFamily}" FontSize="11" Foreground="{StaticResource GungunShellTextBrush}" Text="24:59" />
-                                        </Border>
+                            <Border Style="{ThemeResource SettingsCard}" Padding="16,4">
+                                <StackPanel>
+                                    <Grid Padding="0,14" ColumnSpacing="10">
+                                        <StackPanel Spacing="2" VerticalAlignment="Center">
+                                            <TextBlock Style="{StaticResource SettingsLabelText}" loc:Loc.Text="settingswindow.completion-sound" />
+                                            <TextBlock Style="{StaticResource SettingsHintText}" loc:Loc.Text="settingswindow.plays-a-chime-when-a-focus-session-ends" />
+                                        </StackPanel>
+                                        <ToggleSwitch
+                                            HorizontalAlignment="Right"
+                                            MinWidth="0"
+                                            loc:Loc.Name="settingswindow.completion-sound"
+                                            IsOn="{x:Bind ViewModel.CompletionSound, Mode=TwoWay}"
+                                            OffContent="{x:Null}"
+                                            OnContent="{x:Null}">
+                                            <ToggleSwitch.Resources>
+                                                <SolidColorBrush x:Key="ToggleSwitchFillOn" Color="#FF34C759" />
+                                                <SolidColorBrush x:Key="ToggleSwitchStrokeOn" Color="#FF34C759" />
+                                                <SolidColorBrush x:Key="ToggleSwitchKnobFillOn" Color="#FFFFFFFF" />
+                                            </ToggleSwitch.Resources>
+                                        </ToggleSwitch>
                                     </Grid>
 
-                                    <Grid Grid.Row="1" ColumnSpacing="8">
+                                    <Rectangle Height="1" Fill="{ThemeResource SettingsDividerBrush}" />
+
+                                    <Grid Padding="0,14" ColumnSpacing="10">
+                                        <StackPanel Spacing="2" VerticalAlignment="Center">
+                                            <TextBlock Style="{StaticResource SettingsLabelText}" loc:Loc.Text="settingswindow.reminder-sound" />
+                                            <TextBlock Style="{StaticResource SettingsHintText}" loc:Loc.Text="settingswindow.plays-a-chime-when-a-reminder-fires" />
+                                        </StackPanel>
+                                        <ToggleSwitch
+                                            HorizontalAlignment="Right"
+                                            MinWidth="0"
+                                            loc:Loc.Name="settingswindow.reminder-sound"
+                                            IsOn="{x:Bind ViewModel.ReminderSound, Mode=TwoWay}"
+                                            OffContent="{x:Null}"
+                                            OnContent="{x:Null}">
+                                            <ToggleSwitch.Resources>
+                                                <SolidColorBrush x:Key="ToggleSwitchFillOn" Color="#FF34C759" />
+                                                <SolidColorBrush x:Key="ToggleSwitchStrokeOn" Color="#FF34C759" />
+                                                <SolidColorBrush x:Key="ToggleSwitchKnobFillOn" Color="#FFFFFFFF" />
+                                            </ToggleSwitch.Resources>
+                                        </ToggleSwitch>
+                                    </Grid>
+
+                                    <Rectangle Height="1" Fill="{ThemeResource SettingsDividerBrush}" />
+
+                                    <Grid Padding="0,14" ColumnSpacing="10">
                                         <Grid.ColumnDefinitions>
                                             <ColumnDefinition Width="*" />
-                                            <ColumnDefinition Width="150" />
+                                            <ColumnDefinition Width="Auto" />
                                         </Grid.ColumnDefinitions>
-
-                                        <Border Padding="10,8" Background="{StaticResource GungunMintCardBrush}" CornerRadius="11">
-                                            <StackPanel Spacing="3">
-                                                <TextBlock Style="{StaticResource CardMetaTextStyle}" loc:Loc.Text="mainwindow.tasks" />
-                                                <TextBlock Style="{StaticResource CardBodyTextStyle}" loc:Loc.Text="settingswindow.preview-demo-task" />
-                                            </StackPanel>
-                                        </Border>
-
-                                        <Border Grid.Column="1" Padding="10,8" Background="{StaticResource GungunLilacCardBrush}" CornerRadius="11">
-                                            <StackPanel Spacing="3">
-                                                <TextBlock Style="{StaticResource CardMetaTextStyle}" loc:Loc.Text="focus.state-focus" />
-                                                <TextBlock FontFamily="{StaticResource GungunTimerFontFamily}" FontSize="22" Foreground="{StaticResource GungunInkBrush}" Text="24:59" />
-                                            </StackPanel>
-                                        </Border>
+                                        <StackPanel Spacing="2" VerticalAlignment="Center">
+                                            <TextBlock Style="{StaticResource SettingsLabelText}" loc:Loc.Text="settingswindow.chime-volume" />
+                                            <TextBlock Style="{StaticResource SettingsHintText}" loc:Loc.Text="settingswindow.both-sounds-use-this-level" />
+                                        </StackPanel>
+                                        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="10">
+                                            <Button
+                                                Width="28"
+                                                Height="28"
+                                                Padding="0"
+                                                loc:Loc.Name="settingswindow.quieter-chime"
+                                                Background="{ThemeResource SettingsRowBrush}"
+                                                BorderThickness="0"
+                                                Click="OnChimeMinusClick"
+                                                CornerRadius="14">
+                                                <FontIcon FontSize="10" Foreground="{ThemeResource SettingsInkBrush}" Glyph="&#xE738;" />
+                                            </Button>
+                                            <TextBlock
+                                                MinWidth="42"
+                                                VerticalAlignment="Center"
+                                                FontSize="{StaticResource FontSizeRowDescription}"
+                                                FontWeight="SemiBold"
+                                                Foreground="{ThemeResource SettingsInkBrush}"
+                                                Text="{x:Bind ViewModel.ChimeVolumeLabel, Mode=OneWay}"
+                                                TextAlignment="Center" />
+                                            <Button
+                                                Width="28"
+                                                Height="28"
+                                                Padding="0"
+                                                loc:Loc.Name="settingswindow.louder-chime"
+                                                Background="{ThemeResource SettingsRowBrush}"
+                                                BorderThickness="0"
+                                                Click="OnChimePlusClick"
+                                                CornerRadius="14">
+                                                <FontIcon FontSize="10" Foreground="{ThemeResource SettingsInkBrush}" Glyph="&#xE710;" />
+                                            </Button>
+                                        </StackPanel>
                                     </Grid>
-                                </Grid>
+
+                                    <Rectangle Height="1" Fill="{ThemeResource SettingsDividerBrush}" />
+
+                                    <Grid Padding="0,14">
+                                        <StackPanel Spacing="2" Margin="0,0,60,0">
+                                            <TextBlock Style="{StaticResource SettingsLabelText}" loc:Loc.Text="settingswindow.expiry-tray" />
+                                            <TextBlock Style="{StaticResource SettingsHintText}" loc:Loc.Text="settingswindow.drop-the-tray-when-a-focus-session" />
+                                        </StackPanel>
+                                        <ToggleSwitch
+                                            HorizontalAlignment="Right"
+                                            MinWidth="0"
+                                            loc:Loc.Name="settingswindow.expiry-tray"
+                                            IsOn="{x:Bind ViewModel.ExpiryTray, Mode=TwoWay}"
+                                            OffContent="{x:Null}"
+                                            OnContent="{x:Null}">
+                                            <ToggleSwitch.Resources>
+                                                <SolidColorBrush x:Key="ToggleSwitchFillOn" Color="#FF34C759" />
+                                                <SolidColorBrush x:Key="ToggleSwitchStrokeOn" Color="#FF34C759" />
+                                                <SolidColorBrush x:Key="ToggleSwitchKnobFillOn" Color="#FFFFFFFF" />
+                                            </ToggleSwitch.Resources>
+                                        </ToggleSwitch>
+                                    </Grid>
+                                </StackPanel>
                             </Border>
-                        </Border>
-
-                        <TextBlock
-                            Style="{StaticResource SettingHintTextStyle}"
-                            loc:Loc.Text="settingswindow.live-preview-hint"
-                            TextWrapping="Wrap" />
-
-                        <TextBlock Style="{StaticResource SettingLabelTextStyle}" loc:Loc.Text="settingswindow.card-surface" />
-                        <StackPanel Orientation="Horizontal" Spacing="2">
-                            <RadioButton
-                                x:Name="LiquidStyleChoice"
-                                Checked="OnCardStyleChecked"
-                                loc:Loc.Content="shellpage.liquid-glass"
-                                GroupName="GungunCardStyle"
-                                Tag="liquid" />
-                            <RadioButton
-                                x:Name="SolidStyleChoice"
-                                Checked="OnCardStyleChecked"
-                                loc:Loc.Content="shellpage.solid"
-                                GroupName="GungunCardStyle"
-                                Tag="solid" />
                         </StackPanel>
 
-                        <Grid ColumnSpacing="8">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="*" />
-                                <ColumnDefinition Width="Auto" />
-                            </Grid.ColumnDefinitions>
-                            <TextBlock Style="{StaticResource SettingLabelTextStyle}" loc:Loc.Text="shellpage.glass-clarity" />
+                        <!-- ===== Tasks & NLP ===== -->
+                        <StackPanel x:Name="SectionTasks" Spacing="12" Padding="0,0,14,24" Visibility="Collapsed">
+                            <Border Style="{ThemeResource SettingsCard}">
+                                <StackPanel Spacing="10">
+                                    <TextBlock Style="{ThemeResource SettingsCardTitleText}" loc:Loc.Text="settingswindow.quick-add" />
+                                    <TextBlock Style="{StaticResource SettingsHintText}" loc:Loc.Text="settingswindow.type-a-task-in-plain-words" />
+                                    <TextBlock Style="{StaticResource SettingsHintText}" loc:Loc.Text="settingswindow.the-parser-has-no-switches-it-follows" />
+                                </StackPanel>
+                            </Border>
+
+                            <Border Style="{ThemeResource SettingsCard}">
+                                <StackPanel Spacing="10">
+                                    <TextBlock Style="{ThemeResource SettingsCardTitleText}" loc:Loc.Text="settingswindow.categories" />
+                                    <TextBlock Style="{StaticResource SettingsHintText}" Text="{x:Bind ViewModel.CategorySummary, Mode=OneWay}" />
+                                    <TextBlock Style="{StaticResource SettingsHintText}" loc:Loc.Text="settingswindow.a-task-s-tag-in-the-notch" />
+                                    <Button
+                                        HorizontalAlignment="Left"
+                                        loc:Loc.Name="settingswindow.show-the-workspace-to-edit-categories"
+                                        Background="{ThemeResource SettingsRowBrush}"
+                                        BorderThickness="0"
+                                        Click="OnOpenWorkspaceClick"
+                                        loc:Loc.Content="settingswindow.show-the-workspace"
+                                        CornerRadius="8"
+                                        FontSize="{StaticResource FontSizeAuxLabel}"
+                                        Foreground="{ThemeResource SettingsInkBrush}"
+                                        Padding="10,5" />
+                                </StackPanel>
+                            </Border>
+                        </StackPanel>
+
+                        <!-- ===== Workspace & Cards ===== -->
+                        <StackPanel x:Name="SectionWorkspace" Spacing="12" Padding="0,0,14,24" Visibility="Collapsed">
+                            <!-- The workspace's own customisation: the order and presence of its cards. -->
+                            <Border Style="{ThemeResource SettingsCard}">
+                                <StackPanel Spacing="10">
+                                    <TextBlock Style="{ThemeResource SettingsCardTitleText}" loc:Loc.Text="settingswindow.cards" />
+                                    <TextBlock Style="{StaticResource SettingsHintText}" loc:Loc.Text="settingswindow.drag-a-row-to-reorder-the-workspace" />
+
+                                    <ListView
+                                        x:Name="CardSettingsList"
+                                        MaxHeight="264"
+                                        Padding="0"
+                                        AllowDrop="True"
+                                        CanReorderItems="True"
+                                        ItemsSource="{x:Bind ViewModel.CardRows}"
+                                        SelectionMode="None">
+                                        <ListView.ItemContainerStyle>
+                                            <Style TargetType="ListViewItem">
+                                                <Setter Property="Padding" Value="0" />
+                                                <Setter Property="Margin" Value="0,0,0,5" />
+                                                <Setter Property="MinHeight" Value="0" />
+                                                <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                                            </Style>
+                                        </ListView.ItemContainerStyle>
+                                        <ListView.ItemTemplate>
+                                            <DataTemplate x:DataType="vm:CardSettingRow">
+                                                <Grid
+                                                    Padding="9,6"
+                                                    Background="{ThemeResource SettingsRowBrush}"
+                                                    ColumnSpacing="8"
+                                                    CornerRadius="10">
+                                                    <Grid.ColumnDefinitions>
+                                                        <ColumnDefinition Width="Auto" />
+                                                        <ColumnDefinition Width="*" />
+                                                        <ColumnDefinition Width="Auto" />
+                                                        <ColumnDefinition Width="Auto" />
+                                                    </Grid.ColumnDefinitions>
+                                                    <FontIcon
+                                                        FontSize="{StaticResource FontSizeAuxLabel}"
+                                                        Foreground="{ThemeResource SettingsMutedBrush}"
+                                                        Glyph="{x:Bind Glyph}" />
+                                                    <TextBlock
+                                                        Grid.Column="1"
+                                                        VerticalAlignment="Center"
+                                                        Style="{StaticResource SettingsLabelText}"
+                                                        Text="{x:Bind Title}" />
+                                                    <ToggleSwitch
+                                                        Grid.Column="2"
+                                                        MinWidth="0"
+                                                        AutomationProperties.Name="{x:Bind Title}"
+                                                        IsOn="{x:Bind IsVisible, Mode=TwoWay}"
+                                                        OffContent="{x:Null}"
+                                                        OnContent="{x:Null}">
+                                                        <ToggleSwitch.Resources>
+                                                            <SolidColorBrush x:Key="ToggleSwitchFillOn" Color="#FF34C759" />
+                                                            <SolidColorBrush x:Key="ToggleSwitchStrokeOn" Color="#FF34C759" />
+                                                            <SolidColorBrush x:Key="ToggleSwitchKnobFillOn" Color="#FFFFFFFF" />
+                                                        </ToggleSwitch.Resources>
+                                                    </ToggleSwitch>
+                                                    <FontIcon
+                                                        Grid.Column="3"
+                                                        VerticalAlignment="Center"
+                                                        FontSize="{StaticResource FontSizeAuxLabel}"
+                                                        Foreground="{ThemeResource SettingsMutedBrush}"
+                                                        Glyph="&#xE700;"
+                                                        loc:Loc.ToolTip="settingswindow.drag-to-reorder" />
+                                                </Grid>
+                                            </DataTemplate>
+                                        </ListView.ItemTemplate>
+                                    </ListView>
+
+                                    <TextBlock Style="{StaticResource SettingsHintText}" loc:Loc.Text="settingswindow.drag-a-card-s-edge" />
+                                </StackPanel>
+                            </Border>
+
+                            <Border Style="{ThemeResource SettingsCard}">
+                                <StackPanel Spacing="10">
+                                    <TextBlock Style="{ThemeResource SettingsCardTitleText}" loc:Loc.Text="settingswindow.card-colours" />
+                                    <TextBlock Style="{StaticResource SettingsHintText}" loc:Loc.Text="settingswindow.the-palette-the-four-cards-wear" />
+                                    <StackPanel x:Name="ThemeChoices" Spacing="6" />
+                                </StackPanel>
+                            </Border>
+                        </StackPanel>
+
+                        <!-- ===== Cloud Sync ===== -->
+                        <StackPanel x:Name="SectionSync" Spacing="12" Padding="0,0,14,24" Visibility="Collapsed">
+                            <Border Style="{ThemeResource SettingsCard}">
+                                <StackPanel Spacing="10">
+                                    <TextBlock Style="{ThemeResource SettingsCardTitleText}" loc:Loc.Text="settingswindow.local-first-today-sync-in-development" />
+                                    <TextBlock Style="{StaticResource SettingsHintText}" loc:Loc.Text="settingswindow.everything-is-encrypted-on-this-pc" />
+                                    <TextBlock Style="{StaticResource SettingsHintText}" loc:Loc.Text="settingswindow.encrypted-sync-is-in-development" />
+                                </StackPanel>
+                            </Border>
+                        </StackPanel>
+
+                        <!-- ===== Phone ===== -->
+                        <StackPanel x:Name="SectionPhone" Spacing="12" Padding="0,0,14,24" Visibility="Collapsed">
+                            <Border Style="{ThemeResource SettingsCard}">
+                                <StackPanel Spacing="10">
+                                    <TextBlock Style="{ThemeResource SettingsCardTitleText}" loc:Loc.Text="settingswindow.coming-soon-in-development" />
+                                    <TextBlock Style="{StaticResource SettingsHintText}" loc:Loc.Text="settingswindow.a-mobile-companion-is-in-development" />
+                                    <TextBlock Style="{StaticResource SettingsHintText}" loc:Loc.Text="settingswindow.the-phone-app-will-use-the-local-mcp-server" />
+                                </StackPanel>
+                            </Border>
+                        </StackPanel>
+
+                        <!-- ===== Clips ===== -->
+                        <StackPanel x:Name="SectionClips" Spacing="12" Padding="0,0,14,24" Visibility="Collapsed">
+                            <Border Style="{ThemeResource SettingsCard}">
+                                <StackPanel Spacing="10">
+                                    <TextBlock Style="{ThemeResource SettingsCardTitleText}" loc:Loc.Text="settingswindow.clip-shelf" />
+                                    <TextBlock Style="{StaticResource SettingsHintText}" loc:Loc.Text="settingswindow.clips-keeps-the-last-screenshots-and-copied" />
+                                    <Button
+                                        HorizontalAlignment="Left"
+                                        loc:Loc.Name="settingswindow.open-clips-in-the-notch"
+                                        Background="{ThemeResource SettingsRowBrush}"
+                                        BorderThickness="0"
+                                        Click="OnOpenClipsClick"
+                                        loc:Loc.Content="settingswindow.open-clips"
+                                        CornerRadius="8"
+                                        FontSize="{StaticResource FontSizeAuxLabel}"
+                                        Foreground="{ThemeResource SettingsInkBrush}"
+                                        Padding="10,5" />
+                                </StackPanel>
+                            </Border>
+                        </StackPanel>
+
+                        <!-- ===== AI & MCP ===== -->
+                        <StackPanel x:Name="SectionAi" Spacing="12" Padding="0,0,14,24" Visibility="Collapsed">
+                            <Border Style="{ThemeResource SettingsCard}">
+                                <StackPanel Spacing="10">
+                                    <Grid>
+                                        <TextBlock
+                                            VerticalAlignment="Center"
+                                            Style="{ThemeResource SettingsCardTitleText}"
+                                            loc:Loc.Text="settingswindow.local-mcp-server" />
+                                        <ToggleSwitch
+                                            HorizontalAlignment="Right"
+                                            MinWidth="0"
+                                            loc:Loc.Name="settingswindow.local-mcp-server"
+                                            IsOn="{x:Bind ViewModel.McpEnabled, Mode=TwoWay}"
+                                            OffContent="{x:Null}"
+                                            OnContent="{x:Null}">
+                                            <ToggleSwitch.Resources>
+                                                <SolidColorBrush x:Key="ToggleSwitchFillOn" Color="#FF34C759" />
+                                                <SolidColorBrush x:Key="ToggleSwitchStrokeOn" Color="#FF34C759" />
+                                                <SolidColorBrush x:Key="ToggleSwitchKnobFillOn" Color="#FFFFFFFF" />
+                                            </ToggleSwitch.Resources>
+                                        </ToggleSwitch>
+                                    </Grid>
+                                    <TextBlock Style="{StaticResource SettingsHintText}" Text="{x:Bind ViewModel.McpStatus, Mode=OneWay}" />
+                                    <TextBlock Style="{StaticResource SettingsHintText}" loc:Loc.Text="settingswindow.off-by-default-because-a-socket" TextWrapping="Wrap" />
+                                </StackPanel>
+                            </Border>
+
+                            <!-- The rest of AI access lives here, not in a window of its own. -->
+                            <StackPanel x:Name="McpInline" Spacing="12" />
+                        </StackPanel>
+
+                        <!-- ===== Calendars ===== -->
+                        <StackPanel x:Name="SectionCalendars" Spacing="12" Padding="0,0,14,24" Visibility="Collapsed">
+                            <Border Style="{ThemeResource SettingsCard}">
+                                <StackPanel Spacing="10">
+                                    <Grid ColumnSpacing="8">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="Auto" />
+                                            <ColumnDefinition Width="*" />
+                                        </Grid.ColumnDefinitions>
+                                        <TextBlock Style="{ThemeResource SettingsCardTitleText}" loc:Loc.Text="settingswindow.linked-calendar" />
+                                        <TextBlock
+                                            Grid.Column="1"
+                                            HorizontalAlignment="Right"
+                                            Style="{StaticResource SettingsAuxText}"
+                                            Text="{x:Bind ViewModel.CalendarLinkLabel, Mode=OneWay}" />
+                                    </Grid>
+
+                                    <TextBlock Style="{StaticResource SettingsHintText}" loc:Loc.Text="settingswindow.one-calendar-at-a-time-tokens" />
+
+                                    <StackPanel Orientation="Horizontal" Spacing="6">
+                                        <Button
+                                            Padding="10,5"
+                                            loc:Loc.Name="settingswindow.link-a-calendar"
+                                            Background="{ThemeResource SettingsRowBrush}"
+                                            BorderThickness="0"
+                                            Click="OnOpenCalendarLinkClick"
+                                            loc:Loc.Content="settingswindow.link-calendar"
+                                            CornerRadius="8"
+                                            FontSize="{StaticResource FontSizeAuxLabel}"
+                                            Foreground="{ThemeResource SettingsInkBrush}"
+                                            Visibility="{x:Bind ViewModel.CalendarLinkVisibility, Mode=OneWay}" />
+                                        <Button
+                                            Padding="10,5"
+                                            loc:Loc.Name="settingswindow.disconnect-the-calendar"
+                                            Background="{ThemeResource SettingsRowBrush}"
+                                            BorderThickness="0"
+                                            Click="OnDisconnectCalendarClick"
+                                            loc:Loc.Content="settingswindow.disconnect"
+                                            CornerRadius="8"
+                                            FontSize="{StaticResource FontSizeAuxLabel}"
+                                            Foreground="{ThemeResource SettingsInkBrush}"
+                                            Visibility="{x:Bind ViewModel.CalendarDisconnectVisibility, Mode=OneWay}" />
+                                    </StackPanel>
+
+                                    <StackPanel Spacing="8" Visibility="{x:Bind ViewModel.CalendarPanelVisibility, Mode=OneWay}">
+                                        <StackPanel Orientation="Horizontal" Spacing="6">
+                                            <Button
+                                                Padding="10,5"
+                                                loc:Loc.Name="settingswindow.use-google-calendar"
+                                                Background="{x:Bind ViewModel.GoogleChipBackground, Mode=OneWay}"
+                                                BorderThickness="0"
+                                                Click="OnCalendarProviderGoogleClick"
+                                                loc:Loc.Content="settingswindow.google"
+                                                CornerRadius="8"
+                                                FontSize="{StaticResource FontSizeAuxLabel}"
+                                                Foreground="{x:Bind ViewModel.GoogleChipForeground, Mode=OneWay}" />
+                                            <Button
+                                                Padding="10,5"
+                                                loc:Loc.Name="settingswindow.use-microsoft-calendar"
+                                                Background="{x:Bind ViewModel.MicrosoftChipBackground, Mode=OneWay}"
+                                                BorderThickness="0"
+                                                Click="OnCalendarProviderMicrosoftClick"
+                                                loc:Loc.Content="settingswindow.microsoft"
+                                                CornerRadius="8"
+                                                FontSize="{StaticResource FontSizeAuxLabel}"
+                                                Foreground="{x:Bind ViewModel.MicrosoftChipForeground, Mode=OneWay}" />
+                                        </StackPanel>
+
+                                        <TextBox
+                                            loc:Loc.Name="settingswindow.oauth-client-id"
+                                            Background="{ThemeResource SettingsRowBrush}"
+                                            BorderThickness="0"
+                                            CornerRadius="8"
+                                            FontSize="{StaticResource FontSizeAuxLabel}"
+                                            Foreground="{ThemeResource SettingsInkBrush}"
+                                            PlaceholderForeground="{ThemeResource SettingsMutedBrush}"
+                                            loc:Loc.Placeholder="settingswindow.oauth-client-id"
+                                            Text="{x:Bind ViewModel.CalendarClientId, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+
+                                        <TextBox
+                                            loc:Loc.Name="settingswindow.microsoft-tenant"
+                                            Background="{ThemeResource SettingsRowBrush}"
+                                            BorderThickness="0"
+                                            CornerRadius="8"
+                                            FontSize="{StaticResource FontSizeAuxLabel}"
+                                            Foreground="{ThemeResource SettingsInkBrush}"
+                                            PlaceholderForeground="{ThemeResource SettingsMutedBrush}"
+                                            loc:Loc.Placeholder="settingswindow.tenant-common"
+                                            Text="{x:Bind ViewModel.CalendarTenant, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                            Visibility="{x:Bind ViewModel.CalendarTenantVisibility, Mode=OneWay}" />
+
+                                        <Button
+                                            Padding="10,5"
+                                            HorizontalAlignment="Left"
+                                            loc:Loc.Name="settingswindow.connect-the-calendar"
+                                            Background="{ThemeResource SettingsAccentBrush}"
+                                            BorderThickness="0"
+                                            Click="OnConnectCalendarClick"
+                                            loc:Loc.Content="settingswindow.connect"
+                                            CornerRadius="8"
+                                            FontSize="{StaticResource FontSizeAuxLabel}"
+                                            FontWeight="SemiBold"
+                                            Foreground="White" />
+
+                                        <TextBlock Style="{StaticResource SettingsHintText}" Text="{x:Bind ViewModel.CalendarStatus, Mode=OneWay}" />
+                                        <TextBlock Style="{StaticResource SettingsHintText}" loc:Loc.Text="settingswindow.use-a-desktop-app-oauth-client-gungun" />
+                                    </StackPanel>
+                                </StackPanel>
+                            </Border>
+                        </StackPanel>
+
+                        <!-- ===== Data & Privacy ===== -->
+                        <StackPanel x:Name="SectionPrivacy" Spacing="12" Padding="0,0,14,24" Visibility="Collapsed">
+                            <Border Style="{ThemeResource SettingsCard}">
+                                <StackPanel Spacing="12">
+                                    <TextBlock Style="{ThemeResource SettingsCardTitleText}" loc:Loc.Text="settingswindow.microphone" />
+                                    <TextBlock Style="{StaticResource SettingsHintText}" Text="{x:Bind ViewModel.MicrophoneStatusLabel, Mode=OneWay}" />
+                                    <StackPanel Orientation="Horizontal" Spacing="6">
+                                        <Button
+                                            Padding="10,5"
+                                            loc:Loc.Name="settingswindow.check-the-microphone-again"
+                                            Background="{ThemeResource SettingsRowBrush}"
+                                            BorderThickness="0"
+                                            Click="OnCheckMicrophoneClick"
+                                            loc:Loc.Content="settingswindow.check"
+                                            CornerRadius="8"
+                                            FontSize="{StaticResource FontSizeAuxLabel}"
+                                            Foreground="{ThemeResource SettingsInkBrush}" />
+                                        <Button
+                                            Padding="10,5"
+                                            loc:Loc.Name="settingswindow.open-microphone-privacy-settings"
+                                            Background="{ThemeResource SettingsRowBrush}"
+                                            BorderThickness="0"
+                                            Click="OnOpenMicrophoneSettingsClick"
+                                            loc:Loc.Content="settingswindow.mic-settings"
+                                            CornerRadius="8"
+                                            FontSize="{StaticResource FontSizeAuxLabel}"
+                                            Foreground="{ThemeResource SettingsInkBrush}" />
+                                    </StackPanel>
+
+                                    <Rectangle Height="1" Fill="{ThemeResource SettingsDividerBrush}" />
+
+                                    <TextBlock Style="{ThemeResource SettingsCardTitleText}" loc:Loc.Text="settingswindow.database" />
+                                    <TextBlock Style="{StaticResource SettingsHintText}" Text="{x:Bind ViewModel.DatabaseStatusLabel, Mode=OneWay}" />
+                                    <TextBlock Style="{StaticResource SettingsHintText}" loc:Loc.Text="settingswindow.notes-and-tasks-are-sealed-with-sqlcipher" />
+                                    <Button
+                                        Padding="10,5"
+                                        HorizontalAlignment="Left"
+                                        loc:Loc.Name="settingswindow.show-the-gungun-data-folder"
+                                        Background="{ThemeResource SettingsRowBrush}"
+                                        BorderThickness="0"
+                                        Click="OnRevealDataFolderClick"
+                                        loc:Loc.Content="settingswindow.show-folder"
+                                        CornerRadius="8"
+                                        FontSize="{StaticResource FontSizeAuxLabel}"
+                                        Foreground="{ThemeResource SettingsInkBrush}" />
+                                </StackPanel>
+                            </Border>
+
+                            <Border Style="{ThemeResource SettingsCard}">
+                                <StackPanel Spacing="10">
+                                    <TextBlock Style="{ThemeResource SettingsCardTitleText}" loc:Loc.Text="settingswindow.permissions-and-updates" />
+                                    <Grid>
+                                        <TextBlock Style="{StaticResource SettingsHintText}" loc:Loc.Text="settingswindow.calendar-access" />
+                                        <TextBlock HorizontalAlignment="Right" Style="{StaticResource SettingsAuxText}" Text="{x:Bind ViewModel.CalendarState, Mode=OneWay}" />
+                                    </Grid>
+                                    <Grid>
+                                        <TextBlock Style="{StaticResource SettingsHintText}" loc:Loc.Text="settingswindow.notifications" />
+                                        <TextBlock HorizontalAlignment="Right" Style="{StaticResource SettingsAuxText}" loc:Loc.Text="settingswindow.on" />
+                                    </Grid>
+                                    <Grid>
+                                        <TextBlock Style="{StaticResource SettingsHintText}" loc:Loc.Text="settingswindow.version" />
+                                        <TextBlock HorizontalAlignment="Right" Style="{StaticResource SettingsAuxText}" Text="{x:Bind VersionLabel}" />
+                                    </Grid>
+                                    <TextBlock Style="{StaticResource SettingsHintText}" loc:Loc.Text="settingswindow.updates-are-a-newer-setup-run-over" />
+                                                                        <!-- A donation is a thank-you, not a licence: the card offers the page, it never asks. -->
+                                    <StackPanel Orientation="Horizontal" Spacing="8">
+                                        <Button
+                                            Padding="10,5"
+                                            loc:Loc.Name="settingswindow.open-the-releases-page"
+                                            Background="{ThemeResource SettingsRowBrush}"
+                                            BorderThickness="0"
+                                            Click="OnOpenReleasesClick"
+                                            loc:Loc.Content="settingswindow.latest-release"
+                                            CornerRadius="8"
+                                            FontSize="{StaticResource FontSizeAuxLabel}"
+                                            Foreground="{ThemeResource SettingsInkBrush}" />
+                                        <Button
+                                            Padding="10,5"
+                                            Background="{ThemeResource SettingsRowBrush}"
+                                            BorderThickness="0"
+                                            Click="OnOpenKofiClick"
+                                            loc:Loc.Content="supportpage.support-gungun"
+                                            CornerRadius="8"
+                                            FontSize="{StaticResource FontSizeAuxLabel}"
+                                            Foreground="{ThemeResource SettingsInkBrush}" />
+                                    </StackPanel>
+                                </StackPanel>
+                            </Border>
+                        </StackPanel>
+
+                        <!-- ===== General & App ===== -->
+                        <StackPanel x:Name="SectionGeneral" Spacing="12" Padding="0,0,14,24" Visibility="Collapsed">
+
+                            <Border Style="{ThemeResource SettingsCard}">
+                                <StackPanel Spacing="10">
+                                    <TextBlock Style="{ThemeResource SettingsCardTitleText}" loc:Loc.Text="settingswindow.open-shortcut" />
+                                    <TextBlock Style="{StaticResource SettingsHintText}" loc:Loc.Text="settingswindow.the-chord-that-opens-the-notch" />
+                                    <Grid ColumnSpacing="10">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="Auto" />
+                                            <ColumnDefinition Width="*" />
+                                        </Grid.ColumnDefinitions>
+                                        <Button
+                                            x:Name="ShortcutButton"
+                                            Padding="12,6"
+                                            loc:Loc.Name="settingswindow.change-the-open-shortcut"
+                                            Background="{ThemeResource SettingsRowBrush}"
+                                            BorderThickness="0"
+                                            Click="OnShortcutClick"
+                                            Content="{x:Bind ViewModel.ShortcutLabel, Mode=OneWay}"
+                                            CornerRadius="8"
+                                            FontSize="{StaticResource FontSizeRowDescription}"
+                                            FontWeight="SemiBold"
+                                            Foreground="{ThemeResource SettingsInkBrush}" />
+                                        <TextBlock
+                                            x:Name="ShortcutHint"
+                                            Grid.Column="1"
+                                            VerticalAlignment="Center"
+                                            Style="{StaticResource SettingsHintText}"
+                                            loc:Loc.Text="settingswindow.press-the-chord-you-want-it-has"
+                                            TextWrapping="Wrap" />
+                                    </Grid>
+                                </StackPanel>
+                            </Border>
+
+                            <Border Style="{ThemeResource SettingsCard}">
+                                <StackPanel Spacing="10">
+                                    <TextBlock Style="{ThemeResource SettingsCardTitleText}" loc:Loc.Text="settingswindow.startup" />
+
+                                    <Grid ColumnSpacing="10">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
+                                        <StackPanel Spacing="2" Margin="0,0,8,0">
+                                            <TextBlock Style="{StaticResource SettingsLabelText}" loc:Loc.Text="settingswindow.start-with-windows" />
+                                            <TextBlock
+                                                Style="{StaticResource SettingsHintText}"
+                                                loc:Loc.Text="settingswindow.gungun-waits-in-the-tray"
+                                                TextWrapping="Wrap" />
+                                        </StackPanel>
+                                        <ToggleSwitch
+                                            x:Name="StartupSwitch"
+                                            Grid.Column="1"
+                                            VerticalAlignment="Center"
+                                            MinWidth="0"
+                                            loc:Loc.Name="settingswindow.start-with-windows"
+                                            OffContent="{x:Null}"
+                                            OnContent="{x:Null}"
+                                            Toggled="OnStartupToggled">
+                                            <ToggleSwitch.Resources>
+                                                <SolidColorBrush x:Key="ToggleSwitchFillOn" Color="#FF34C759" />
+                                                <SolidColorBrush x:Key="ToggleSwitchStrokeOn" Color="#FF34C759" />
+                                                <SolidColorBrush x:Key="ToggleSwitchKnobFillOn" Color="#FFFFFFFF" />
+                                            </ToggleSwitch.Resources>
+                                        </ToggleSwitch>
+                                    </Grid>
+
+                                    <TextBlock
+                                        x:Name="StartupNotice"
+                                        Style="{StaticResource SettingsHintText}"
+                                        FontSize="{StaticResource FontSizeAuxLabel}"
+                                        TextWrapping="Wrap"
+                                        Visibility="Collapsed" />
+                                </StackPanel>
+                            </Border>
+
+                            <Border Style="{ThemeResource SettingsCard}">
+                                <StackPanel Spacing="10">
+                                    <TextBlock Style="{ThemeResource SettingsCardTitleText}" loc:Loc.Text="settingswindow.end-of-day" />
+                                    <TextBlock Style="{StaticResource SettingsHintText}" loc:Loc.Text="settingswindow.gungun-opens-the-wrap-up" />
+
+                                    <Grid ColumnSpacing="10">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
+                                        <TextBlock VerticalAlignment="Center" Style="{StaticResource SettingsLabelText}" loc:Loc.Text="settingswindow.wrap-up-time" />
+                                        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="10">
+                                            <Button
+                                                Width="28"
+                                                Height="28"
+                                                Padding="0"
+                                                loc:Loc.Name="settingswindow.earlier-wrap-up"
+                                                Background="{ThemeResource SettingsRowBrush}"
+                                                BorderThickness="0"
+                                                Click="OnDayEndMinusClick"
+                                                CornerRadius="14">
+                                                <FontIcon FontSize="10" Foreground="{ThemeResource SettingsInkBrush}" Glyph="&#xE738;" />
+                                            </Button>
+                                            <TextBlock
+                                                MinWidth="58"
+                                                VerticalAlignment="Center"
+                                                FontSize="{StaticResource FontSizeRowDescription}"
+                                                FontWeight="SemiBold"
+                                                Foreground="{ThemeResource SettingsInkBrush}"
+                                                Text="{x:Bind ViewModel.DayEndLabel, Mode=OneWay}"
+                                                TextAlignment="Center" />
+                                            <Button
+                                                Width="28"
+                                                Height="28"
+                                                Padding="0"
+                                                loc:Loc.Name="settingswindow.later-wrap-up"
+                                                Background="{ThemeResource SettingsRowBrush}"
+                                                BorderThickness="0"
+                                                Click="OnDayEndPlusClick"
+                                                CornerRadius="14">
+                                                <FontIcon FontSize="10" Foreground="{ThemeResource SettingsInkBrush}" Glyph="&#xE710;" />
+                                            </Button>
+                                        </StackPanel>
+                                    </Grid>
+
+                                    <Grid ColumnSpacing="10">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
+                                        <TextBlock VerticalAlignment="Center" Style="{StaticResource SettingsLabelText}" loc:Loc.Text="settingswindow.day-rolls-over" />
+                                        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="10">
+                                            <Button
+                                                Width="28"
+                                                Height="28"
+                                                Padding="0"
+                                                loc:Loc.Name="settingswindow.earlier-day-rollover"
+                                                Background="{ThemeResource SettingsRowBrush}"
+                                                BorderThickness="0"
+                                                Click="OnRolloverMinusClick"
+                                                CornerRadius="14">
+                                                <FontIcon FontSize="10" Foreground="{ThemeResource SettingsInkBrush}" Glyph="&#xE738;" />
+                                            </Button>
+                                            <TextBlock
+                                                MinWidth="58"
+                                                VerticalAlignment="Center"
+                                                FontSize="{StaticResource FontSizeRowDescription}"
+                                                FontWeight="SemiBold"
+                                                Foreground="{ThemeResource SettingsInkBrush}"
+                                                Text="{x:Bind ViewModel.RolloverLabel, Mode=OneWay}"
+                                                TextAlignment="Center" />
+                                            <Button
+                                                Width="28"
+                                                Height="28"
+                                                Padding="0"
+                                                loc:Loc.Name="settingswindow.later-day-rollover"
+                                                Background="{ThemeResource SettingsRowBrush}"
+                                                BorderThickness="0"
+                                                Click="OnRolloverPlusClick"
+                                                CornerRadius="14">
+                                                <FontIcon FontSize="10" Foreground="{ThemeResource SettingsInkBrush}" Glyph="&#xE710;" />
+                                            </Button>
+                                        </StackPanel>
+                                    </Grid>
+
+                                    <TextBlock Style="{StaticResource SettingsHintText}" Text="{x:Bind ViewModel.WrapPromptHint, Mode=OneWay}" TextWrapping="Wrap" />
+
+                                    <Button
+                                        Padding="10,5"
+                                        HorizontalAlignment="Left"
+                                        loc:Loc.Name="settingswindow.open-the-wrap-up-now"
+                                        Background="{ThemeResource SettingsRowBrush}"
+                                        BorderThickness="0"
+                                        Click="OnWrapUpNowClick"
+                                        loc:Loc.Content="settingswindow.wrap-up-now"
+                                        CornerRadius="8"
+                                        FontSize="{StaticResource FontSizeAuxLabel}"
+                                        Foreground="{ThemeResource SettingsInkBrush}" />
+                                </StackPanel>
+                            </Border>
+
+                            <Border Style="{ThemeResource SettingsCard}">
+                                <StackPanel Spacing="10">
+                                    <TextBlock Style="{ThemeResource SettingsCardTitleText}" loc:Loc.Text="settingswindow.start-over" />
+                                    <TextBlock Style="{StaticResource SettingsHintText}" loc:Loc.Text="settingswindow.cards-focus-length-sounds-the-pill" />
+                                    <Button
+                                        Padding="10,5"
+                                        HorizontalAlignment="Left"
+                                        loc:Loc.Name="settingswindow.reset-customisation"
+                                        Background="{ThemeResource SettingsRowBrush}"
+                                        BorderThickness="0"
+                                        Click="OnResetClick"
+                                        loc:Loc.Content="settingswindow.reset-customisation"
+                                        CornerRadius="8"
+                                        FontSize="{StaticResource FontSizeAuxLabel}"
+                                        Foreground="{ThemeResource SettingsInkBrush}" />
+                                </StackPanel>
+                            </Border>
+                        </StackPanel>
+
+                        <!-- ===== Shortcuts ===== -->
+                        <StackPanel x:Name="SectionShortcuts" Spacing="12" Padding="0,0,14,24" Visibility="Collapsed">
+                            <Border Style="{ThemeResource SettingsCard}" Padding="16,4">
+                                <StackPanel>
+                                    <Grid Padding="0,14">
+                                        <TextBlock Style="{StaticResource SettingsLabelText}" loc:Loc.Text="settingswindow.open-the-notch" />
+                                        <TextBlock
+                                            HorizontalAlignment="Right"
+                                            Style="{StaticResource SettingsHintText}"
+                                            Text="{x:Bind ViewModel.ShortcutLabel, Mode=OneWay}" />
+                                    </Grid>
+                                    <Rectangle Height="1" Fill="{ThemeResource SettingsDividerBrush}" />
+                                    <Grid Padding="0,14">
+                                        <TextBlock Style="{StaticResource SettingsLabelText}" loc:Loc.Text="settingswindow.close-the-notch" />
+                                        <TextBlock HorizontalAlignment="Right" Style="{StaticResource SettingsHintText}" loc:Loc.Text="settingswindow.esc" />
+                                    </Grid>
+                                    <Rectangle Height="1" Fill="{ThemeResource SettingsDividerBrush}" />
+                                    <Grid Padding="0,14">
+                                        <TextBlock Style="{StaticResource SettingsLabelText}" loc:Loc.Text="settingswindow.change-the-shortcut" />
+                                        <TextBlock HorizontalAlignment="Right" Style="{StaticResource SettingsHintText}" loc:Loc.Text="settingswindow.general" />
+                                    </Grid>
+                                </StackPanel>
+                            </Border>
+
+                            <Border Style="{ThemeResource SettingsCard}">
+                                <StackPanel Spacing="8">
+                                    <TextBlock Style="{ThemeResource SettingsCardTitleText}" loc:Loc.Text="settingswindow.where-the-chord-is-set" />
+                                    <TextBlock Style="{StaticResource SettingsHintText}" loc:Loc.Text="settingswindow.the-open-shortcut-and-the-hover" />
+                                    <Button
+                                        Padding="10,5"
+                                        HorizontalAlignment="Left"
+                                        loc:Loc.Name="settingswindow.go-to-the-general-settings"
+                                        Background="{ThemeResource SettingsRowBrush}"
+                                        BorderThickness="0"
+                                        Click="OnOpenGeneralClick"
+                                        loc:Loc.Content="settingswindow.open-general"
+                                        CornerRadius="8"
+                                        FontSize="{StaticResource FontSizeAuxLabel}"
+                                        Foreground="{ThemeResource SettingsInkBrush}" />
+                                </StackPanel>
+                            </Border>
+                        </StackPanel>
+
+                        <!-- ===== Touchpad edge slide ===== -->
+                        <!--
+                            One grouped card, iOS-style: the switch on top, the fine tuning under it, in
+                            the same layout the rest of Settings uses. The toggles and the sliders are
+                            monochrome here rather than green - this is a hardware control, and the only
+                            colour in the notch while sliding is the white bar.
+                        -->
+                        <StackPanel x:Name="SectionTouchpad" Spacing="12" Padding="0,0,14,24" Visibility="Collapsed">
+                            <StackPanel.Resources>
+                                <SolidColorBrush x:Key="ToggleSwitchFillOn" Color="#FFE9E9EC" />
+                                <SolidColorBrush x:Key="ToggleSwitchStrokeOn" Color="#FFE9E9EC" />
+                                <SolidColorBrush x:Key="ToggleSwitchKnobFillOn" Color="#FF1C1C1E" />
+                                <SolidColorBrush x:Key="SliderTrackFill" Color="#FF2C2C2E" />
+                                <SolidColorBrush x:Key="SliderTrackValueFill" Color="#FFF2F2F7" />
+                                <SolidColorBrush x:Key="SliderThumbBackground" Color="#FFF2F2F7" />
+                                <SolidColorBrush x:Key="SliderOuterThumbBackground" Color="#FF1C1C1E" />
+                            </StackPanel.Resources>
+
+                            <Border Style="{ThemeResource SettingsCard}" Padding="16,4">
+                                <StackPanel>
+                                    <Grid Padding="0,14" ColumnSpacing="12">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
+                                        <StackPanel Spacing="2" VerticalAlignment="Center" Margin="0,0,0,0">
+                                            <TextBlock Style="{StaticResource SettingsLabelText}" loc:Loc.Text="settingswindow.touchpad-edge-slide" />
+                                            <TextBlock Style="{StaticResource SettingsHintText}" loc:Loc.Text="settingswindow.slide-left-edge-for-brightness-right-edge" TextWrapping="Wrap" />
+                                        </StackPanel>
+                                        <ToggleSwitch
+                                            Grid.Column="1"
+                                            VerticalAlignment="Center"
+                                            MinWidth="0"
+                                            loc:Loc.Name="settingswindow.touchpad-edge-slide"
+                                            IsEnabled="{x:Bind ViewModel.TouchpadAvailable, Mode=OneWay}"
+                                            IsOn="{x:Bind ViewModel.TouchpadEdge, Mode=TwoWay}"
+                                            OffContent="{x:Null}"
+                                            OnContent="{x:Null}" />
+                                    </Grid>
+
+                                    <!--
+                                        Everything below only matters while the switch is on. A
+                                        ContentControl carries the IsEnabled: panels are not
+                                        controls and have no such property for children to inherit.
+                                    -->
+                                    <ContentControl
+                                        x:Name="TouchpadFineTuning"
+                                        HorizontalContentAlignment="Stretch"
+                                        IsEnabled="{x:Bind ViewModel.TouchpadEdge, Mode=OneWay}">
+                                        <StackPanel>
+                                        <Rectangle Height="1" Fill="{ThemeResource SettingsDividerBrush}" />
+
+                                        <StackPanel Padding="0,14" Spacing="6">
+                                            <Grid>
+                                                <TextBlock Style="{StaticResource SettingsLabelText}" loc:Loc.Text="settingswindow.edge-zone-width" />
+                                                <TextBlock
+                                                    HorizontalAlignment="Right"
+                                                    Style="{StaticResource SettingsHintText}"
+                                                    Text="{x:Bind ViewModel.TouchpadZoneWidthLabel, Mode=OneWay}" />
+                                            </Grid>
+                                            <Slider
+                                                Margin="-4,0"
+                                                loc:Loc.Name="settingswindow.edge-zone-width"
+                                                Maximum="20"
+                                                Minimum="5"
+                                                StepFrequency="1"
+                                                Value="{x:Bind ViewModel.TouchpadZoneWidth, Mode=TwoWay}" />
+                                            <TextBlock Style="{StaticResource SettingsHintText}" loc:Loc.Text="settingswindow.a-finger-has-to-start-inside-this" TextWrapping="Wrap" />
+                                        </StackPanel>
+
+                                        <Rectangle Height="1" Fill="{ThemeResource SettingsDividerBrush}" />
+
+                                        <StackPanel Padding="0,14" Spacing="6">
+                                            <Grid>
+                                                <TextBlock Style="{StaticResource SettingsLabelText}" loc:Loc.Text="settingswindow.sensitivity" />
+                                                <TextBlock
+                                                    HorizontalAlignment="Right"
+                                                    Style="{StaticResource SettingsHintText}"
+                                                    Text="{x:Bind ViewModel.TouchpadSensitivityLabel, Mode=OneWay}" />
+                                            </Grid>
+                                            <Slider
+                                                Margin="-4,0"
+                                                loc:Loc.Name="settingswindow.slide-sensitivity"
+                                                Maximum="3"
+                                                Minimum="1"
+                                                StepFrequency="1"
+                                                Value="{x:Bind ViewModel.TouchpadSensitivity, Mode=TwoWay}" />
+                                            <Grid>
+                                                <TextBlock Style="{StaticResource SettingsAuxText}" loc:Loc.Text="settingswindow.low" />
+                                                <TextBlock HorizontalAlignment="Right" Style="{StaticResource SettingsAuxText}" loc:Loc.Text="settingswindow.high" />
+                                            </Grid>
+                                        </StackPanel>
+
+                                        <Rectangle Height="1" Fill="{ThemeResource SettingsDividerBrush}" />
+
+                                        <Grid Padding="0,14">
+                                            <StackPanel Spacing="2" Margin="0,0,60,0">
+                                                <TextBlock Style="{StaticResource SettingsLabelText}" loc:Loc.Text="settingswindow.invert-direction" />
+                                                <TextBlock Style="{StaticResource SettingsHintText}" loc:Loc.Text="settingswindow.slide-down-to-increase" TextWrapping="Wrap" />
+                                            </StackPanel>
+                                            <ToggleSwitch
+                                                HorizontalAlignment="Right"
+                                                MinWidth="0"
+                                                loc:Loc.Name="settingswindow.invert-direction"
+                                                IsOn="{x:Bind ViewModel.TouchpadInvert, Mode=TwoWay}"
+                                                OffContent="{x:Null}"
+                                                OnContent="{x:Null}" />
+                                        </Grid>
+
+                                        <Rectangle Height="1" Fill="{ThemeResource SettingsDividerBrush}" />
+
+                                        <Grid Padding="0,14">
+                                            <StackPanel Spacing="2" Margin="0,0,60,0">
+                                                <TextBlock Style="{StaticResource SettingsLabelText}" loc:Loc.Text="settingswindow.swap-sides" />
+                                                <TextBlock Style="{StaticResource SettingsHintText}" loc:Loc.Text="settingswindow.left-for-volume-right-for-brightness" TextWrapping="Wrap" />
+                                            </StackPanel>
+                                            <ToggleSwitch
+                                                HorizontalAlignment="Right"
+                                                MinWidth="0"
+                                                loc:Loc.Name="settingswindow.swap-sides"
+                                                IsOn="{x:Bind ViewModel.TouchpadSwapSides, Mode=TwoWay}"
+                                                OffContent="{x:Null}"
+                                                OnContent="{x:Null}" />
+                                        </Grid>
+
+                                        <Rectangle Height="1" Fill="{ThemeResource SettingsDividerBrush}" />
+
+                                        <Grid Padding="0,14">
+                                            <StackPanel Spacing="2" Margin="0,0,60,0">
+                                                <TextBlock Style="{StaticResource SettingsLabelText}" loc:Loc.Text="settingswindow.show-notch-hud" />
+                                                <TextBlock Style="{StaticResource SettingsHintText}" loc:Loc.Text="settingswindow.display-monochrome-level-pill-in-the-notch" TextWrapping="Wrap" />
+                                            </StackPanel>
+                                            <ToggleSwitch
+                                                HorizontalAlignment="Right"
+                                                MinWidth="0"
+                                                loc:Loc.Name="settingswindow.show-notch-level-pill"
+                                                IsOn="{x:Bind ViewModel.TouchpadHud, Mode=TwoWay}"
+                                                OffContent="{x:Null}"
+                                                OnContent="{x:Null}" />
+                                        </Grid>
+                                        </StackPanel>
+                                    </ContentControl>
+                                </StackPanel>
+                            </Border>
+
+                            <Border Style="{ThemeResource SettingsCard}" Padding="16,14">
+                                <StackPanel Spacing="4">
+                                    <TextBlock Style="{ThemeResource SettingsCardTitleText}" loc:Loc.Text="settingswindow.how-it-behaves" />
+                                    <TextBlock Style="{StaticResource SettingsHintText}" loc:Loc.Text="settingswindow.the-gesture-only-starts-on-an-edge" TextWrapping="Wrap" />
+                                </StackPanel>
+                            </Border>
+
                             <TextBlock
-                                x:Name="ClarityLabel"
-                                Grid.Column="1"
-                                Style="{StaticResource SettingHintTextStyle}"
-                                loc:Loc.Text="settingswindow.balanced" />
-                        </Grid>
-                        <Slider
-                            x:Name="ClaritySlider"
-                            Margin="0,-4,0,0"
-                            Maximum="100"
-                            Minimum="0"
-                            StepFrequency="5"
-                            ValueChanged="OnClarityChanged" />
-
-                        <Grid ColumnSpacing="12">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="*" />
-                                <ColumnDefinition Width="Auto" />
-                            </Grid.ColumnDefinitions>
-                            <TextBlock VerticalAlignment="Center" Style="{StaticResource SettingLabelTextStyle}" loc:Loc.Text="shellpage.glass-outlines" />
-                            <ToggleSwitch
-                                x:Name="OutlinesToggle"
-                                Grid.Column="1"
-                                Style="{StaticResource SettingsToggleStyle}"
-                                Toggled="OnOutlinesToggled" />
-                        </Grid>
-
-                        <Grid ColumnSpacing="12">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="*" />
-                                <ColumnDefinition Width="Auto" />
-                            </Grid.ColumnDefinitions>
-                            <TextBlock VerticalAlignment="Center" Style="{StaticResource SettingLabelTextStyle}" loc:Loc.Text="settingswindow.pointer-catchlight" />
-                            <ToggleSwitch
-                                x:Name="InteractiveToggle"
-                                Grid.Column="1"
-                                Style="{StaticResource SettingsToggleStyle}"
-                                Toggled="OnInteractiveToggled" />
-                        </Grid>
-
-                        <TextBlock
-                            Style="{StaticResource SettingHintTextStyle}"
-                            loc:Loc.Text="settingswindow.liquid-glass-hint"
-                            TextWrapping="Wrap" />
-
-                        <!-- Categories: unlimited. -->
-                        <StackPanel x:Name="CategoriesPanel" Spacing="6" Margin="0,4,0,0" />
-                    </StackPanel>
-                </Border>
-
-                <!-- ===== About ===== -->
-                <Border
-                    Padding="14,12"
-                    Background="{StaticResource GungunMintCardBrush}"
-                    CornerRadius="18">
-                    <StackPanel Spacing="8">
-                        <StackPanel Orientation="Horizontal" Spacing="7">
-                            <FontIcon FontSize="12" Foreground="{StaticResource GungunInkMutedBrush}" Glyph="&#xE946;" />
-                            <TextBlock Style="{StaticResource CardTitleTextStyle}" loc:Loc.Text="settingswindow.about-gungun" />
+                                x:Name="TouchpadNotice"
+                                Margin="4,0,0,0"
+                                FontSize="{StaticResource FontSizeAuxLabel}"
+                                Foreground="#FF8E8E93"
+                                loc:Loc.Text="settingswindow.requires-a-windows-precision-touchpad"
+                                TextWrapping="Wrap"
+                                Visibility="{x:Bind ViewModel.TouchpadNoticeVisibility, Mode=OneWay}" />
                         </StackPanel>
-
-                        <TextBlock
-                            Style="{StaticResource SettingHintTextStyle}"
-                            loc:Loc.Text="settingswindow.about-body"
-                            TextWrapping="Wrap" />
-
-                        <StackPanel Orientation="Horizontal" Spacing="6">
-                            <Button
-                                loc:Loc.Name="settingswindow.open-the-source-repository"
-                                Click="OnOpenSourceClick"
-                                loc:Loc.Content="settingswindow.source"
-                                Style="{StaticResource GhostActionButtonStyle}"
-                                loc:Loc.ToolTip="mainwindow.source-url" />
-                            <Button
-                                loc:Loc.Name="settingswindow.show-the-third-party-licences"
-                                Click="OnOpenLicencesClick"
-                                loc:Loc.Content="settingswindow.licences"
-                                Style="{StaticResource GhostActionButtonStyle}"
-                                loc:Loc.ToolTip="settingswindow.licences-hint" />
-                            <Button
-                                loc:Loc.Name="settingswindow.show-the-gungun-data-folder"
-                                Click="OnRevealDataFolderClick"
-                                loc:Loc.Content="settingswindow.show-folder"
-                                Style="{StaticResource GhostActionButtonStyle}" />
-                        </StackPanel>
-
-                        <!-- A second row so the longer labels never crowd the first three buttons. -->
-                        <StackPanel Orientation="Horizontal" Spacing="6">
-                            <Button
-                                loc:Loc.Name="mainwindow.report-a-bug"
-                                Click="OnReportBugClick"
-                                loc:Loc.Content="mainwindow.report-a-bug"
-                                Style="{StaticResource GhostActionButtonStyle}" />
-                            <Button
-                                loc:Loc.Name="supportpage.support-gungun"
-                                Click="OnSupportGungunClick"
-                                loc:Loc.Content="supportpage.support-gungun"
-                                Style="{StaticResource GhostActionButtonStyle}" />
-                        </StackPanel>
-                    </StackPanel>
-                </Border>
-
-                <!-- ===== Reset ===== -->
-                <Border
-                    Padding="14,12"
-                    Background="{StaticResource GungunSkyCardBrush}"
-                    CornerRadius="18">
-                    <Grid ColumnSpacing="10">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="Auto" />
-                        </Grid.ColumnDefinitions>
-                        <StackPanel Spacing="2">
-                            <TextBlock Style="{StaticResource SettingLabelTextStyle}" loc:Loc.Text="settingswindow.reset-to-default" />
-                            <TextBlock
-                                Style="{StaticResource SettingHintTextStyle}"
-                                loc:Loc.Text="settingswindow.reset-body"
-                                TextWrapping="Wrap" />
-                        </StackPanel>
-                        <Button
-                            Grid.Column="1"
-                            VerticalAlignment="Center"
-                            loc:Loc.Name="settingswindow.reset-customisation"
-                            Click="OnResetClick"
-                            loc:Loc.Content="common.reset"
-                            Style="{StaticResource GhostActionButtonStyle}" />
+                    <!-- ===== Updates ===== -->
+                    <StackPanel
+                        x:Name="SectionUpdates"
+                        Padding="0,0,14,24"
+                        Spacing="12"
+                        Visibility="Collapsed" />
                     </Grid>
-                </Border>
-            </StackPanel>
-        </ScrollViewer>
+                </ScrollViewer>
+            </Grid>
+        </Grid>
     </Grid>
 </Window>

@@ -1,23 +1,21 @@
-<?xml version="1.0" encoding="utf-8"?>
+﻿<?xml version="1.0" encoding="utf-8"?>
 <Window
     x:Class="Gungun.MainWindow"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
-    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
-    xmlns:vm="using:Gungun.ViewModels"
     xmlns:loc="using:Gungun.Localization"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    xmlns:controls="using:Gungun.Controls"
+    xmlns:vm="using:Gungun.ViewModels"
     mc:Ignorable="d"
     Title="Gungun">
 
     <Grid
         x:Name="Root"
         Margin="0"
-        Background="#000000"
-        UseLayoutRounding="True"
-        Loaded="OnRootLoaded"
-        PointerExited="OnRootPointerExited"
-        PointerMoved="OnRootPointerMoved">
+        Background="Transparent"
+        Loaded="OnRootLoaded">
         <Grid.Resources>
             <Storyboard x:Key="ExpandStoryboard">
                 <DoubleAnimation
@@ -63,32 +61,117 @@
             </Storyboard>
         </Grid.Resources>
 
+        <!--
+            The tint is the one and only layer of shell colour, and it carries the appearance
+            settings: its colour is the chosen accent and its alpha is the clarity setting. It sits
+            over the window's acrylic backdrop, so this surface - and only this surface - lets the
+            desktop through. At zero clarity the tint is opaque, which is the black notch the app
+            has always worn; sliding towards Clear fades it until the shell's own lettering would
+            stop clearing WCAG AA, and no further - the last stop is solved per palette, so a deep
+            theme keeps more fill than a pastel one. It is also what shapes the notch, so the surfaces above it stay
+            transparent - painting them too stacked two translucent sheets into a near-black slab
+            and buried the desktop entirely. Nothing fades the window itself, so lettering, logos
+            and buttons stay fully opaque however clear the glass gets.
+
+            It carries the silhouette: square against the top of the screen, flared into the ears at
+            the upper corners, and rounded at the bottom. DWM rounds nothing here (the window asks
+            for DWMWCP_DONOTROUND), so these corners are the only ones the shell has, and it is this
+            path - not the window - that the eyes read as the notch. Its geometry is built from
+            NotchSilhouette.Outline and replaced whenever the shell changes size or surface.
+        -->
+        <Path x:Name="GlassFill" Fill="{StaticResource GungunShellBrush}" IsHitTestVisible="False" />
+
+        <!--
+            The ears: the notch does not stop at a rounded top corner, it flares outwards into the
+            bezel. Each is a 20 DIP square minus a quarter disc bitten out under its outer edge, so
+            the fill is flush along the top of the screen and along the body, and thins out through a
+            concave underside - the surface looks grown out of the bezel rather than cut off below it.
+            They are part of the one outline above rather than shapes laid on top of it, which is
+            what keeps the tint, the rim and the sheen in agreement: no seam where an ear meets the
+            body, and the lit edge carries around the flare instead of stopping at it. Nothing below
+            the flare is drawn because nothing is there - the window is transparent in the bites, and
+            WM_NCHITTEST answers HTTRANSPARENT there.
+        -->
+        <Path
+            x:Name="ShellEdge"
+            Stroke="#22FFFFFF"
+            StrokeThickness="1"
+            IsHitTestVisible="False"
+            Visibility="Collapsed" />
+
+        <!--
+            Liquid glass, after the glassmorphism reference: a lit inner lip on two opposite corners,
+            a soft dark ring inside it, a diagonal white wash that fades out through the middle, and
+            a darker header band over the top of it. They sit under the content so the cards keep
+            their fill, and show through the header and the shell margins, which is where the pane
+            reads as glass. The scrim is what keeps that reading legible: without it the wash and a
+            white window behind left the wordmark and tabs low-contrast.
+
+            Every layer here paints the silhouette's own outline: the lip is stroked one DIP inside
+            it, with the flares at the top corners and the bottom radius carried along, so the edge
+            sits inside the surface instead of being clipped by the window and reads as one piece of
+            glass from bezel to bezel.
+        -->
+        <Path
+            x:Name="LiquidRim"
+            Stroke="{StaticResource GungunLiquidRimBrush}"
+            StrokeThickness="1"
+            IsHitTestVisible="False"
+            Visibility="Collapsed" />
+
+        <Border
+            x:Name="LiquidInnerRing"
+            Margin="29,9,29,9"
+            BorderBrush="#33000000"
+            BorderThickness="1"
+            CornerRadius="4"
+            IsHitTestVisible="False"
+            Visibility="Collapsed" />
+
+        <Path
+            x:Name="LiquidSheen"
+            Fill="{StaticResource GungunLiquidSheenBrush}"
+            IsHitTestVisible="False"
+            Visibility="Collapsed" />
+
+        <!--
+            The header band sits over the sheen and has no card behind it, so it gets its own
+            darker wash: the wordmark, the tabs and the icon row keep their contrast even with a
+            white page directly behind the glass, while the lit corners still read as glass.
+        -->
+        <Path
+            x:Name="LiquidHeaderScrim"
+            Fill="{StaticResource GungunShellHeaderScrimBrush}"
+            IsHitTestVisible="False"
+            Visibility="Collapsed" />
+
         <!-- ===== Collapsed pill ===== -->
+        <!--
+            The pill has no fill of its own: it is the same pane, folded. Its colour, its clarity and
+            its glass all come from the shell tint and the liquid layers behind it, so the capsule and
+            the open workspace can never read as two different materials. Its corner radius is the
+            window's: the pill is the whole window when collapsed, so a rounder capsule would be
+            clipped into notched corners.
+        -->
         <Border
             x:Name="PillSurface"
             Width="200"
             Height="30"
             VerticalAlignment="Top"
             HorizontalAlignment="Center"
-            Background="{StaticResource GungunShellVeilBrush}"
+            Background="Transparent"
             BorderThickness="0"
-            CornerRadius="15"
+            CornerRadius="0,0,15,15"
             PointerEntered="OnPillPointerEntered">
-            <Grid Padding="12,0" ColumnSpacing="8">
+            <Grid
+                x:Name="PillContent"
+                Padding="12,0"
+                ColumnSpacing="8">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="Auto" />
                     <ColumnDefinition Width="*" />
                     <ColumnDefinition Width="Auto" />
                 </Grid.ColumnDefinitions>
-
-                <!-- The veil that keeps the pill legible over a bright wallpaper; it is the
-                     same resource the shell uses, so both panes darken together. -->
-                <Border
-                    Grid.ColumnSpan="3"
-                    Margin="-12,0"
-                    Background="{StaticResource GungunShellVeilBrush}"
-                    CornerRadius="15"
-                    IsHitTestVisible="False" />
 
                 <Image
                     Width="20"
@@ -105,19 +188,43 @@
                     FontWeight="SemiBold"
                     CharacterSpacing="140"
                     Foreground="{StaticResource GungunShellTextBrush}"
-                    loc:Loc.Text="mainwindow.wordmark" />
+                    Text="GUNGUN" />
 
                 <TextBlock
                     Grid.Column="2"
                     VerticalAlignment="Center"
                     FontFamily="Segoe UI Variable Text"
-                    FontSize="12"
+                    FontSize="11"
                     Foreground="{StaticResource GungunShellTextMutedBrush}"
                     Text="{x:Bind ViewModel.Timer.Display, Mode=OneWay}" />
             </Grid>
         </Border>
 
-        <!-- ===== Focus-expiry tray: dropped down only while the workspace is closed ===== -->
+        <!-- ===== Hardware level pill: what an edge slide draws ===== -->
+        <!--
+            Sits exactly over the folded pill with no fill of its own, so a slide looks like the notch
+            swapping its contents rather than growing a second surface: the tint, the clarity and the
+            liquid layers under it are the shell's, exactly as they are under the pill. It is drawn
+            only while the shell is folded: a slide never opens the workspace. Status only - it takes
+            no clicks.
+        -->
+        <Grid
+            x:Name="HardwareHud"
+            Width="200"
+            Height="30"
+            VerticalAlignment="Top"
+            HorizontalAlignment="Center"
+            IsHitTestVisible="False"
+            Visibility="Collapsed" />
+
+        <!--
+            ===== Focus-expiry tray: dropped down only while the workspace is closed =====
+            It has no fill either. The tray sizes the window to itself - FitShell(TrayWidth, TrayHeight,
+            TrayCornerRadius) - so the shell's own tint, lit rim, sheen and header wash already lie
+            under every pixel of it. Painting a solid black rectangle here is what made the tray read
+            as a different material once the glass could be made clear: it stayed black while the
+            pill faded and let the desktop through.
+        -->
         <Border
             x:Name="TimerExpiryTray"
             Width="560"
@@ -125,9 +232,9 @@
             Padding="14,12"
             HorizontalAlignment="Center"
             VerticalAlignment="Top"
-            Background="#000000"
+            Background="Transparent"
             BorderThickness="0"
-            CornerRadius="24"
+            CornerRadius="0,0,12,12"
             PointerEntered="OnWorkspacePointerEntered"
             Visibility="Collapsed">
             <Grid ColumnSpacing="12">
@@ -160,7 +267,7 @@
                     <TextBlock
                         x:Name="TrayTimeLabel"
                         FontFamily="Segoe UI Variable Text"
-                        FontSize="12"
+                        FontSize="11"
                         Foreground="{StaticResource GungunShellTextMutedBrush}"
                         loc:Loc.Text="mainwindow.11-21-pm" />
                 </StackPanel>
@@ -179,7 +286,7 @@
                         <TextBlock
                             VerticalAlignment="Center"
                             FontFamily="Segoe UI Variable Text"
-                            FontSize="12"
+                            FontSize="10.5"
                             Foreground="{StaticResource GungunShellTextMutedBrush}"
                             loc:Loc.Text="mainwindow.extend" />
 
@@ -240,7 +347,7 @@
                         <TextBlock
                             VerticalAlignment="Center"
                             FontFamily="Segoe UI Variable Text"
-                            FontSize="12"
+                            FontSize="10.5"
                             Foreground="{StaticResource GungunShellTextMutedBrush}"
                             loc:Loc.Text="mainwindow.remind-me" />
                         <Button
@@ -267,6 +374,29 @@
             </Grid>
         </Border>
 
+        <!--
+            ===== Shelf tray: on demand, on the expiry tray's terms =====
+            It sits exactly where the expiry tray does - pinned to the bezel, same corners, and the
+            same no-fill rule: the window is fitted to the tray, so the shell's tint and liquid layers
+            are the surface. It is only on screen between a click on the shelf chip and the pointer
+            leaving it. Nothing of it is drawn over the workspace cards while the workspace is open,
+            which is what the always-on strip used to do.
+        -->
+        <Border
+            x:Name="ShelfTray"
+            Width="560"
+            Height="300"
+            HorizontalAlignment="Center"
+            VerticalAlignment="Top"
+            Background="Transparent"
+            BorderThickness="0"
+            CornerRadius="0,0,12,12"
+            PointerEntered="OnWorkspacePointerEntered"
+            PointerExited="OnWorkspacePointerExited"
+            Visibility="Collapsed">
+            <ContentControl x:Name="ShelfTrayHost" />
+        </Border>
+
         <!-- ===== Expanded workspace ===== -->
         <Border
             x:Name="WorkspaceSurface"
@@ -275,7 +405,7 @@
             Padding="10"
             VerticalAlignment="Top"
             HorizontalAlignment="Center"
-            Background="{StaticResource GungunShellVeilBrush}"
+            Background="Transparent"
             BorderThickness="0"
             CornerRadius="26"
             Opacity="0"
@@ -283,27 +413,26 @@
             PointerEntered="OnWorkspacePointerEntered"
             PointerExited="OnWorkspacePointerExited">
 
-            <Grid x:Name="ShellContent" Height="320" RowSpacing="8">
+            <Grid x:Name="ShellContent" Height="320" RowSpacing="6">
                 <Grid.RowDefinitions>
                     <RowDefinition Height="34" />
                     <RowDefinition Height="*" />
                 </Grid.RowDefinitions>
 
-                <!-- The veil: the dark floor the tinted cards sit on. It is the reason light ink
-                     survives a white wallpaper, and the reason the cards read as glass rather than
-                     as a wash. Applied here, under the cards, never over them. -->
-                <Border
-                    x:Name="ShellVeil"
-                    Grid.RowSpan="2"
-                    Margin="-10"
-                    Background="{StaticResource GungunShellVeilBrush}"
-                    CornerRadius="26"
-                    IsHitTestVisible="False" />
-
                 <!-- Shell top bar -->
                 <Grid Padding="6,0,2,0" ColumnSpacing="8">
+                    <!--
+                        Three bands: the wordmark cluster, the now-playing pill, and the view tabs with
+                        the window's icons. The pill gets its own Auto column with an equal star on
+                        either side, so it centres in the gap between the wrap-up chip and the tabs -
+                        not after the chips, which is where it used to sit and where a long track name
+                        pushed the tabs along. The banner is not in a column of its own: it spans the
+                        row and floats over the free space, so nothing that comes and goes can move the
+                        pill.
+                    -->
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
                         <ColumnDefinition Width="Auto" />
                         <ColumnDefinition Width="*" />
                         <ColumnDefinition Width="Auto" />
@@ -317,46 +446,193 @@
                         Source="ms-appx:///Assets/gungun-mark.png"
                         Stretch="Uniform" />
 
-                    <TextBlock
+                    <StackPanel
                         Grid.Column="1"
-                        VerticalAlignment="Center"
-                        FontFamily="Segoe UI Variable Text"
-                        FontSize="16"
-                        FontWeight="SemiBold"
-                        Foreground="{StaticResource GungunShellTextBrush}"
-                        Text="Gungun" />
+                        Orientation="Horizontal"
+                        Spacing="8"
+                        VerticalAlignment="Center">
+                        <TextBlock
+                            VerticalAlignment="Center"
+                            FontFamily="Segoe UI Variable Text"
+                            FontSize="16"
+                            FontWeight="SemiBold"
+                            Foreground="{StaticResource GungunShellTextBrush}"
+                            Text="Gungun" />
+                        <!--
+                            The header keeps the icons it always had; what it does not keep is three
+                            sizes of them. Every mark in this row - the chips, the privacy lamps beside
+                            the bug button and the window's own keys - is drawn at 12 DIP, so the row
+                            reads as one set rather than a few marks that came out smaller.
+                        -->
+                        <Button
+                            x:Name="ClipsButton"
+                            Padding="8,3"
+                            VerticalAlignment="Center"
+                            loc:Loc.Name="mainwindow.open-the-clip-line"
+                            Click="OnClipsClick"
+                            Style="{StaticResource ShellChipButtonStyle}"
+                            loc:Loc.ToolTip="mainwindow.clips">
+                            <Path
+                                Width="12"
+                                Height="12"
+                                Stretch="Uniform"
+                                Fill="{StaticResource GungunShellTextBrush}"
+                                Data="M364.2 83.8c-24.4-24.4-64-24.4-88.4 0l-184 184c-42.1 42.1-42.1 110.3 0 152.4s110.3 42.1 152.4 0l152-152c10.9-10.9 28.7-10.9 39.6 0s10.9 28.7 0 39.6l-152 152c-64 64-167.6 64-231.6 0s-64-167.6 0-231.6l184-184c46.3-46.3 121.3-46.3 167.6 0s46.3 121.3 0 167.6l-176 176c-28.6 28.6-75 28.6-103.6 0s-28.6-75 0-103.6l144-144c10.9-10.9 28.7-10.9 39.6 0s10.9 28.7 0 39.6l-144 144c-6.7 6.7-6.7 17.7 0 24.4s17.7 6.7 24.4 0l176-176c24.4-24.4 24.4-64 0-88.4" />
+                        </Button>
+                        <Button
+                            x:Name="DozeButton"
+                            Padding="8,3"
+                            VerticalAlignment="Center"
+                            loc:Loc.Name="mainwindow.end-of-day-wrap-up"
+                            Click="OnWrapClick"
+                            Style="{StaticResource ShellChipButtonStyle}"
+                            loc:Loc.ToolTip="mainwindow.wrap-up-the-day">
+                            <Path
+                                Width="12"
+                                Height="12"
+                                Stretch="Uniform"
+                                Stroke="{StaticResource GungunShellTextBrush}"
+                                StrokeEndLineCap="Round"
+                                StrokeLineJoin="Round"
+                                StrokeStartLineCap="Round"
+                                StrokeThickness="2"
+                                Data="M4 12h6l-6 8h6m4-16h6l-6 8h6" />
+                        </Button>
 
+                        <!--
+                            The shelf, on demand. The strip along the top of the screen only exists
+                            while something is being dragged there; this chip is the quiet way in for
+                            the rest of the time, and it opens the same board the drop does.
+                        -->
+                        <Button
+                            x:Name="ShelfButton"
+                            Padding="8,3"
+                            VerticalAlignment="Center"
+                            loc:Loc.Name="mainwindow.open-the-shelf"
+                            Click="OnShelfClick"
+                            Style="{StaticResource ShellChipButtonStyle}"
+                            loc:Loc.ToolTip="mainwindow.shelf">
+                            <StackPanel Orientation="Horizontal" Spacing="4">
+                                <Path
+                                    Width="12"
+                                    Height="12"
+                                    VerticalAlignment="Center"
+                                    Stretch="Uniform"
+                                    Fill="{StaticResource GungunShellTextBrush}"
+                                    Data="M20,2H4C3,2,2,2.9,2,4v3.01C2,7.73,2.43,8.35,3,8.7V20c0,1.1,1.1,2,2,2h14c0.9,0,2-0.9,2-2V8.7c0.57-0.35,1-0.97,1-1.69V4 C22,2.9,21,2,20,2z M19,20H5V9h14V20z M20,7H4V4h16V7z M9 12h6v2H9z" />
+                                <TextBlock
+                                    x:Name="ShelfCountLabel"
+                                    VerticalAlignment="Center"
+                                    FontSize="9.5"
+                                    FontWeight="SemiBold"
+                                    Visibility="Collapsed" />
+                            </StackPanel>
+                        </Button>
+
+                    </StackPanel>
+
+                    <!--
+                        System media transport, centred in the gap between the wrap-up chip and the
+                        view tabs. It only exists while the system has a session: cover art, the track
+                        title, then shuffle, previous, play/pause, next and repeat. The title is what
+                        keeps a long name safe - it is capped and trimmed, so a podcast episode turns
+                        into an ellipsis instead of a wider pill pushing the tabs along.
+                    -->
                     <Border
+                        x:Name="MediaPill"
                         Grid.Column="2"
-                        MaxWidth="380"
-                        Padding="8,3"
-                        HorizontalAlignment="Right"
+                        MinWidth="0"
+                        MaxWidth="320"
+                        Height="24"
+                        Padding="3,1,5,1"
+                        HorizontalAlignment="Center"
                         VerticalAlignment="Center"
-                        Background="#33F38BA8"
-                        CornerRadius="9"
-                        Visibility="{x:Bind ViewModel.BannerVisibility, Mode=OneWay}">
-                        <StackPanel Orientation="Horizontal" Spacing="6">
-                            <TextBlock
+                        Background="{StaticResource GungunTabTrackBrush}"
+                        CornerRadius="12"
+                        Visibility="Collapsed">
+                        <StackPanel
+                            VerticalAlignment="Center"
+                            Orientation="Horizontal"
+                            Spacing="0">
+                            <!-- A fixed square with Uniform stretch: whatever aspect the player hands
+                                 over is letterboxed inside it, never cropped out of frame. -->
+                            <Border
+                                Width="18"
+                                Height="18"
+                                Margin="1,0,5,0"
                                 VerticalAlignment="Center"
-                                FontSize="12"
-                                Foreground="{StaticResource GungunDangerBrush}"
-                                Text="{x:Bind ViewModel.Banner, Mode=OneWay}"
+                                Background="#26FFFFFF"
+                                CornerRadius="5">
+                                <Grid>
+                                    <FontIcon
+                                        x:Name="MediaArtworkGlyph"
+                                        FontSize="8"
+                                        Foreground="{StaticResource GungunShellTextMutedBrush}"
+                                        Glyph="&#xE8D6;" />
+                                    <Image
+                                        x:Name="MediaArtworkImage"
+                                        Stretch="Uniform"
+                                        Visibility="Collapsed" />
+                                </Grid>
+                            </Border>
+
+                            <TextBlock
+                                x:Name="MediaTitle"
+                                MaxWidth="120"
+                                Margin="0,0,4,0"
+                                VerticalAlignment="Center"
+                                FontFamily="{StaticResource GungunUiFontFamily}"
+                                FontSize="10.5"
+                                FontWeight="SemiBold"
+                                Foreground="{StaticResource GungunShellTextBrush}"
+                                MaxLines="1"
                                 TextTrimming="CharacterEllipsis" />
+
                             <Button
-                                Width="16"
-                                Height="16"
-                                Padding="0"
-                                Background="Transparent"
-                                BorderThickness="0"
-                                Click="OnDismissBannerClick"
-                                CornerRadius="8">
-                                <FontIcon FontSize="8" Foreground="{StaticResource GungunDangerBrush}" Glyph="&#xE711;" />
+                                x:Name="MediaShuffleButton"
+                                loc:Loc.Name="mainwindow.shuffle"
+                                Click="OnMediaShuffleClick"
+                                Style="{StaticResource MediaPillButtonStyle}"
+                                loc:Loc.ToolTip="mainwindow.shuffle">
+                                <FontIcon x:Name="MediaShuffleGlyph" FontSize="10" />
+                            </Button>
+                            <Button
+                                x:Name="MediaPreviousButton"
+                                loc:Loc.Name="mainwindow.previous-track"
+                                Click="OnMediaPreviousClick"
+                                Style="{StaticResource MediaPillButtonStyle}"
+                                loc:Loc.ToolTip="mainwindow.previous-track">
+                                <FontIcon FontSize="10" Glyph="&#xE892;" />
+                            </Button>
+                            <Button
+                                x:Name="MediaPlayPauseButton"
+                                loc:Loc.Name="mainwindow.play-or-pause"
+                                Click="OnMediaPlayPauseClick"
+                                Style="{StaticResource MediaPillButtonStyle}"
+                                loc:Loc.ToolTip="mainwindow.play-or-pause">
+                                <FontIcon x:Name="MediaPlayPauseGlyph" FontSize="11" />
+                            </Button>
+                            <Button
+                                x:Name="MediaNextButton"
+                                loc:Loc.Name="mainwindow.next-track"
+                                Click="OnMediaNextClick"
+                                Style="{StaticResource MediaPillButtonStyle}"
+                                loc:Loc.ToolTip="mainwindow.next-track">
+                                <FontIcon FontSize="10" Glyph="&#xE893;" />
+                            </Button>
+                            <Button
+                                x:Name="MediaRepeatButton"
+                                loc:Loc.Name="mainwindow.repeat"
+                                Click="OnMediaRepeatClick"
+                                Style="{StaticResource MediaPillButtonStyle}"
+                                loc:Loc.ToolTip="mainwindow.repeat">
+                                <FontIcon x:Name="MediaRepeatGlyph" FontSize="10" />
                             </Button>
                         </StackPanel>
                     </Border>
 
                     <Border
-                        Grid.Column="3"
+                        Grid.Column="4"
                         Padding="3"
                         VerticalAlignment="Center"
                         Background="{StaticResource GungunTabTrackBrush}"
@@ -366,93 +642,235 @@
                                 x:Name="WorkspaceTabButton"
                                 Click="OnWorkspaceTabClick"
                                 loc:Loc.Content="mainwindow.workspace"
-                                Style="{StaticResource ShellTabButtonStyle}">
-                                <Button.RenderTransform>
-                                    <TranslateTransform x:Name="WorkspaceTabButtonShift" />
-                                </Button.RenderTransform>
-                            </Button>
+                                Style="{StaticResource ShellTabButtonStyle}" />
+                            <Button
+                                x:Name="WeekTabButton"
+                                loc:Loc.Name="mainwindow.open-the-week-board"
+                                Click="OnWeekTabClick"
+                                loc:Loc.Content="mainwindow.week"
+                                Style="{StaticResource ShellTabButtonStyle}" />
                             <Button
                                 x:Name="InsightsTabButton"
                                 Click="OnInsightsTabClick"
                                 loc:Loc.Content="mainwindow.insights"
-                                Style="{StaticResource ShellTabButtonStyle}">
-                                <Button.RenderTransform>
-                                    <TranslateTransform x:Name="InsightsTabButtonShift" />
-                                </Button.RenderTransform>
-                            </Button>
-                            <Button
-                                x:Name="CustomizeTabButton"
-                                Click="OnCustomizeTabClick"
-                                loc:Loc.Content="mainwindow.customize"
-                                Style="{StaticResource ShellTabButtonStyle}">
-                                <Button.RenderTransform>
-                                    <TranslateTransform x:Name="CustomizeTabButtonShift" />
-                                </Button.RenderTransform>
-                            </Button>
+                                Style="{StaticResource ShellTabButtonStyle}" />
                         </StackPanel>
                     </Border>
 
                     <StackPanel
-                        Grid.Column="4"
+                        Grid.Column="5"
                         VerticalAlignment="Center"
                         Orientation="Horizontal"
                         Spacing="2">
+                        <!--
+                            Microphone and camera lamps, immediately left of the bug button. Windows
+                            writes a per-app start and stop stamp under the CapabilityAccessManager
+                            consent store for every capture session; PrivacyMonitor polls those off the
+                            UI thread and PrivacyIndicators paints the pair. They are status only -
+                            the group is hit-test invisible - so the header keeps every click.
+                        -->
+                        <StackPanel
+                            x:Name="PrivacySlot"
+                            Margin="0,0,6,0"
+                            VerticalAlignment="Center"
+                            loc:Loc.Name="mainwindow.microphone-and-camera-status"
+                            IsHitTestVisible="False"
+                            Orientation="Horizontal"
+                            Spacing="3" />
+                        <Button
+                            x:Name="BugReportButton"
+                            loc:Loc.Name="mainwindow.report-a-bug"
+                            Click="OnBugReportClick"
+                            Style="{StaticResource ShellIconButtonStyle}"
+                            loc:Loc.ToolTip="mainwindow.report-a-bug">
+                            <Path
+                                Width="12"
+                                Height="12"
+                                Stretch="Uniform"
+                                Fill="{Binding Foreground, ElementName=BugReportButton}"
+                                Data="M256 0c53 0 96 43 96 96v3.6c0 15.7-12.7 28.4-28.4 28.4H188.5c-15.7 0-28.4-12.7-28.4-28.4V96c0-53 43-96 96-96zM41.4 105.4c12.5-12.5 32.8-12.5 45.3 0l64 64c.7.7 1.3 1.4 1.9 2.1c14.2-7.3 30.4-11.4 47.5-11.4h112c17.1 0 33.2 4.1 47.5 11.4c.6-.7 1.2-1.4 1.9-2.1l64-64c12.5-12.5 32.8-12.5 45.3 0s12.5 32.8 0 45.3l-64 64c-.7.7-1.4 1.3-2.1 1.9c6.2 12 10.1 25.3 11.1 39.5h64.3c17.7 0 32 14.3 32 32s-14.3 32-32 32h-64c0 24.6-5.5 47.8-15.4 68.6q3.3 1.95 6 4.8l64 64c12.5 12.5 12.5 32.8 0 45.3s-32.8 12.5-45.3 0l-63.1-63.1c-24.5 21.8-55.8 36.2-90.3 39.6V240c0-8.8-7.2-16-16-16s-16 7.2-16 16v239.2c-34.5-3.4-65.8-17.8-90.3-39.6l-63.1 63c-12.5 12.5-32.8 12.5-45.3 0s-12.5-32.8 0-45.3l64-64c1.9-1.9 3.9-3.4 6-4.8C101.5 367.8 96 344.6 96 320H32c-17.7 0-32-14.3-32-32s14.3-32 32-32h64.3c1.1-14.1 5-27.5 11.1-39.5c-.7-.6-1.4-1.2-2.1-1.9l-64-64c-12.5-12.5-12.5-32.8 0-45.3z" />
+                        </Button>
                         <Button
                             x:Name="SettingsButton"
                             loc:Loc.Name="mainwindow.open-settings"
                             Click="OnSettingsClick"
                             Style="{StaticResource ShellIconButtonStyle}"
                             loc:Loc.ToolTip="mainwindow.settings">
-                            <FontIcon FontSize="12" Glyph="&#xE713;" />
+                            <Path
+                                Width="12"
+                                Height="12"
+                                Stretch="Uniform"
+                                Fill="{Binding Foreground, ElementName=SettingsButton}"
+                                Data="M495.9 166.6c3.2 8.7.5 18.4-6.4 24.6l-43.3 39.4c1.1 8.3 1.7 16.8 1.7 25.4s-.6 17.1-1.7 25.4l43.3 39.4c6.9 6.2 9.6 15.9 6.4 24.6c-4.4 11.9-9.7 23.3-15.8 34.3l-4.7 8.1c-6.6 11-14 21.4-22.1 31.2c-5.9 7.2-15.7 9.6-24.5 6.8l-55.7-17.7c-13.4 10.3-28.2 18.9-44 25.4l-12.5 57.1c-2 9.1-9 16.3-18.2 17.8c-13.8 2.3-28 3.5-42.5 3.5s-28.7-1.2-42.5-3.5c-9.2-1.5-16.2-8.7-18.2-17.8l-12.5-57.1c-15.8-6.5-30.6-15.1-44-25.4l-55.6 17.8c-8.8 2.8-18.6.3-24.5-6.8c-8.1-9.8-15.5-20.2-22.1-31.2l-4.7-8.1c-6.1-11-11.4-22.4-15.8-34.3c-3.2-8.7-.5-18.4 6.4-24.6l43.3-39.4c-1.1-8.4-1.7-16.9-1.7-25.5s.6-17.1 1.7-25.4l-43.3-39.4c-6.9-6.2-9.6-15.9-6.4-24.6c4.4-11.9 9.7-23.3 15.8-34.3l4.7-8.1c6.6-11 14-21.4 22.1-31.2c5.9-7.2 15.7-9.6 24.5-6.8l55.7 17.7c13.4-10.3 28.2-18.9 44-25.4l12.5-57.1c2-9.1 9-16.3 18.2-17.8C227.3 1.2 241.5 0 256 0s28.7 1.2 42.5 3.5c9.2 1.5 16.2 8.7 18.2 17.8l12.5 57.1c15.8 6.5 30.6 15.1 44 25.4l55.7-17.7c8.8-2.8 18.6-.3 24.5 6.8c8.1 9.8 15.5 20.2 22.1 31.2l4.7 8.1c6.1 11 11.4 22.4 15.8 34.3zM256 336a80 80 0 1 0 0-160a80 80 0 1 0 0 160" />
                         </Button>
                         <Button
-                            Click="OnCollapseClick"
+                            x:Name="CloseButton"
+                            loc:Loc.Name="mainwindow.close"
+                            Click="OnCloseClick"
                             Style="{StaticResource ShellIconButtonStyle}"
                             loc:Loc.ToolTip="mainwindow.close-esc">
-                            <FontIcon FontSize="10" Glyph="&#xE711;" />
+                            <Path
+                                Width="12"
+                                Height="12"
+                                Stretch="Uniform"
+                                Fill="{Binding Foreground, ElementName=CloseButton}"
+                                Data="M342.6 150.6c12.5-12.5 12.5-32.8 0-45.3s-32.8-12.5-45.3 0L192 210.7 86.6 105.4c-12.5-12.5-32.8-12.5-45.3 0s-12.5 32.8 0 45.3L146.7 256 41.4 361.4c-12.5 12.5-12.5 32.8 0 45.3s32.8 12.5 45.3 0L192 301.3 297.4 406.6c12.5 12.5 32.8 12.5 45.3 0s12.5-32.8 0-45.3L237.3 256z" />
                         </Button>
                     </StackPanel>
+
+                    <!--
+                        Status banner. It spans the whole row and floats over the free space to the
+                        left of the tabs rather than taking a column of its own, so the longest message
+                        can neither move the now-playing pill nor squeeze the tabs. Its ink is the
+                        shell's: the card-danger red is solved against pastel cards and would vanish
+                        against a black bar.
+                    -->
+                    <Border
+                        Grid.ColumnSpan="6"
+                        MaxWidth="240"
+                        Margin="0,0,344,0"
+                        Padding="8,3"
+                        HorizontalAlignment="Right"
+                        VerticalAlignment="Center"
+                        Background="#33F38BA8"
+                        CornerRadius="9"
+                        Visibility="{x:Bind ViewModel.BannerVisibility, Mode=OneWay}">
+                        <StackPanel Orientation="Horizontal" Spacing="6">
+                            <TextBlock
+                                VerticalAlignment="Center"
+                                FontSize="10.5"
+                                Foreground="{StaticResource GungunShellTextBrush}"
+                                MaxLines="1"
+                                Text="{x:Bind ViewModel.Banner, Mode=OneWay}"
+                                TextTrimming="CharacterEllipsis" />
+                            <Button
+                                Width="16"
+                                Height="16"
+                                Padding="0"
+                                loc:Loc.Name="mainwindow.dismiss-the-message"
+                                Background="Transparent"
+                                BorderThickness="0"
+                                Click="OnDismissBannerClick"
+                                CornerRadius="8">
+                                <FontIcon FontSize="8" Foreground="{StaticResource GungunShellTextBrush}" Glyph="&#xE711;" />
+                            </Button>
+                        </StackPanel>
+                    </Border>
                 </Grid>
 
                 <!-- ===== Workspace view: the four lanes ===== -->
-                <StackPanel
+                <Grid
                     x:Name="WorkspaceView"
                     Grid.Row="1"
-                    Orientation="Horizontal"
-                    Spacing="8">
+                    RowSpacing="8">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="*" />
+                    </Grid.RowDefinitions>
+
+                    <!--
+                        The lane is one flexible row: every visible card gets a star column weighted by
+                        the width the user dragged it to, so widening one card takes its share from the
+                        others instead of pushing the row past the window and raising a scrollbar.
+                    -->
+                    <Grid
+                        x:Name="CardLane"
+                        Grid.Row="0"
+                        HorizontalAlignment="Stretch"
+                        ColumnSpacing="8">
 
                     <!-- Tasks -->
                     <Border
                         x:Name="TasksCard"
-                        Width="{x:Bind ViewModel.CardWidth, Mode=OneWay}"
-                        Padding="13,10"
+                        Padding="12,8"
                         Background="{StaticResource GungunMintCardBrush}"
                         BorderThickness="0"
                         CornerRadius="18"
                         Visibility="{x:Bind ViewModel.TasksCardVisibility, Mode=OneWay}">
-                        <Grid RowSpacing="6">
+                        <Grid RowSpacing="5">
                             <Grid.RowDefinitions>
                                 <RowDefinition Height="Auto" />
                                 <RowDefinition Height="Auto" />
                                 <RowDefinition Height="*" />
                                 <RowDefinition Height="Auto" />
-                            </Grid.RowDefinitions>
+                            </Grid.RowDefinitions>                                <Rectangle
+                                    Grid.RowSpan="4"
+                                    Fill="{StaticResource GungunPaperGrainBrush}"
+                                    IsHitTestVisible="False" Opacity="0.55" />
 
 
-                            <StackPanel Orientation="Horizontal" Spacing="7">
-                                <FontIcon FontSize="12" Foreground="{StaticResource GungunInkMutedBrush}" Glyph="&#xE9D5;" />
-                                <TextBlock Style="{StaticResource CardTitleTextStyle}" loc:Loc.Text="mainwindow.today-s-tasks" />
-                            </StackPanel>
+
+                            <Grid>
+                                <StackPanel Orientation="Horizontal" Spacing="7">
+                                    <FontIcon FontSize="12" Foreground="{StaticResource GungunInkMutedBrush}" Glyph="&#xE9D5;" />
+                                    <TextBlock Style="{StaticResource CardTitleTextStyle}" loc:Loc.Text="mainwindow.today-s-tasks" />
+                                </StackPanel>
+                                <StackPanel
+                                    Orientation="Horizontal"
+                                    Spacing="1"
+                                    HorizontalAlignment="Right"
+                                    VerticalAlignment="Center">
+                                    <Button
+                                        Width="16"
+                                        Height="16"
+                                        Padding="0"
+                                        Background="Transparent"
+                                        BorderThickness="0"
+                                        Click="OnDatePreviousClick"
+                                        loc:Loc.Name="mainwindow.the-week-before"
+                                        loc:Loc.ToolTip="mainwindow.the-week-before">
+                                        <FontIcon FontSize="8" Foreground="{StaticResource GungunInkMutedBrush}" Glyph="&#xE76B;" />
+                                    </Button>
+                                    <FontIcon
+                                        FontSize="9"
+                                        VerticalAlignment="Center"
+                                        Foreground="{StaticResource GungunInkMutedBrush}"
+                                        Glyph="&#xE787;" />
+                                    <Button
+                                        Padding="2,0"
+                                        Background="Transparent"
+                                        BorderThickness="0"
+                                        Click="OnDateTodayClick"
+                                        loc:Loc.ToolTip="mainwindow.back-to-today">
+                                        <TextBlock
+                                            VerticalAlignment="Center"
+                                            FontSize="11"
+                                            FontWeight="SemiBold"
+                                            Foreground="{StaticResource GungunInkBrush}"
+                                            Text="{x:Bind ViewModel.SelectedDateLabel, Mode=OneWay}" />
+                                    </Button>
+                                    <Button
+                                        Width="16"
+                                        Height="16"
+                                        Padding="0"
+                                        Background="Transparent"
+                                        BorderThickness="0"
+                                        Click="OnDateNextClick"
+                                        loc:Loc.Name="mainwindow.the-week-after"
+                                        loc:Loc.ToolTip="mainwindow.the-week-after">
+                                        <FontIcon FontSize="8" Foreground="{StaticResource GungunInkMutedBrush}" Glyph="&#xE76C;" />
+                                    </Button>
+                                </StackPanel>
+                            </Grid>
 
                             <StackPanel Grid.Row="1" Orientation="Horizontal" Spacing="6">
                                 <Border Padding="8,3" Background="{StaticResource GungunChipActiveBrush}" CornerRadius="9">
-                                    <TextBlock Style="{StaticResource CardChipTextStyle}" Text="{x:Bind ViewModel.TaskOpenChip, Mode=OneWay}" />
+                                    <TextBlock
+                                        Foreground="{StaticResource GungunChipStrongTextBrush}"
+                                        Style="{StaticResource CardChipTextStyle}"
+                                        Text="{x:Bind ViewModel.TaskOpenChip, Mode=OneWay}" />
                                 </Border>
                                 <Border Padding="8,3" Background="{StaticResource GungunChipBrush}" CornerRadius="9">
                                     <TextBlock
                                         Foreground="{StaticResource GungunInkMutedBrush}"
                                         Style="{StaticResource CardChipTextStyle}"
                                         Text="{x:Bind ViewModel.TaskDoneChip, Mode=OneWay}" />
+                                </Border>
+                                <Border Padding="8,3" Background="{StaticResource GungunChipBrush}" CornerRadius="9">
+                                    <TextBlock
+                                        Foreground="{StaticResource GungunInkMutedBrush}"
+                                        Style="{StaticResource CardChipTextStyle}"
+                                        Text="{x:Bind ViewModel.CapacityLabel, Mode=OneWay}"
+                                        loc:Loc.ToolTip="mainwindow.focus-minutes-done-against-the-estimates" />
                                 </Border>
                             </StackPanel>
 
@@ -469,99 +887,286 @@
                                     <ListView.ItemTemplate>
                                         <DataTemplate x:DataType="vm:TaskRow">
                                             <StackPanel>
-                                            <Border
-                                                Padding="9,5"
-                                                Background="{StaticResource GungunRowBrush}"
-                                                BorderThickness="0"
-                                                CornerRadius="10">
-                                                <Grid ColumnSpacing="9">
-                                                    <Grid.ColumnDefinitions>
-                                                        <ColumnDefinition Width="Auto" />
-                                                        <ColumnDefinition Width="*" />
-                                                        <ColumnDefinition Width="Auto" />
-                                                    </Grid.ColumnDefinitions>
+                                                <Border
+                                                    Padding="9,4"
+                                                    Background="{StaticResource GungunRowBrush}"
+                                                    BorderThickness="0"
+                                                    CornerRadius="10">
+                                                    <Grid ColumnSpacing="7">
+                                                        <Grid.RowDefinitions>
+                                                            <RowDefinition Height="Auto" />
+                                                            <RowDefinition Height="Auto" />
+                                                        </Grid.RowDefinitions>
+                                                        <Grid.ColumnDefinitions>
+                                                            <ColumnDefinition Width="Auto" />
+                                                            <ColumnDefinition Width="*" />
+                                                            <ColumnDefinition Width="Auto" />
+                                                        </Grid.ColumnDefinitions>
 
-                                                    <Grid Width="18" Height="18" VerticalAlignment="Top">
-                                                        <Ellipse
-                                                            Fill="{x:Bind DialFill, Mode=OneWay}"
-                                                            Stroke="{x:Bind DialStroke, Mode=OneWay}"
-                                                            StrokeThickness="1.4" />
-                                                        <FontIcon
-                                                            HorizontalAlignment="Center"
-                                                            VerticalAlignment="Center"
-                                                            FontSize="9"
-                                                            Foreground="White"
-                                                            Glyph="&#xE73E;"
-                                                            Opacity="{x:Bind CheckGlyphOpacity, Mode=OneWay}" />
-                                                        <CheckBox
+                                                        <!--  Tick on the title line and delete on the chips line, each in  -->
+                                                        <!--  its own row: a column spanning both made the grid share one  -->
+                                                        <!--  height between them and set a floor under the whole row.  -->
+                                                        <Grid
+                                                            Grid.Row="0"
                                                             Width="18"
                                                             Height="18"
-                                                            MinWidth="18"
-                                                            VerticalAlignment="Center"
-                                                            IsChecked="{x:Bind IsCompleted, Mode=TwoWay}"
-                                                            Opacity="0" />
-                                                    </Grid>
-
-                                                    <StackPanel
-                                                        Grid.Column="1"
-                                                        Spacing="2"
-                                                        VerticalAlignment="Center">
-                                                        <TextBlock
-                                                            FontSize="12"
-                                                            FontWeight="SemiBold"
-                                                            Foreground="{StaticResource GungunInkBrush}"
-                                                            MaxLines="1"
-                                                            Opacity="{x:Bind ContentOpacity, Mode=OneWay}"
-                                                            Text="{x:Bind Title}"
-                                                            TextDecorations="{x:Bind TitleDecorations, Mode=OneWay}"
-                                                            TextTrimming="CharacterEllipsis"
-                                                            TextWrapping="NoWrap" />
-                                                        <TextBlock
-                                                            Style="{StaticResource CardMetaTextStyle}"
-                                                            Text="{x:Bind MetaText}"
-                                                            Visibility="{x:Bind MetaVisibility, Mode=OneWay}" />
-                                                    </StackPanel>
-
-                                                    <StackPanel
-                                                        Grid.Column="2"
-                                                        VerticalAlignment="Top"
-                                                        Orientation="Horizontal"
-                                                        Spacing="2">
+                                                            VerticalAlignment="Top">
+                                                            <Ellipse
+                                                                Stroke="{StaticResource GungunDeepGreenBrush}"
+                                                                StrokeThickness="1.4" />
+                                                            <!--  The fill and the tick are palette brushes so the  -->
+                                                            <!--  dial keeps its 3:1 edge on the deep palettes too.  -->
+                                                            <Ellipse
+                                                                Fill="{StaticResource GungunDeepGreenBrush}"
+                                                                Opacity="{x:Bind CheckFillOpacity, Mode=OneWay}" />
+                                                            <FontIcon
+                                                                HorizontalAlignment="Center"
+                                                                VerticalAlignment="Center"
+                                                                FontSize="9"
+                                                                Foreground="{StaticResource ToggleSwitchKnobFillOn}"
+                                                                Glyph="&#xE73E;"
+                                                                Opacity="{x:Bind CheckGlyphOpacity, Mode=OneWay}" />
+                                                            <!--  A tick box asks for 120 by 32; both minimums have to  -->
+                                                            <!--  be stood down or it is a target bigger than its dial.  -->
+                                                            <CheckBox
+                                                                Width="18"
+                                                                Height="18"
+                                                                MinWidth="18"
+                                                                MinHeight="0"
+                                                                IsChecked="{x:Bind IsCompleted, Mode=TwoWay}"
+                                                                Opacity="0" />
+                                                        </Grid>
                                                         <Button
-                                                            Width="20"
-                                                            Height="20"
+                                                            Grid.Row="1"
+                                                            Width="18"
+                                                            Height="18"
                                                             Padding="0"
-                                                            Background="Transparent"
-                                                            BorderThickness="0"
-                                                            Click="OnTaskCategoryClick"
-                                                            CornerRadius="10"
-                                                            Opacity="0.35"
-                                                            loc:Loc.ToolTip="mainwindow.file-under-a-category">
-                                                            <FontIcon FontSize="9" Foreground="{StaticResource GungunInkBrush}" Glyph="&#xE8EC;" />
-                                                        </Button>
-                                                        <Button
-                                                            Width="20"
-                                                            Height="20"
-                                                            Padding="0"
+                                                            VerticalAlignment="Top"
+                                                            loc:Loc.Name="mainwindow.delete-this-task"
                                                             Background="Transparent"
                                                             BorderThickness="0"
                                                             Click="OnDeleteTaskClick"
-                                                            CornerRadius="10"
-                                                            Opacity="0.35"
+                                                            CornerRadius="9"
                                                             loc:Loc.ToolTip="mainwindow.delete-task">
-                                                            <FontIcon FontSize="9" Foreground="{StaticResource GungunInkBrush}" Glyph="&#xE711;" />
+                                                            <FontIcon FontSize="9" Foreground="{StaticResource GungunInkMutedBrush}" Glyph="&#xE711;" />
                                                         </Button>
-                                                    </StackPanel>
-                                                </Grid>
-                                            </Border>
-                                            <Rectangle
-                                                Height="1"
-                                                Margin="4,2,4,0"
-                                                Fill="Transparent"
-                                                HorizontalAlignment="Stretch"
-                                                Stroke="{StaticResource GungunInkFaintBrush}"
-                                                StrokeDashArray="2,2"
-                                                StrokeThickness="1" />
+
+                                                        <TextBlock
+                                                            Grid.Column="1"
+                                                            FontSize="12"
+                                                            FontWeight="SemiBold"
+                                                            Foreground="{StaticResource GungunInkBrush}"
+                                                            Opacity="{x:Bind ContentOpacity, Mode=OneWay}"
+                                                            Text="{x:Bind Title}"
+                                                            TextDecorations="{x:Bind TitleDecorations, Mode=OneWay}"
+                                                            MaxLines="2"
+                                                            TextTrimming="CharacterEllipsis"
+                                                            TextWrapping="Wrap"
+                                                            ToolTipService.ToolTip="{x:Bind Title}" />
+                                                        <controls:ChipPanel
+                                                            Grid.Row="1"
+                                                            Grid.Column="1"
+                                                            Spacing="3">
+                                                            <Button
+                                                                x:Name="FocusTimeButton"
+                                                                Padding="3,0"
+                                                                loc:Loc.Name="mainwindow.focus-time-for-this-task"
+                                                                Background="Transparent"
+                                                                BorderThickness="0"
+                                                                Click="OnTaskFocusTimeClick"
+                                                                CornerRadius="6"
+                                                                Opacity="{x:Bind FocusOpacity, Mode=OneWay}"
+                                                                loc:Loc.ToolTip="mainwindow.how-long-a-focus-session-for-this">
+                                                                <StackPanel Orientation="Horizontal" Spacing="4">
+                                                                    <FontIcon
+                                                                        VerticalAlignment="Center"
+                                                                        FontSize="9"
+                                                                        Foreground="{StaticResource GungunInkBrush}"
+                                                                        Glyph="&#xE916;" />
+                                                                    <TextBlock
+                                                                        FontSize="9.5"
+                                                                        Foreground="{StaticResource GungunInkBrush}"
+                                                                        Text="{x:Bind FocusText, Mode=OneWay}" />
+                                                                </StackPanel>
+                                                            </Button>
+                                                            <FontIcon
+                                                                VerticalAlignment="Center"
+                                                                FontSize="9"
+                                                                Foreground="{x:Bind PriorityFlagBrush, Mode=OneWay}"
+                                                                Glyph="&#xE7C1;"
+                                                                Visibility="{x:Bind PriorityFlagVisibility, Mode=OneWay}" />
+                                                            <TextBlock
+                                                                VerticalAlignment="Center"
+                                                                FontSize="9.5"
+                                                                Foreground="{StaticResource GungunInkBrush}"
+                                                                Text="{x:Bind PriorityLabel, Mode=OneWay}"
+                                                                TextWrapping="Wrap"
+                                                                Visibility="{x:Bind PriorityFlagVisibility, Mode=OneWay}" />
+                                                            <Border
+                                                                Padding="6,1"
+                                                                Background="#33F2E4C4"
+                                                                CornerRadius="7"
+                                                                Visibility="{x:Bind DueChipVisibility, Mode=OneWay}">
+                                                                <TextBlock
+                                                                    FontSize="9.5"
+                                                                    FontWeight="SemiBold"
+                                                                    Foreground="{StaticResource GungunInkBrush}"
+                                                                    Text="{x:Bind DueChip, Mode=OneWay}" />
+                                                            </Border>
+                                                            <Border
+                                                                Padding="6,1"
+                                                                Background="{StaticResource GungunChipBrush}"
+                                                                CornerRadius="7"
+                                                                Visibility="{x:Bind CategoryVisibility, Mode=OneWay}">
+                                                                <!--  Grid, not a StackPanel: a horizontal  -->
+                                                                <!--  StackPanel measures its children with  -->
+                                                                <!--  unlimited width, so a long category  -->
+                                                                <!--  name never wrapped and ran off the card.  -->
+                                                                <Grid ColumnSpacing="4">
+                                                                    <Grid.ColumnDefinitions>
+                                                                        <ColumnDefinition Width="Auto" />
+                                                                        <ColumnDefinition Width="*" />
+                                                                    </Grid.ColumnDefinitions>
+                                                                    <FontIcon
+                                                                        VerticalAlignment="Center"
+                                                                        FontSize="9"
+                                                                        Foreground="{StaticResource GungunInkBrush}"
+                                                                        Glyph="{x:Bind CategoryGlyphText, Mode=OneWay}" />
+                                                                    <TextBlock
+                                                                        Grid.Column="1"
+                                                                        FontSize="9.5"
+                                                                        Foreground="{StaticResource GungunInkBrush}"
+                                                                        Text="{x:Bind CategoryName, Mode=OneWay}"
+                                                                        TextWrapping="Wrap" />
+                                                                </Grid>
+                                                            </Border>
+                                                            <Button
+                                                                x:Name="RepeatButton"
+                                                                Visibility="{x:Bind RepeatTextVisibility, Mode=OneWay}"
+                                                                Padding="6,1"
+                                                                loc:Loc.Name="mainwindow.repeat"
+                                                                Background="Transparent"
+                                                                BorderThickness="0"
+                                                                Click="OnTaskRepeatClick"
+                                                                CornerRadius="7"
+                                                                loc:Loc.ToolTip="mainwindow.repeat">
+                                                                <StackPanel Orientation="Horizontal" Spacing="3">
+                                                                    <FontIcon
+                                                                        VerticalAlignment="Center"
+                                                                        FontSize="9"
+                                                                        Foreground="{StaticResource GungunInkBrush}"
+                                                                        Glyph="&#xE8EE;"
+                                                                        Opacity="{x:Bind RepeatOpacity, Mode=OneWay}" />
+                                                                                                                                        <TextBlock
+                                                                            FontSize="9.5"
+                                                                            FontWeight="SemiBold"
+                                                                            Foreground="{StaticResource GungunInkBrush}"
+                                                                            Text="{x:Bind RepeatText, Mode=OneWay}" />
+                                                                </StackPanel>
+                                                            </Button>
+                                                            <Button
+                                                                x:Name="ReminderButton"
+                                                                Visibility="{x:Bind ReminderVisibility, Mode=OneWay}"
+                                                                Padding="6,1"
+                                                                loc:Loc.Name="mainwindow.task-reminder"
+                                                                Background="Transparent"
+                                                                BorderThickness="0"
+                                                                Click="OnTaskReminderClick"
+                                                                CornerRadius="7"
+                                                                loc:Loc.ToolTip="mainwindow.remind-me">
+                                                                <StackPanel Orientation="Horizontal" Spacing="3">
+                                                                    <FontIcon
+                                                                        VerticalAlignment="Center"
+                                                                        FontSize="9"
+                                                                        Foreground="{StaticResource GungunInkBrush}"
+                                                                        Glyph="&#xEA8F;"
+                                                                        Opacity="{x:Bind ReminderGlyphOpacity, Mode=OneWay}" />
+                                                                                                                                        <TextBlock
+                                                                            FontSize="9.5"
+                                                                            FontWeight="SemiBold"
+                                                                            Foreground="{StaticResource GungunInkBrush}"
+                                                                            Text="{x:Bind ReminderText, Mode=OneWay}" />
+                                                                </StackPanel>
+                                                            </Button>
+                                                        </controls:ChipPanel>
+
+                                                        <!--  A pair on the title line and a pair on the chip line: the  -->
+                                                        <!--  buttons cost the title 37 px rather than 75, and hiding an  -->
+                                                        <!--  offer does not narrow the column the text is measured in.  -->
+                                                        <StackPanel
+                                                            Grid.Row="0"
+                                                            Grid.Column="2"
+                                                            VerticalAlignment="Top"
+                                                            Orientation="Horizontal"
+                                                            Spacing="1">
+                                                            <Button
+                                                                Width="18"
+                                                                Height="18"
+                                                                Padding="0"
+                                                                loc:Loc.Name="mainwindow.start-focus-session-for-this-task"
+                                                                Background="Transparent"
+                                                                BorderThickness="0"
+                                                                Click="OnTaskPlayClick"
+                                                                CornerRadius="9"
+                                                                loc:Loc.ToolTip="mainwindow.start-a-focus-session">
+                                                                <FontIcon FontSize="9" Foreground="{StaticResource GungunDeepGreenBrush}" Glyph="&#xE768;" />
+                                                            </Button>
+                                                            <Button
+                                                                Width="18"
+                                                                Height="18"
+                                                                Padding="0"
+                                                                loc:Loc.Name="mainwindow.file-this-task-under-a-category"
+                                                                Background="Transparent"
+                                                                BorderThickness="0"
+                                                                Click="OnTaskCategoryClick"
+                                                                CornerRadius="9"
+                                                                loc:Loc.ToolTip="mainwindow.file-under-a-category">
+                                                                <FontIcon FontSize="9" Foreground="{StaticResource GungunInkMutedBrush}" Glyph="&#xE8EC;" />
+                                                            </Button>
+                                                        </StackPanel>
+                                                        <StackPanel
+                                                            Grid.Row="1"
+                                                            Grid.Column="2"
+                                                            VerticalAlignment="Top"
+                                                            Orientation="Horizontal"
+                                                            Spacing="1">
+                                                            <Button
+                                                                Width="18"
+                                                                Height="18"
+                                                                Padding="0"
+                                                                loc:Loc.Name="mainwindow.repeat"
+                                                                Background="Transparent"
+                                                                BorderThickness="0"
+                                                                Click="OnTaskRepeatClick"
+                                                                CornerRadius="9"
+                                                                loc:Loc.ToolTip="mainwindow.repeat"
+                                                                Visibility="{x:Bind RepeatAffordanceVisibility, Mode=OneWay}">
+                                                                <FontIcon FontSize="9" Foreground="{StaticResource GungunInkBrush}" Glyph="&#xE8EE;" Opacity="0.45" />
+                                                            </Button>
+                                                            <Button
+                                                                Width="18"
+                                                                Height="18"
+                                                                Padding="0"
+                                                                loc:Loc.Name="mainwindow.task-reminder"
+                                                                Background="Transparent"
+                                                                BorderThickness="0"
+                                                                Click="OnTaskReminderClick"
+                                                                CornerRadius="9"
+                                                                loc:Loc.ToolTip="mainwindow.remind-me"
+                                                                Visibility="{x:Bind ReminderAffordanceVisibility, Mode=OneWay}">
+                                                                <FontIcon FontSize="9" Foreground="{StaticResource GungunInkBrush}" Glyph="&#xEA8F;" Opacity="0.45" />
+                                                            </Button>
+                                                        </StackPanel>
+                                                    </Grid>
+                                                </Border>
+                                                <Rectangle
+                                                    Height="1"
+                                                    Margin="4,2,4,0"
+                                                    Fill="Transparent"
+                                                    HorizontalAlignment="Stretch"
+                                                    Stroke="{StaticResource GungunInkFaintBrush}"
+                                                    StrokeDashArray="2,2"
+                                                    StrokeThickness="1" />
                                             </StackPanel>
                                         </DataTemplate>
                                     </ListView.ItemTemplate>
@@ -570,7 +1175,7 @@
                                 <TextBlock
                                     Margin="2,10,2,0"
                                     VerticalAlignment="Top"
-                                    FontSize="12"
+                                    FontSize="11.5"
                                     Foreground="{StaticResource GungunInkMutedBrush}"
                                     Text="{x:Bind ViewModel.EmptyTasksText, Mode=OneWay}"
                                     TextWrapping="Wrap"
@@ -582,7 +1187,36 @@
                                     <ColumnDefinition Width="Auto" />
                                     <ColumnDefinition Width="*" />
                                     <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="Auto" />
                                 </Grid.ColumnDefinitions>
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="Auto" />
+                                </Grid.RowDefinitions>
+
+                                <!-- What the line parsed into, live while typing -->
+                                <Border
+                                    x:Name="QuickAddHint"
+                                    Grid.Row="1"
+                                    Grid.Column="1"
+                                    Margin="0,2,0,0"
+                                    Padding="7,2"
+                                    HorizontalAlignment="Left"
+                                    Background="{StaticResource GungunChipBrush}"
+                                    CornerRadius="8"
+                                    Visibility="Collapsed">
+                                    <StackPanel Orientation="Horizontal" Spacing="5">
+                                        <TextBlock
+                                            x:Name="QuickAddPhrase"
+                                            FontSize="10.5"
+                                            FontWeight="SemiBold"
+                                            Foreground="{StaticResource GungunDeepGreenBrush}" />
+                                        <TextBlock
+                                            x:Name="QuickAddWhen"
+                                            FontSize="10.5"
+                                            Foreground="{StaticResource GungunInkMutedBrush}" />
+                                    </StackPanel>
+                                </Border>
                                 <FontIcon
                                     VerticalAlignment="Center"
                                     FontSize="10"
@@ -591,10 +1225,11 @@
                                 <TextBox
                                     x:Name="AddTaskBox"
                                     Grid.Column="1"
-                                    FontSize="12"
+                                    FontSize="11.5"
                                     KeyDown="OnAddTaskKeyDown"
-                                    loc:Loc.Placeholder="mainwindow.add-a-task-press-enter"
-                                    Style="{StaticResource CardTextBoxStyle}" />
+                                    loc:Loc.Placeholder="mainwindow.add-a-task"
+                                    Style="{StaticResource CardTextBoxStyle}"
+                                    TextChanged="OnAddTaskTextChanged" />
                                 <Button
                                     Grid.Column="2"
                                     VerticalAlignment="Center"
@@ -607,6 +1242,33 @@
                                         Foreground="{StaticResource GungunInkBrush}"
                                         Glyph="&#xE720;" />
                                 </Button>
+                                <Button
+                                    Grid.Column="3"
+                                    Padding="5,0"
+                                    VerticalAlignment="Center"
+                                    loc:Loc.Name="mainwindow.change-the-task-order"
+                                    Background="Transparent"
+                                    BorderThickness="0"
+                                    loc:Loc.ToolTip="mainwindow.sort-the-list">
+                                    <StackPanel Orientation="Horizontal" Spacing="3">
+                                        <FontIcon
+                                            FontSize="10"
+                                            Foreground="{StaticResource GungunInkMutedBrush}"
+                                            Glyph="&#xE8CB;" />
+                                        <TextBlock
+                                            FontSize="9.5"
+                                            Foreground="{StaticResource GungunInkMutedBrush}"
+                                            Text="{x:Bind ViewModel.SortLabel, Mode=OneWay}" />
+                                    </StackPanel>
+                                    <Button.Flyout>
+                                        <MenuFlyout Placement="TopEdgeAlignedRight">
+                                            <MenuFlyoutItem Click="OnSortModeClick" Tag="DueDate" loc:Loc.Text="mainwindow.due-date" />
+                                            <MenuFlyoutItem Click="OnSortModeClick" Tag="Priority" loc:Loc.Text="mainwindow.priority" />
+                                            <MenuFlyoutItem Click="OnSortModeClick" Tag="Category" loc:Loc.Text="mainwindow.category" />
+                                            <MenuFlyoutItem Click="OnSortModeClick" Tag="Added" loc:Loc.Text="mainwindow.added" />
+                                        </MenuFlyout>
+                                    </Button.Flyout>
+                                </Button>
                             </Grid>
                         </Grid>
                     </Border>
@@ -614,19 +1276,22 @@
                     <!-- Focus timer -->
                     <Border
                         x:Name="TimerCard"
-                        Width="{x:Bind ViewModel.CardWidth, Mode=OneWay}"
-                        Padding="13,10"
+                        Padding="12,8"
                         Background="{StaticResource GungunLilacCardBrush}"
                         BorderThickness="0"
                         CornerRadius="18"
                         Visibility="{x:Bind ViewModel.TimerCardVisibility, Mode=OneWay}">
-                        <Grid RowSpacing="6">
+                        <Grid RowSpacing="5">
                             <Grid.RowDefinitions>
                                 <RowDefinition Height="Auto" />
                                 <RowDefinition Height="*" />
                                 <RowDefinition Height="Auto" />
                                 <RowDefinition Height="Auto" />
-                            </Grid.RowDefinitions>
+                            </Grid.RowDefinitions>                                <Rectangle
+                                    Grid.RowSpan="4"
+                                    Fill="{StaticResource GungunPaperGrainBrush}"
+                                    IsHitTestVisible="False" Opacity="0.55" />
+
 
 
 
@@ -640,14 +1305,15 @@
                             </StackPanel>
 
                             <StackPanel Grid.Row="1" VerticalAlignment="Center">
-                                <TextBlock
-                                    Style="{StaticResource TimerDisplayTextStyle}"
-                                    Text="{x:Bind ViewModel.Timer.Display, Mode=OneWay}" />
+                                <Canvas
+                                    x:Name="TimerDots"
+                                    Margin="0,2,0,2"
+                                    HorizontalAlignment="Left" />
                                 <TextBlock Style="{StaticResource CardMetaTextStyle}" loc:Loc.Text="mainwindow.remaining" />
                                 <ProgressBar
                                     Height="3"
                                     Margin="0,9,0,0"
-                                    Background="{StaticResource GungunChartPlannedBrush}"
+                                    Background="{StaticResource GungunPillTrackBrush}"
                                     CornerRadius="2"
                                     Foreground="{StaticResource GungunDeepGreenBrush}"
                                     Maximum="100"
@@ -667,7 +1333,7 @@
                                     <StackPanel Orientation="Horizontal" Spacing="6">
                                         <FontIcon FontSize="10" Glyph="{x:Bind ViewModel.Timer.PlayGlyph, Mode=OneWay}" />
                                         <TextBlock
-                                            FontSize="12"
+                                            FontSize="11.5"
                                             FontWeight="SemiBold"
                                             Text="{x:Bind ViewModel.Timer.PlayLabel, Mode=OneWay}" />
                                     </StackPanel>
@@ -675,6 +1341,7 @@
 
                                 <Button
                                     Grid.Column="1"
+                                    loc:Loc.Name="mainwindow.reset-session"
                                     Click="OnTimerResetClick"
                                     Style="{StaticResource CardCircleButtonStyle}"
                                     loc:Loc.ToolTip="mainwindow.reset-session">
@@ -682,10 +1349,11 @@
                                 </Button>
                             </Grid>
 
+                            <StackPanel Grid.Row="3" Orientation="Horizontal" Spacing="10">
                             <Button
-                                Grid.Row="3"
                                 Padding="0"
                                 HorizontalAlignment="Left"
+                                loc:Loc.Name="mainwindow.change-the-focus-session-length"
                                 Background="Transparent"
                                 BorderThickness="0"
                                 loc:Loc.ToolTip="mainwindow.change-the-focus-session-length">
@@ -702,25 +1370,40 @@
                                     </MenuFlyout>
                                 </Button.Flyout>
                             </Button>
+
+                            <ToggleButton
+                                x:Name="MuteButton"
+                                Padding="0"
+                                loc:Loc.Name="mainwindow.mute-sounds"
+                                Background="Transparent"
+                                BorderThickness="0"
+                                IsChecked="{x:Bind ViewModel.CompletionSound, Mode=TwoWay}"
+                                loc:Loc.ToolTip="mainwindow.mute-the-chime">
+                                <FontIcon FontSize="10" Foreground="{StaticResource GungunInkMutedBrush}" Glyph="&#xE74F;" />
+                            </ToggleButton>
+                            </StackPanel>
                         </Grid>
                     </Border>
 
                     <!-- Notepad -->
                     <Border
                         x:Name="NotesCard"
-                        Width="{x:Bind ViewModel.CardWidth, Mode=OneWay}"
-                        Padding="13,10"
+                        Padding="12,8"
                         Background="{StaticResource GungunButterCardBrush}"
                         BorderThickness="0"
                         CornerRadius="18"
                         Visibility="{x:Bind ViewModel.NotesCardVisibility, Mode=OneWay}">
-                        <Grid RowSpacing="6">
+                        <Grid RowSpacing="5">
                             <Grid.RowDefinitions>
                                 <RowDefinition Height="Auto" />
                                 <RowDefinition Height="Auto" />
                                 <RowDefinition Height="*" />
                                 <RowDefinition Height="Auto" />
-                            </Grid.RowDefinitions>
+                            </Grid.RowDefinitions>                                <Rectangle
+                                    Grid.RowSpan="4"
+                                    Fill="{StaticResource GungunPaperGrainBrush}"
+                                    IsHitTestVisible="False" Opacity="0.55" />
+
 
 
 
@@ -775,45 +1458,146 @@
                     <!-- Events -->
                     <Border
                         x:Name="EventsCard"
-                        Width="{x:Bind ViewModel.CardWidth, Mode=OneWay}"
-                        Padding="13,10"
+                        Padding="12,8"
                         Background="{StaticResource GungunSkyCardBrush}"
                         BorderThickness="0"
                         CornerRadius="18"
                         Visibility="{x:Bind ViewModel.EventsCardVisibility, Mode=OneWay}">
-                        <Grid RowSpacing="6">
+                        <Grid RowSpacing="5">
                             <Grid.RowDefinitions>
                                 <RowDefinition Height="Auto" />
                                 <RowDefinition Height="Auto" />
                                 <RowDefinition Height="*" />
                                 <RowDefinition Height="Auto" />
                             </Grid.RowDefinitions>
+                            <Rectangle
+                                Grid.RowSpan="4"
+                                Fill="{StaticResource GungunPaperGrainBrush}"
+                                IsHitTestVisible="False"
+                                Opacity="0.55" />
 
-                            <Grid>
-                                <StackPanel Orientation="Horizontal" Spacing="7">
+                            <Grid ColumnSpacing="2">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+
+                                <!-- One week either way: the strip itself never shifts on a click. -->
+                                <Button
+                                    Width="18"
+                                    Height="18"
+                                    Padding="0"
+                                    VerticalAlignment="Center"
+                                    loc:Loc.Name="mainwindow.the-week-before"
+                                    Background="Transparent"
+                                    BorderThickness="0"
+                                    Click="OnCalendarWeekPreviousClick"
+                                    CornerRadius="9"
+                                    loc:Loc.ToolTip="mainwindow.the-week-before">
+                                    <FontIcon FontSize="8" Foreground="{StaticResource GungunInkMutedBrush}" Glyph="&#xE76B;" />
+                                </Button>
+
+                                <StackPanel
+                                    Grid.Column="1"
+                                    Orientation="Horizontal"
+                                    Spacing="6"
+                                    VerticalAlignment="Center">
                                     <FontIcon FontSize="12" Foreground="{StaticResource GungunInkMutedBrush}" Glyph="&#xE787;" />
                                     <TextBlock Style="{StaticResource CardTitleTextStyle}" loc:Loc.Text="mainwindow.events" />
                                 </StackPanel>
+
+                                <TextBlock
+                                    Grid.Column="2"
+                                    Margin="8,0,0,0"
+                                    VerticalAlignment="Center"
+                                    FontSize="10"
+                                    Foreground="{StaticResource GungunInkMutedBrush}"
+                                    MaxLines="1"
+                                    Text="{x:Bind ViewModel.CalendarWeekLabel, Mode=OneWay}"
+                                    TextAlignment="Right"
+                                    TextTrimming="CharacterEllipsis" />
+
                                 <Button
+                                    Grid.Column="3"
+                                    Width="18"
+                                    Height="18"
+                                    Padding="0"
+                                    VerticalAlignment="Center"
+                                    loc:Loc.Name="mainwindow.the-week-after"
+                                    Background="Transparent"
+                                    BorderThickness="0"
+                                    Click="OnCalendarWeekNextClick"
+                                    CornerRadius="9"
+                                    loc:Loc.ToolTip="mainwindow.the-week-after">
+                                    <FontIcon FontSize="8" Foreground="{StaticResource GungunInkMutedBrush}" Glyph="&#xE76C;" />
+                                </Button>
+
+                                <Button
+                                    Grid.Column="4"
                                     Width="22"
                                     Height="22"
                                     Padding="0"
-                                    HorizontalAlignment="Right"
+                                    VerticalAlignment="Center"
+                                    loc:Loc.Name="mainwindow.refresh-the-week"
                                     Background="Transparent"
                                     BorderThickness="0"
                                     Click="OnRefreshAgendaClick"
                                     CornerRadius="11"
-                                    loc:Loc.ToolTip="mainwindow.refresh-todays-events">
+                                    loc:Loc.ToolTip="mainwindow.refresh-the-week">
                                     <FontIcon FontSize="10" Foreground="{StaticResource GungunInkMutedBrush}" Glyph="&#xE72C;" />
                                 </Button>
                             </Grid>
 
-                            <TextBlock
+                            <Border
+                                x:Name="DateStripHost"
                                 Grid.Row="1"
-                                Style="{StaticResource CardMetaTextStyle}"
-                                Text="{x:Bind ViewModel.AgendaSummary, Mode=OneWay}" />
+                                Padding="0" />
 
                             <Grid Grid.Row="2">
+                                <Border
+                                    Margin="0,0,0,6"
+                                    Padding="12,10"
+                                    VerticalAlignment="Top"
+                                    Background="#F21B1F1A"
+                                    CornerRadius="14"
+                                    Visibility="{x:Bind ViewModel.JoinBannerVisibility, Mode=OneWay}">
+                                    <StackPanel Spacing="6">
+                                        <StackPanel Orientation="Horizontal" Spacing="7">
+                                            <FontIcon VerticalAlignment="Center" FontSize="11" Foreground="White" Glyph="&#xE714;" />
+                                            <TextBlock
+                                                FontSize="13"
+                                                FontWeight="SemiBold"
+                                                Foreground="White"
+                                                MaxLines="1"
+                                                Text="{x:Bind ViewModel.JoinTitle, Mode=OneWay}"
+                                                TextTrimming="CharacterEllipsis" />
+                                        </StackPanel>
+                                        <TextBlock
+                                            FontSize="11"
+                                            Foreground="#B3FFFFFF"
+                                            Text="{x:Bind ViewModel.JoinCountdown, Mode=OneWay}" />
+                                        <Button
+                                            Padding="12,5"
+                                            loc:Loc.Name="mainwindow.join-the-meeting"
+                                            Background="#F2A24B0B"
+                                            BorderThickness="0"
+                                            Click="OnJoinMeetingClick"
+                                            CornerRadius="13"
+                                            Foreground="White">
+                                            <StackPanel Orientation="Horizontal" Spacing="6">
+                                                <FontIcon FontSize="10" Glyph="&#xE714;" />
+                                                <TextBlock
+                                                    FontSize="11.5"
+                                                    FontWeight="SemiBold"
+                                                    Text="{x:Bind ViewModel.JoinLabel, Mode=OneWay}" />
+                                            </StackPanel>
+                                        </Button>
+                                    </StackPanel>
+                                </Border>
+
                                 <ScrollViewer
                                     HorizontalScrollMode="Disabled"
                                     VerticalScrollBarVisibility="Auto"
@@ -843,7 +1627,7 @@
                                                             Grid.Column="1"
                                                             VerticalAlignment="Center">
                                                             <TextBlock
-                                                                FontSize="12"
+                                                                FontSize="11.5"
                                                                 FontWeight="SemiBold"
                                                                 Foreground="{StaticResource GungunInkBrush}"
                                                                 MaxLines="1"
@@ -863,6 +1647,7 @@
                                                             Background="Transparent"
                                                             BorderThickness="0"
                                                             Click="OnEventReminderClick"
+                                                            AutomationProperties.Name="{x:Bind ReminderHint, Mode=OneWay}"
                                                             CornerRadius="11"
                                                             ToolTipService.ToolTip="{x:Bind ReminderHint, Mode=OneWay}">
                                                             <FontIcon
@@ -882,7 +1667,7 @@
                                     Spacing="6"
                                     Visibility="{x:Bind ViewModel.AgendaEmptyVisibility, Mode=OneWay}">
                                     <TextBlock
-                                        FontSize="12"
+                                        FontSize="11"
                                         Foreground="{StaticResource GungunInkMutedBrush}"
                                         Text="{x:Bind ViewModel.AgendaHint, Mode=OneWay}"
                                         TextWrapping="Wrap" />
@@ -903,7 +1688,7 @@
                         </Grid>
                     </Border>
                     <Border
-                        Width="{x:Bind ViewModel.CardWidth, Mode=OneWay}"
+                        x:Name="CardsEmptyCard"
                         Padding="16,14"
                         Background="{StaticResource GungunSkyCardBrush}"
                         BorderThickness="0"
@@ -917,10 +1702,22 @@
                                 loc:Loc.Text="mainwindow.every-card-is-hidden" />
                             <TextBlock
                                 Style="{StaticResource SettingHintTextStyle}"
-                                loc:Loc.Text="mainwindow.every-card-is-hidden-hint" />
+                                loc:Loc.Text="mainwindow.turn-one-back-on-in-settings" />
+                            <Button
+                                Padding="10,4"
+                                HorizontalAlignment="Left"
+                                loc:Loc.Name="mainwindow.open-card-settings"
+                                Background="{StaticResource GungunRowBrush}"
+                                BorderThickness="0"
+                                Click="OnOpenCardSettingsClick"
+                                loc:Loc.Content="mainwindow.choose-cards"
+                                CornerRadius="8"
+                                FontSize="11"
+                                Foreground="{StaticResource GungunInkBrush}" />
                         </StackPanel>
                     </Border>
-                </StackPanel>
+                    </Grid>
+                </Grid>
 
                 <!-- ===== Insights view ===== -->
                 <Grid
@@ -943,6 +1740,10 @@
                             <Grid.RowDefinitions>
                                 <RowDefinition Height="*" />
                             </Grid.RowDefinitions>
+                            <Rectangle
+                                Fill="{StaticResource GungunPaperGrainBrush}"
+                                IsHitTestVisible="False"
+                                Opacity="0.5" />
 
                             <Grid RowSpacing="2">
                                 <Grid.RowDefinitions>
@@ -999,7 +1800,7 @@
                                 <TextBlock
                                     Grid.Row="5"
                                     Margin="0,7,0,0"
-                                    FontSize="12"
+                                    FontSize="11.5"
                                     Foreground="{StaticResource GungunInkMutedBrush}"
                                     Text="{x:Bind Insights.PlannedText, Mode=OneWay}" />
 
@@ -1079,6 +1880,11 @@
                                 <RowDefinition Height="Auto" />
                             </Grid.RowDefinitions>
 
+                            <Rectangle
+                                Grid.RowSpan="3"
+                                Fill="{StaticResource GungunPaperGrainBrush}"
+                                IsHitTestVisible="False"
+                                Opacity="0.5" />
 
                             <!-- Pill toggle on the left, window range on the right -->
                             <Grid Grid.Row="0">
@@ -1119,32 +1925,92 @@
                                     Text="{x:Bind Insights.WeekRangeText, Mode=OneWay}" />
                             </Grid>
 
-                            <!-- Plot area: hairline grid lines behind bottom-aligned columns -->
-                            <Grid Grid.Row="1">
-                                <Grid IsHitTestVisible="False" VerticalAlignment="Stretch">
+                            <!--
+                                Plot area: a value axis, then hairline grid lines behind bottom-aligned
+                                columns. The axis and the lines share one 200 DIP block, which is the
+                                height the bars are scaled to - so a line is the number printed beside
+                                it rather than decoration.
+                            -->
+                            <Grid Grid.Row="1" ColumnSpacing="8">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+
+                                <Grid
+                                    MinWidth="22"
+                                    Height="{x:Bind Insights.PlotHeight, Mode=OneWay}"
+                                    VerticalAlignment="Top">
                                     <Grid.RowDefinitions>
                                         <RowDefinition Height="*" />
                                         <RowDefinition Height="*" />
                                         <RowDefinition Height="*" />
                                         <RowDefinition Height="*" />
+                                    </Grid.RowDefinitions>
+                                    <TextBlock
+                                        Margin="0,-8,0,0"
+                                        HorizontalAlignment="Right"
+                                        VerticalAlignment="Top"
+                                        Style="{StaticResource ChartAxisTextStyle}"
+                                        Text="{x:Bind Insights.AxisTop, Mode=OneWay}" />
+                                    <TextBlock
+                                        Grid.Row="1"
+                                        Margin="0,-8,0,0"
+                                        HorizontalAlignment="Right"
+                                        VerticalAlignment="Top"
+                                        Style="{StaticResource ChartAxisTextStyle}"
+                                        Text="{x:Bind Insights.AxisThreeQuarters, Mode=OneWay}" />
+                                    <TextBlock
+                                        Grid.Row="2"
+                                        Margin="0,-8,0,0"
+                                        HorizontalAlignment="Right"
+                                        VerticalAlignment="Top"
+                                        Style="{StaticResource ChartAxisTextStyle}"
+                                        Text="{x:Bind Insights.AxisHalf, Mode=OneWay}" />
+                                    <TextBlock
+                                        Grid.Row="3"
+                                        Margin="0,-8,0,0"
+                                        HorizontalAlignment="Right"
+                                        VerticalAlignment="Top"
+                                        Style="{StaticResource ChartAxisTextStyle}"
+                                        Text="{x:Bind Insights.AxisQuarter, Mode=OneWay}" />
+                                    <TextBlock
+                                        Grid.Row="3"
+                                        Margin="0,0,0,-8"
+                                        HorizontalAlignment="Right"
+                                        VerticalAlignment="Bottom"
+                                        Style="{StaticResource ChartAxisTextStyle}"
+                                        Text="{x:Bind Insights.AxisZero, Mode=OneWay}" />
+                                </Grid>
+
+                                <Grid Grid.Column="1">
+                                <Grid
+                                    Height="{x:Bind Insights.PlotHeight, Mode=OneWay}"
+                                    VerticalAlignment="Top"
+                                    IsHitTestVisible="False">
+                                    <Grid.RowDefinitions>
+                                        <RowDefinition Height="*" />
+                                        <RowDefinition Height="*" />
+                                        <RowDefinition Height="*" />
                                         <RowDefinition Height="*" />
                                     </Grid.RowDefinitions>
-                                    <Rectangle Grid.Row="1" Height="1" VerticalAlignment="Top" Fill="Black" Opacity="0.1" />
-                                    <Rectangle Grid.Row="2" Height="1" VerticalAlignment="Top" Fill="Black" Opacity="0.1" />
-                                    <Rectangle Grid.Row="3" Height="1" VerticalAlignment="Top" Fill="Black" Opacity="0.1" />
-                                    <Rectangle Grid.Row="4" Height="1" VerticalAlignment="Top" Fill="Black" Opacity="0.1" />
+                                    <Rectangle Height="1" VerticalAlignment="Top" Fill="{StaticResource GungunChartGridBrush}" />
+                                    <Rectangle Grid.Row="1" Height="1" VerticalAlignment="Top" Fill="{StaticResource GungunChartGridBrush}" />
+                                    <Rectangle Grid.Row="2" Height="1" VerticalAlignment="Top" Fill="{StaticResource GungunChartGridBrush}" />
+                                    <Rectangle Grid.Row="3" Height="1" VerticalAlignment="Top" Fill="{StaticResource GungunChartGridBrush}" />
+                                    <Rectangle Grid.Row="3" Height="1" VerticalAlignment="Bottom" Fill="{StaticResource GungunChartGridBrush}" />
                                 </Grid>
 
                                 <TextBlock
                                     HorizontalAlignment="Center"
                                     VerticalAlignment="Center"
-                                    FontSize="12"
+                                    FontSize="11.5"
                                     Foreground="{StaticResource GungunInkMutedBrush}"
                                     loc:Loc.Text="mainwindow.finish-a-task-or-a-focus-session"
                                     Visibility="{x:Bind Insights.ChartEmptyVisibility, Mode=OneWay}" />
 
                                 <ItemsControl
-                                    VerticalAlignment="Bottom"
+                                    VerticalAlignment="Top"
                                     ItemsSource="{x:Bind Insights.WeeklyChartData}"
                                     SizeChanged="OnChartPlotSizeChanged">
                                     <ItemsControl.ItemsPanel>
@@ -1186,12 +2052,12 @@
                                                     Spacing="2">
                                                     <TextBlock
                                                         HorizontalAlignment="Center"
-                                                        FontSize="12"
+                                                        FontSize="11"
                                                         Foreground="{StaticResource GungunInkBrush}"
                                                         Text="{x:Bind DayName}" />
                                                     <TextBlock
                                                         HorizontalAlignment="Center"
-                                                        FontSize="12"
+                                                        FontSize="11"
                                                         Foreground="{StaticResource GungunInkMutedBrush}"
                                                         Text="{x:Bind DateNumber}" />
                                                 </StackPanel>
@@ -1199,6 +2065,7 @@
                                         </DataTemplate>
                                     </ItemsControl.ItemTemplate>
                                 </ItemsControl>
+                                </Grid>
                             </Grid>
 
                             <!-- Legend -->
@@ -1206,12 +2073,17 @@
                                 Grid.Row="2"
                                 Orientation="Horizontal"
                                 Spacing="16">
-                                <StackPanel Orientation="Horizontal" Spacing="7">
+                                <StackPanel
+                                    Orientation="Horizontal"
+                                    Spacing="7"
+                                    Visibility="{x:Bind Insights.CompletedVisibility, Mode=OneWay}">
                                     <Border
                                         Width="9"
                                         Height="9"
                                         VerticalAlignment="Center"
                                         Background="{StaticResource GungunChartCompletedBrush}"
+                                        BorderBrush="{StaticResource GungunInkFaintBrush}"
+                                        BorderThickness="0.5"
                                         CornerRadius="2" />
                                     <TextBlock
                                         Style="{StaticResource CardChipTextStyle}"
@@ -1226,6 +2098,8 @@
                                         Height="9"
                                         VerticalAlignment="Center"
                                         Background="{StaticResource GungunChartPlannedBrush}"
+                                        BorderBrush="{StaticResource GungunInkFaintBrush}"
+                                        BorderThickness="0.5"
                                         CornerRadius="2" />
                                     <TextBlock Style="{StaticResource CardChipTextStyle}" loc:Loc.Text="mainwindow.planned" />
                                 </StackPanel>
@@ -1233,379 +2107,6 @@
                         </Grid>
                     </Border>
                 </Grid>
-
-
-                <!-- ===== Customize view: General · Focus · Customize workspace ===== -->
-        <Grid
-            x:Name="CustomizeView"
-            Grid.Row="1"
-            ColumnSpacing="8"
-            Visibility="Collapsed">
-            <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="320" />
-                <ColumnDefinition Width="*" />
-                <ColumnDefinition Width="*" />
-            </Grid.ColumnDefinitions>
-
-            <!-- ===== General ===== -->
-            <Border
-                Padding="14,12"
-                Background="{StaticResource GungunMintCardBrush}"
-                BorderThickness="0"
-                CornerRadius="18">
-                <Grid>
-                    <ScrollViewer
-                        HorizontalScrollMode="Disabled"
-                        VerticalScrollBarVisibility="Auto"
-                        VerticalScrollMode="Enabled">
-                        <StackPanel Spacing="9">
-                            <StackPanel Orientation="Horizontal" Spacing="7">
-                                <FontIcon FontSize="12" Foreground="{StaticResource GungunInkMutedBrush}" Glyph="&#xE713;" />
-                                <TextBlock Style="{StaticResource CardTitleTextStyle}" loc:Loc.Text="settings.section.general.title" />
-                            </StackPanel>
-
-                            <Grid ColumnSpacing="8">
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="*" />
-                                    <ColumnDefinition Width="Auto" />
-                                </Grid.ColumnDefinitions>
-                                <TextBlock Style="{StaticResource SettingLabelTextStyle}" loc:Loc.Text="settingswindow.open-the-notch" />
-                                <StackPanel
-                                    Grid.Column="1"
-                                    Orientation="Horizontal"
-                                    Spacing="7">
-                                    <TextBlock Style="{StaticResource SettingValueTextStyle}" loc:Loc.Text="mainwindow.hover" />
-                                    <ToggleSwitch
-                                        loc:Loc.Name="shellpage.open-on-hover"
-                                        IsOn="{x:Bind ViewModel.HoverToOpen, Mode=TwoWay}"
-                                        Style="{StaticResource SettingsToggleStyle}"
-                                        Toggled="OnHoverToggled" />
-                                </StackPanel>
-                            </Grid>
-
-                            <Grid ColumnSpacing="8">
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="*" />
-                                    <ColumnDefinition Width="Auto" />
-                                </Grid.ColumnDefinitions>
-                                <TextBlock Style="{StaticResource SettingLabelTextStyle}" loc:Loc.Text="shellpage.notch-pill" />
-                                <ToggleSwitch
-                                    Grid.Column="1"
-                                    loc:Loc.Name="settingswindow.show-notch-level-pill"
-                                    IsOn="{x:Bind ViewModel.ShowPill, Mode=TwoWay}"
-                                    Style="{StaticResource SettingsToggleStyle}"
-                                    Toggled="OnShowPillToggled" />
-                            </Grid>
-
-                            <TextBlock
-                                Style="{StaticResource SettingHintTextStyle}"
-                                loc:Loc.Text="mainwindow.off-keeps-gungun-hidden"
-                                TextWrapping="Wrap" />
-
-                            <Grid ColumnSpacing="8">
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="*" />
-                                    <ColumnDefinition Width="Auto" />
-                                </Grid.ColumnDefinitions>
-                                <TextBlock Style="{StaticResource SettingLabelTextStyle}" loc:Loc.Text="settingswindow.open-shortcut" />
-                                <Button
-                                    Grid.Column="1"
-                                    HorizontalAlignment="Right"
-                                    loc:Loc.Name="settingswindow.change-the-open-shortcut"
-                                    Click="OnShortcutButtonClick"
-                                    Content="{x:Bind ViewModel.ShortcutLabel, Mode=OneWay}"
-                                    Style="{StaticResource GhostActionButtonStyle}" />
-                            </Grid>
-
-                            <TextBlock
-                                Style="{StaticResource SettingHintTextStyle}"
-                                loc:Loc.Text="settingswindow.the-chord-that-opens-the-notch" />
-
-                            <TextBlock
-                                Style="{StaticResource SettingHintTextStyle}"
-                                loc:Loc.Text="mainwindow.settings-hint"
-                                TextWrapping="Wrap" />
-                        </StackPanel>
-                    </ScrollViewer>
-                </Grid>
-            </Border>
-
-            <!-- ===== Focus ===== -->
-            <Border
-                Grid.Column="1"
-                Padding="14,12"
-                Background="{StaticResource GungunLilacCardBrush}"
-                BorderThickness="0"
-                CornerRadius="18">
-                <Grid>
-                    <Grid RowSpacing="9">
-                        <Grid.RowDefinitions>
-                            <RowDefinition Height="Auto" />
-                            <RowDefinition Height="Auto" />
-                            <RowDefinition Height="Auto" />
-                            <RowDefinition Height="Auto" />
-                            <RowDefinition Height="Auto" />
-                            <RowDefinition Height="Auto" />
-                            <RowDefinition Height="Auto" />
-                            <RowDefinition Height="Auto" />
-                            <RowDefinition Height="*" />
-                            <RowDefinition Height="Auto" />
-                        </Grid.RowDefinitions>
-
-                        <StackPanel Orientation="Horizontal" Spacing="7">
-                            <FontIcon FontSize="12" Foreground="{StaticResource GungunInkMutedBrush}" Glyph="&#xE916;" />
-                            <TextBlock Style="{StaticResource CardTitleTextStyle}" loc:Loc.Text="mainwindow.focus" />
-                        </StackPanel>
-
-                        <Grid Grid.Row="1">
-                            <TextBlock Style="{StaticResource SettingLabelTextStyle}" loc:Loc.Text="settingswindow.default-timer" />
-                            <Border
-                                Padding="9,3"
-                                HorizontalAlignment="Right"
-                                Background="{StaticResource GungunChipBrush}"
-                                CornerRadius="8">
-                                <TextBlock Style="{StaticResource SettingValueTextStyle}" Text="{x:Bind ViewModel.FocusDefaultLabel}" />
-                            </Border>
-                        </Grid>
-
-                        <Grid Grid.Row="2">
-                            <TextBlock Style="{StaticResource SettingLabelTextStyle}" loc:Loc.Text="mainwindow.duration" />
-                            <StackPanel
-                                HorizontalAlignment="Right"
-                                Orientation="Horizontal"
-                                Spacing="8">
-                                <Button
-                                    Click="OnFocusMinusClick"
-                                    Style="{StaticResource StepperButtonStyle}"
-                                    loc:Loc.ToolTip="settingswindow.shorter-sessions">
-                                    <FontIcon FontSize="9" Glyph="&#xE738;" />
-                                </Button>
-                                <TextBlock
-                                    MinWidth="42"
-                                    VerticalAlignment="Center"
-                                    FontSize="12"
-                                    FontWeight="SemiBold"
-                                    Foreground="{StaticResource GungunInkBrush}"
-                                    Text="{x:Bind ViewModel.FocusMinutesLabel, Mode=OneWay}"
-                                    TextAlignment="Center" />
-                                <Button
-                                    Click="OnFocusPlusClick"
-                                    Style="{StaticResource StepperButtonStyle}"
-                                    loc:Loc.ToolTip="settingswindow.longer-sessions">
-                                    <FontIcon FontSize="9" Glyph="&#xE710;" />
-                                </Button>
-                            </StackPanel>
-                        </Grid>
-
-                        <Grid Grid.Row="3">
-                            <TextBlock Style="{StaticResource SettingLabelTextStyle}" loc:Loc.Text="settingswindow.completion-sound" />
-                            <ToggleSwitch
-                                loc:Loc.Name="settingswindow.completion-sound"
-                                IsOn="{x:Bind ViewModel.CompletionSound, Mode=TwoWay}"
-                                Style="{StaticResource SettingsToggleStyle}" />
-                        </Grid>
-
-                        <Grid Grid.Row="4">
-                            <TextBlock Style="{StaticResource SettingLabelTextStyle}" loc:Loc.Text="settingswindow.reminder-sound" />
-                            <ToggleSwitch
-                                loc:Loc.Name="settingswindow.reminder-sound"
-                                IsOn="{x:Bind ViewModel.ReminderSound, Mode=TwoWay}"
-                                Style="{StaticResource SettingsToggleStyle}" />
-                        </Grid>
-
-                        <Grid Grid.Row="5">
-                            <TextBlock Style="{StaticResource SettingLabelTextStyle}" loc:Loc.Text="settingswindow.chime-volume" />
-                            <StackPanel
-                                HorizontalAlignment="Right"
-                                Orientation="Horizontal"
-                                Spacing="8">
-                                <Button
-                                    loc:Loc.Name="settingswindow.quieter-chime"
-                                    Click="OnChimeVolumeMinusClick"
-                                    Style="{StaticResource StepperButtonStyle}"
-                                    loc:Loc.ToolTip="settingswindow.quieter-chime">
-                                    <FontIcon FontSize="9" Glyph="&#xE738;" />
-                                </Button>
-                                <TextBlock
-                                    MinWidth="42"
-                                    VerticalAlignment="Center"
-                                    FontSize="12"
-                                    FontWeight="SemiBold"
-                                    Foreground="{StaticResource GungunInkBrush}"
-                                    Text="{x:Bind ViewModel.ChimeVolumeLabel, Mode=OneWay}"
-                                    TextAlignment="Center" />
-                                <Button
-                                    loc:Loc.Name="settingswindow.louder-chime"
-                                    Click="OnChimeVolumePlusClick"
-                                    Style="{StaticResource StepperButtonStyle}"
-                                    loc:Loc.ToolTip="settingswindow.louder-chime">
-                                    <FontIcon FontSize="9" Glyph="&#xE710;" />
-                                </Button>
-                            </StackPanel>
-                        </Grid>
-
-                        <Grid Grid.Row="6">
-                            <TextBlock Style="{StaticResource SettingLabelTextStyle}" loc:Loc.Text="settingswindow.expiry-tray" />
-                            <ToggleSwitch
-                                loc:Loc.Name="settingswindow.expiry-tray"
-                                IsOn="{x:Bind ViewModel.ExpiryTray, Mode=TwoWay}"
-                                Style="{StaticResource SettingsToggleStyle}" />
-                        </Grid>
-
-                        <TextBlock
-                            Grid.Row="7"
-                            Style="{StaticResource SettingHintTextStyle}"
-                            loc:Loc.Text="settingswindow.both-sounds-use-this-level" />
-
-                        <StackPanel Grid.Row="9" Spacing="5">
-                            <Border Height="1" Background="{StaticResource GungunInkFaintBrush}" Opacity="0.25" />
-                            <Grid>
-                                <TextBlock Style="{StaticResource SettingsHeaderTextStyle}" loc:Loc.Text="settingswindow.permissions-and-updates" />
-                                <TextBlock HorizontalAlignment="Right" Style="{StaticResource CardMetaTextStyle}" loc:Loc.Text="settingswindow.version-short" />
-                            </Grid>
-                            <StackPanel Orientation="Horizontal" Spacing="10">
-                                <TextBlock Style="{StaticResource SettingHintTextStyle}" Text="{x:Bind ViewModel.CalendarState, Mode=OneWay}" />
-                                <TextBlock Style="{StaticResource SettingHintTextStyle}" loc:Loc.Text="settingswindow.notifications-on" />
-                            </StackPanel>
-                        </StackPanel>
-                    </Grid>
-                </Grid>
-            </Border>
-
-            <!-- ===== Customize workspace ===== -->
-            <Border
-                Grid.Column="2"
-                Padding="14,12"
-                Background="{StaticResource GungunSkyCardBrush}"
-                BorderThickness="0"
-                CornerRadius="18">
-                <Grid>
-                    <Grid RowSpacing="6">
-                        <Grid.RowDefinitions>
-                            <RowDefinition Height="Auto" />
-                            <RowDefinition Height="Auto" />
-                            <RowDefinition Height="*" />
-                            <RowDefinition Height="Auto" />
-                            <RowDefinition Height="Auto" />
-                        </Grid.RowDefinitions>
-
-                        <StackPanel Orientation="Horizontal" Spacing="7">
-                            <FontIcon FontSize="12" Foreground="{StaticResource GungunInkMutedBrush}" Glyph="&#xE15C;" />
-                            <TextBlock Style="{StaticResource CardTitleTextStyle}" loc:Loc.Text="mainwindow.customize-workspace" />
-                        </StackPanel>
-
-                        <TextBlock
-                            Grid.Row="1"
-                            Style="{StaticResource SettingHintTextStyle}"
-                            loc:Loc.Text="settingswindow.drag-to-reorder" />
-
-                        <ListView
-                            x:Name="CardSettingsList"
-                            Grid.Row="2"
-                            Margin="0,0,0,4"
-                            Padding="0"
-                            AllowDrop="True"
-                            CanReorderItems="True"
-                            ItemsSource="{x:Bind ViewModel.CardRows}"
-                            SelectionMode="None">
-                            <ListView.ItemContainerStyle>
-                                <Style TargetType="ListViewItem">
-                                    <Setter Property="Padding" Value="0" />
-                                    <Setter Property="Margin" Value="0,0,0,5" />
-                                    <Setter Property="MinHeight" Value="0" />
-                                    <Setter Property="HorizontalContentAlignment" Value="Stretch" />
-                                </Style>
-                            </ListView.ItemContainerStyle>
-                            <ListView.ItemTemplate>
-                                <DataTemplate x:DataType="vm:CardSettingRow">
-                                    <Grid
-                                        Padding="9,6"
-                                        Background="#59FFFFFF"
-                                        ColumnSpacing="8"
-                                        CornerRadius="10">
-                                        <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="Auto" />
-                                            <ColumnDefinition Width="*" />
-                                            <ColumnDefinition Width="Auto" />
-                                            <ColumnDefinition Width="Auto" />
-                                        </Grid.ColumnDefinitions>
-                                        <FontIcon
-                                            FontSize="12"
-                                            Foreground="{StaticResource GungunInkMutedBrush}"
-                                            Glyph="{x:Bind Glyph}" />
-                                        <TextBlock
-                                            Grid.Column="1"
-                                            Style="{StaticResource SettingLabelTextStyle}"
-                                            Text="{x:Bind Title}" />
-                                        <ToggleSwitch
-                                            Grid.Column="2"
-                                            IsOn="{x:Bind IsVisible, Mode=TwoWay}"
-                                            Style="{StaticResource SettingsToggleStyle}" />
-                                        <FontIcon
-                                            Grid.Column="3"
-                                            VerticalAlignment="Center"
-                                            FontSize="11"
-                                            Foreground="{StaticResource GungunInkFaintBrush}"
-                                            Glyph="&#xE700;"
-                                            loc:Loc.ToolTip="settingswindow.drag-to-reorder" />
-                                    </Grid>
-                                </DataTemplate>
-                            </ListView.ItemTemplate>
-                        </ListView>
-
-                        <TextBlock
-                            Grid.Row="3"
-                            Style="{StaticResource SettingHintTextStyle}"
-                            loc:Loc.Text="mainwindow.hidden-cards-keep-their-content" />
-
-                        <StackPanel Grid.Row="4" Spacing="4">
-                            <Border Height="1" Background="{StaticResource GungunInkFaintBrush}" Opacity="0.25" />
-                            <TextBlock Style="{StaticResource SettingsHeaderTextStyle}" loc:Loc.Text="settings.section.appearance.title" />
-                            <StackPanel Orientation="Horizontal" Spacing="6">
-                                <Border Padding="8,3" Background="{StaticResource GungunChipBrush}" CornerRadius="8">
-                                    <TextBlock Style="{StaticResource CardMetaTextStyle}" Text="{x:Bind ViewModel.ThemeName, Mode=OneWay}" />
-                                </Border>
-                                <Border Padding="8,3" Background="{StaticResource GungunChipBrush}" CornerRadius="8">
-                                    <TextBlock Style="{StaticResource CardMetaTextStyle}" Text="{x:Bind ViewModel.CardStyleName, Mode=OneWay}" />
-                                </Border>
-                                <Button
-                                    loc:Loc.Name="mainwindow.open-settings"
-                                    Click="OnSettingsClick"
-                                    loc:Loc.Content="settingswindow.change-the-shortcut"
-                                    Style="{StaticResource GhostActionButtonStyle}" />
-                            </StackPanel>
-                        </StackPanel>
-                    </Grid>
-                </Grid>
-            </Border>
-        </Grid>
-
-                <!-- Two layers above every card: the grain (one procedural tile, so the whole
-                     shell has the tooth of one piece of paper) and the catchlight that follows
-                     the pointer. Neither takes hit-testing, so nothing under them changes. -->
-                <Rectangle
-                    x:Name="GrainOverlay"
-                    Grid.RowSpan="2"
-                    Margin="-10"
-                    Fill="{StaticResource GungunGrainBrush}"
-                    IsHitTestVisible="False"
-                    Opacity="{x:Bind ViewModel.GrainOpacity, Mode=OneWay}"
-                    RadiusX="26"
-                    RadiusY="26" />
-
-                <Border
-                    x:Name="SheenOverlay"
-                    Grid.RowSpan="2"
-                    Margin="-10"
-                    Background="{StaticResource GungunSheenBrush}"
-                    CornerRadius="26"
-                    IsHitTestVisible="False"
-                    Opacity="0"
-                    RenderTransformOrigin="0.5,0.5">
-                    <Border.RenderTransform>
-                        <TranslateTransform x:Name="SheenTranslate" X="0" />
-                    </Border.RenderTransform>
-                </Border>
             </Grid>
         </Border>
     </Grid>

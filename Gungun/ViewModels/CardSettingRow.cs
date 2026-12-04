@@ -1,6 +1,6 @@
 namespace Gungun.ViewModels;
 
-/// <summary>Row in the Customize list: icon, label, visibility toggle.</summary>
+/// <summary>Row in the Settings → Workspace &amp; Cards list: icon, label, visibility toggle.</summary>
 public sealed class CardSettingRow : ObservableObject
 {
     private bool _isVisible;

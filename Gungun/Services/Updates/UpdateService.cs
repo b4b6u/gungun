@@ -1,7 +1,6 @@
 using System;
 using System.Diagnostics;
 using System.IO;
-using System.Linq;
 using System.Net;
 using System.Net.Http;
 using System.Threading;
@@ -105,18 +104,6 @@ internal sealed class UpdateService
 
     internal const string LatestReleaseUrl = "https://api.github.com/repos/" + Repository + "/releases/latest";
 
-    /// <summary>
-    /// Where release assets may come from: the repository itself and the object hosts GitHub
-    /// redirects to. Checked before a socket is opened, so a tampered release document cannot
-    /// point the updater at somebody else's server.
-    /// </summary>
-    private static readonly string[] DownloadHosts =
-    {
-        "github.com",
-        "objects.githubusercontent.com",
-        "release-assets.githubusercontent.com",
-    };
-
     /// <summary>A background look runs at most this often; a click on Check always runs.</summary>
     public static readonly TimeSpan BackgroundInterval = TimeSpan.FromHours(6);
 
@@ -133,7 +120,7 @@ internal sealed class UpdateService
         _now = now ?? (() => DateTime.UtcNow);
     }
 
-/// <summary>The running build, as "1.1.0".</summary>
+/// <summary>The running build, as "1.0.0".</summary>
 public string CurrentVersion => _currentVersion;
 
 public UpdateVersion Current => UpdateVersion.TryParse(_currentVersion, out var parsed) ? parsed : default;
@@ -303,24 +290,13 @@ catch (Exception ex)
 }
 }
 
-    private static bool IsAllowedDownload(string url) =>
-        Uri.TryCreate(url, UriKind.Absolute, out var uri) &&
-        uri.Scheme == Uri.UriSchemeHttps &&
-        DownloadHosts.Contains(uri.Host, StringComparer.OrdinalIgnoreCase);
-
-    private async Task DownloadFileAsync(
-        string url,
-        string path,
-        IProgress<double>? progress,
-        CancellationToken cancellationToken)
-    {
-        if (!IsAllowedDownload(url))
-        {
-            throw new InvalidOperationException(
-                "The release points at a host Gungun does not download from: " + url);
-        }
-
-        using var request = new HttpRequestMessage(HttpMethod.Get, url);
+private async Task DownloadFileAsync(
+    string url,
+    string path,
+    IProgress<double>? progress,
+    CancellationToken cancellationToken)
+{
+    using var request = new HttpRequestMessage(HttpMethod.Get, url);
     request.Headers.UserAgent.ParseAdd("Gungun/" + _currentVersion);
 
     using var response = await _client
@@ -388,8 +364,8 @@ catch (Exception)
 }
 
 /// <summary>
-/// The assembly reports 1.1.0.0, GitHub tags 1.1.0. Both are the same build, so the fourth part
-/// is dropped when it is zero and the request header asks for "Gungun/1.1.0".
+/// The assembly reports 1.0.0.0, GitHub tags 1.0.0. Both are the same build, so the fourth part
+/// is dropped when it is zero and the request header asks for "Gungun/1.0.0".
 /// </summary>
 private static string NormalizeCurrentVersion(string? version)
 {

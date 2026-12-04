@@ -2,6 +2,7 @@ using Gungun.ViewModels;
 using Microsoft.UI.Dispatching;
 using Microsoft.Win32;
 
+using Gungun.Localization;
 namespace Gungun.Services;
 
 /// <summary>
@@ -62,12 +63,18 @@ public sealed class FocusTimerService : ObservableObject, IDisposable
 
     public string PlayGlyph => _isRunning ? "\uE769" : "\uE768";
 
-    public string PlayLabel => _isRunning ? "Pause" : "Start";
+    public string PlayLabel => _isRunning
+        ? Loc.T("focus.pause", "Pause")
+        : Loc.T("focus.start", "Start");
 
     public int SessionMinutes => (int)_sessionLength.TotalMinutes;
 
     public string StateLabel =>
-        _completed ? "COMPLETE" : _isRunning ? "IN FOCUS" : "FOCUS";
+        _completed
+            ? Loc.T("focus.state-complete", "COMPLETE")
+            : _isRunning
+                ? Loc.T("focus.state-in-focus", "IN FOCUS")
+                : Loc.T("focus.state-focus", "FOCUS");
 
     public string DurationLabel => $"{(int)_sessionLength.TotalMinutes} min session · pauses on sleep";
 

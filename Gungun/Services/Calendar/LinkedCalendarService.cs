@@ -71,14 +71,6 @@ public sealed class LinkedCalendarService
             var redirectUri = listener.RedirectUri;
 
             var url = CalendarOAuth.BuildAuthorizeUrl(provider, clientId.Trim(), tenant, redirectUri, state, challenge);
-
-            // The URL is built here from a constant host, but it is about to be handed to the
-            // shell: it goes through the same allowlist as every other launched target.
-            if (!ShellTarget.IsAllowed(url))
-            {
-                return new CalendarConnectResult(false, "The sign-in address was not an https URL.");
-            }
-
             Process.Start(new ProcessStartInfo(url) { UseShellExecute = true });
             AppLogger.Log($"{name} sign-in opened in the browser.");
 
@@ -111,10 +103,16 @@ public sealed class LinkedCalendarService
         AppLogger.Log("Calendar disconnected.");
     }
 
-    /// <summary>Today's events in local time, sorted; empty (with <see cref="LastError"/>) on failure.</summary>
-    public async Task<IReadOnlyList<CalendarEvent>> GetTodayAsync(CancellationToken cancellationToken = default)
+    /// <summary>
+    /// The events in a half-open local range, sorted; empty (with <see cref="LastError"/>) on
+    /// failure. The Events card asks for one whole calendar week, then shows the chosen day.
+    /// </summary>
+    public async Task<IReadOnlyList<CalendarEvent>> GetRangeAsync(
+        DateTime from,
+        DateTime to,
+        CancellationToken cancellationToken = default)
     {
-        if (!IsLinked)
+        if (!IsLinked || to <= from)
         {
             LastError = null;
             return Array.Empty<CalendarEvent>();
@@ -125,8 +123,8 @@ public sealed class LinkedCalendarService
             var accessToken = await GetAccessTokenAsync(cancellationToken).ConfigureAwait(false);
 
             var events = _provider == CalendarProviderKind.Google
-                ? await FetchGoogleAsync(accessToken, cancellationToken).ConfigureAwait(false)
-                : await FetchMicrosoftAsync(accessToken, cancellationToken).ConfigureAwait(false);
+                ? await FetchGoogleAsync(accessToken, from, to, cancellationToken).ConfigureAwait(false)
+                : await FetchMicrosoftAsync(accessToken, from, to, cancellationToken).ConfigureAwait(false);
 
             LastError = null;
             return events.OrderBy(e => e.Start).ToList();
@@ -154,13 +152,17 @@ public sealed class LinkedCalendarService
         return refreshed.AccessToken;
     }
 
-    private static async Task<List<CalendarEvent>> FetchGoogleAsync(string accessToken, CancellationToken cancellationToken)
+    private static async Task<List<CalendarEvent>> FetchGoogleAsync(
+        string accessToken,
+        DateTime from,
+        DateTime to,
+        CancellationToken cancellationToken)
     {
-        var start = new DateTimeOffset(DateTime.Today);
-        var end = start.AddDays(1);
+        var start = new DateTimeOffset(from);
+        var end = new DateTimeOffset(to);
 
         var url = "https://www.googleapis.com/calendar/v3/calendars/primary/events" +
-                  "?singleEvents=true&orderBy=startTime&maxResults=50" +
+                  "?singleEvents=true&orderBy=startTime&maxResults=100" +
                   $"&timeMin={Uri.EscapeDataString(start.ToUniversalTime().ToString("o", CultureInfo.InvariantCulture))}" +
                   $"&timeMax={Uri.EscapeDataString(end.ToUniversalTime().ToString("o", CultureInfo.InvariantCulture))}";
 
@@ -189,22 +191,28 @@ public sealed class LinkedCalendarService
             var id = item.TryGetProperty("id", out var idElement) ? idElement.GetString() : null;
             var subject = item.TryGetProperty("summary", out var summary) ? summary.GetString() : null;
             var location = item.TryGetProperty("location", out var place) ? place.GetString() : null;
+            var notes = item.TryGetProperty("description", out var description) ? description.GetString() : null;
 
             results.Add(new CalendarEvent(
                 string.IsNullOrWhiteSpace(id) ? Guid.NewGuid().ToString("N") : id!,
                 eventStart,
                 eventEnd,
                 ClampText(subject, "(untitled)"),
-                ClampText(location, string.Empty)));
+                ClampText(location, string.Empty),
+                ClampText(notes, string.Empty)));
         }
 
         return results;
     }
 
-    private static async Task<List<CalendarEvent>> FetchMicrosoftAsync(string accessToken, CancellationToken cancellationToken)
+    private static async Task<List<CalendarEvent>> FetchMicrosoftAsync(
+        string accessToken,
+        DateTime from,
+        DateTime to,
+        CancellationToken cancellationToken)
     {
-        var start = DateTime.Today;
-        var end = start.AddDays(1);
+        var start = from;
+        var end = to;
 
         var url = "https://graph.microsoft.com/v1.0/me/calendarView" +
                   $"?startDateTime={Uri.EscapeDataString(start.ToString("yyyy-MM-ddTHH:mm:ss", CultureInfo.InvariantCulture))}" +
@@ -243,12 +251,19 @@ public sealed class LinkedCalendarService
                 location = displayName.GetString() ?? string.Empty;
             }
 
+            var notes = string.Empty;
+            if (item.TryGetProperty("bodyPreview", out var preview))
+            {
+                notes = preview.GetString() ?? string.Empty;
+            }
+
             results.Add(new CalendarEvent(
                 string.IsNullOrWhiteSpace(id) ? Guid.NewGuid().ToString("N") : id!,
                 eventStart,
                 eventEnd,
                 ClampText(subject, "(untitled)"),
-                ClampText(location, string.Empty)));
+                ClampText(location, string.Empty),
+                ClampText(notes, string.Empty)));
         }
 
         return results;

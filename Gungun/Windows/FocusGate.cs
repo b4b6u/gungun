@@ -14,7 +14,6 @@ internal sealed class FocusGate
 {
     private readonly IntPtr _hwnd;
     private bool _interactive;
-    private bool _nonActivatingInForce;
 
     internal FocusGate(IntPtr hwnd)
     {
@@ -24,8 +23,6 @@ internal sealed class FocusGate
 
     /// <summary>True while the overlay owns keyboard focus (text editing).</summary>
     internal bool IsInteractive => _interactive;
-
-    internal bool NonActivatingActive => _nonActivatingInForce;
 
     internal event EventHandler<bool>? InteractiveChanged;
 
@@ -62,11 +59,6 @@ internal sealed class FocusGate
         InteractiveChanged?.Invoke(this, false);
     }
 
-    private void ApplyNonActivating(bool noActivate)
-    {
-        if (WindowStyle.SetExStyle(_hwnd, NativeMethods.WS_EX_NOACTIVATE, noActivate))
-        {
-            _nonActivatingInForce = noActivate;
-        }
-    }
+    private void ApplyNonActivating(bool noActivate) =>
+        WindowStyle.SetExStyle(_hwnd, NativeMethods.WS_EX_NOACTIVATE, noActivate);
 }

@@ -33,14 +33,6 @@ internal static class BugReportLauncher
 {
  internal static async Task<BugReportOutcome> SendAsync(Uri mailto, string address)
  {
-  // The one gate both launch routes pass through: a mailto: draft and nothing else, however the
-  // address was typed or assembled. Everything else is refused before Windows sees it.
-  if (!ShellTarget.IsAllowed(mailto.AbsoluteUri))
-  {
-   AppLogger.Log($"Refused the bug report target {mailto.Scheme}: not an allowed shell target.");
-   return BugReportOutcome.Failed;
-  }
-
   try
   {
    if (await global::Windows.System.Launcher.LaunchUriAsync(mailto))

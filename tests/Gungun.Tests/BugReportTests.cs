@@ -10,31 +10,31 @@ namespace Gungun.Tests;
 /// </summary>
 public sealed class BugReportTests
 {
- private static readonly Version Shipping = new(1, 1, 0, 0);
+ private static readonly Version Shipping = new(1, 0, 0, 0);
 
  [Fact]
  public void TheAddressIsTheProjectsPlusAddress()
  {
   // A '+' is part of the address taken before the question mark, not a space and not an escape.
   Assert.Equal("yogjain2+gungun@gmail.com", BugReport.Address);
-  Assert.StartsWith("mailto:yogjain2+gungun@gmail.com?", BugReport.Mailto("1.1.0", "Windows 11").AbsoluteUri, StringComparison.Ordinal);
+  Assert.StartsWith("mailto:yogjain2+gungun@gmail.com?", BugReport.Mailto("1.0.0", "Windows 11").AbsoluteUri, StringComparison.Ordinal);
  }
 
  [Fact]
  public void TheSubjectCarriesTheBuildNumber()
  {
-  Assert.Equal("Gungun Bug Report (v1.1.0)", BugReport.SubjectFor("1.1.0"));
+  Assert.Equal("Gungun Bug Report (v1.0.0)", BugReport.SubjectFor("1.0.0"));
 
-  var subject = Query(BugReport.Mailto("1.1.0", "Windows 11"), "subject");
-  Assert.Equal("Gungun Bug Report (v1.1.0)", subject);
+  var subject = Query(BugReport.Mailto("1.0.0", "Windows 11"), "subject");
+  Assert.Equal("Gungun Bug Report (v1.0.0)", subject);
  }
 
  [Fact]
  public void TheBodyAsksThreeQuestionsAndAnswersTheFirstTwoItself()
  {
-  var body = Query(BugReport.Mailto("1.1.0", "Windows 11, version 10.0 (build 26100), 64-bit"), "body");
+  var body = Query(BugReport.Mailto("1.0.0", "Windows 11, version 10.0 (build 26100), 64-bit"), "body");
 
-  Assert.Equal("App version: 1.1.0", body.Split(Environment.NewLine)[0]);
+  Assert.Equal("App version: 1.0.0", body.Split(Environment.NewLine)[0]);
   Assert.Contains("OS: Windows 11, version 10.0 (build 26100), 64-bit", body, StringComparison.Ordinal);
   Assert.Contains("What happened:", body, StringComparison.Ordinal);
   Assert.Contains("Steps to reproduce:", body, StringComparison.Ordinal);
@@ -50,11 +50,11 @@ public sealed class BugReportTests
  [Fact]
  public void TheVersionIsTheThreePartoneTheAboutBoxShows()
  {
-  Assert.Equal("1.1.0", BugReport.VersionText(Shipping));
-  Assert.Equal("1.1.0", BugReport.VersionText(new Version(1, 1, 0, 42)));
+  Assert.Equal("1.0.0", BugReport.VersionText(Shipping));
+  Assert.Equal("1.0.0", BugReport.VersionText(new Version(1, 0, 0, 42)));
 
   // An unversioned build says what it knows rather than printing 0.0.0.
-  Assert.Equal("1.1", BugReport.VersionText(new Version(1, 1)));
+  Assert.Equal("1.0", BugReport.VersionText(new Version(1, 0)));
   Assert.Equal("unknown", BugReport.VersionText(null));
  }
 
@@ -72,7 +72,7 @@ public sealed class BugReportTests
  [Fact]
  public void TheLinkSurvivesSpacesCommasAndNewlines()
  {
-  var uri = BugReport.Mailto("1.1.0", "Windows 11, version 10.0 (build 26100), 64-bit");
+  var uri = BugReport.Mailto("1.0.0", "Windows 11, version 10.0 (build 26100), 64-bit");
 
   // Only the address and the one '?' stay literal; a raw newline in a mailto is how a link
   // gets truncated by whatever client receives it.

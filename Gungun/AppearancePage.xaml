@@ -1,0 +1,208 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<UserControl
+    x:Class="Gungun.AppearancePage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:loc="using:Gungun.Localization"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    xmlns:vm="using:Gungun.ViewModels"
+    mc:Ignorable="d">
+
+    <!--
+        Appearance lives in the settings window's content pane. Everything on it writes through
+        AppearanceSettingsViewModel, which saves and then asks AppearanceService to repaint the
+        notch underneath, so the previews on this page and the real shell never disagree.
+    -->
+    <Grid x:Name="Root">
+        <ScrollViewer
+            HorizontalScrollMode="Disabled"
+            VerticalScrollBarVisibility="Auto"
+            VerticalScrollMode="Enabled">
+            <StackPanel Spacing="12" Padding="0,0,14,24">
+                <!-- ===== Colour and glass ===== -->
+                <Border Style="{ThemeResource SettingsCard}">
+                    <StackPanel Spacing="12">
+                        <TextBlock Style="{ThemeResource SettingsCardTitleText}" loc:Loc.Text="appearancepage.colour" />
+
+                        <ItemsControl
+                            HorizontalAlignment="Center"
+                            ItemsSource="{x:Bind ViewModel.Accents, Mode=OneWay}">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <StackPanel Orientation="Horizontal" Spacing="10" />
+                                </ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="vm:AccentSwatch">
+                                    <Button
+                                        Width="34"
+                                        Height="34"
+                                        Padding="0"
+                                        AutomationProperties.Name="{x:Bind Name}"
+                                        Background="Transparent"
+                                        BorderThickness="0"
+                                        Click="OnAccentClick"
+                                        CornerRadius="17"
+                                        Tag="{x:Bind Id}">
+                                        <Grid>
+                                            <Ellipse Width="28" Height="28" Fill="{x:Bind Brush}" />
+                                            <Path
+                                                Width="12"
+                                                Height="12"
+                                                HorizontalAlignment="Center"
+                                                VerticalAlignment="Center"
+                                                Data="M0 5.2 L4.1 9.3 L12 1.4"
+                                                Stroke="{x:Bind CheckBrush}"
+                                                StrokeEndLineCap="Round"
+                                                StrokeStartLineCap="Round"
+                                                StrokeThickness="2.2"
+                                                Visibility="{x:Bind CheckVisibility, Mode=OneWay}" />
+                                        </Grid>
+                                    </Button>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </StackPanel>
+                </Border>
+
+                <!-- ===== Theme ===== -->
+                <TextBlock Margin="4,4,0,0" Style="{StaticResource SettingsSectionText}" loc:Loc.Text="appearancepage.theme" />
+                <Border Style="{ThemeResource SettingsCard}" Padding="5">
+                    <Grid ColumnSpacing="6">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <Button
+                            x:Name="SystemSegment"
+                            loc:Loc.Name="appearancepage.follow-the-system-theme"
+                            Click="OnThemeSegmentClick"
+                            loc:Loc.Content="appearancepage.system"
+                            Style="{StaticResource SettingsSegButtonStyle}"
+                            Tag="system" />
+                        <Button
+                            x:Name="LightSegment"
+                            Grid.Column="1"
+                            loc:Loc.Name="appearancepage.light-theme"
+                            Click="OnThemeSegmentClick"
+                            loc:Loc.Content="appearancepage.light"
+                            Style="{StaticResource SettingsSegButtonStyle}"
+                            Tag="light" />
+                        <Button
+                            x:Name="DarkSegment"
+                            Grid.Column="2"
+                            loc:Loc.Name="appearancepage.dark-theme"
+                            Click="OnThemeSegmentClick"
+                            loc:Loc.Content="appearancepage.dark"
+                            Style="{StaticResource SettingsSegButtonStyle}"
+                            Tag="dark" />
+                    </Grid>
+                </Border>
+
+                <!-- ===== Type, motion and material ===== -->
+                <TextBlock Margin="4,4,0,0" Style="{StaticResource SettingsSectionText}" loc:Loc.Text="appearancepage.type-and-motion" />
+                <Border Style="{ThemeResource SettingsCard}" Padding="16,4">
+                    <StackPanel>
+                        <Grid Padding="0,12" ColumnSpacing="12">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <StackPanel Spacing="2">
+                                <TextBlock Style="{StaticResource SettingsLabelText}" loc:Loc.Text="appearancepage.use-system-font" />
+                                <TextBlock Style="{StaticResource SettingsHintText}" loc:Loc.Text="appearancepage.use-your-device-s-default-typeface" />
+                            </StackPanel>
+                            <ToggleSwitch
+                                Grid.Column="1"
+                                MinWidth="0"
+                                VerticalAlignment="Center"
+                                loc:Loc.Name="appearancepage.use-system-font"
+                                IsOn="{x:Bind ViewModel.UseSystemFont, Mode=TwoWay}"
+                                OffContent="{x:Null}"
+                                OnContent="{x:Null}">
+                                <ToggleSwitch.Resources>
+                                    <SolidColorBrush x:Key="ToggleSwitchFillOn" Color="#FF34C759" />
+                                    <SolidColorBrush x:Key="ToggleSwitchStrokeOn" Color="#FF34C759" />
+                                    <SolidColorBrush x:Key="ToggleSwitchKnobFillOn" Color="#FFFFFFFF" />
+                                </ToggleSwitch.Resources>
+                            </ToggleSwitch>
+                        </Grid>
+
+                        <Rectangle Height="1" Fill="{ThemeResource SettingsDividerBrush}" />
+
+                        <Grid Padding="0,12" ColumnSpacing="12">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <StackPanel Spacing="2">
+                                <TextBlock Style="{StaticResource SettingsLabelText}" loc:Loc.Text="appearancepage.hero-animations" />
+                                <TextBlock Style="{StaticResource SettingsHintText}" loc:Loc.Text="appearancepage.animate-the-gungun-workspace-dropping-down" />
+                            </StackPanel>
+                            <ToggleSwitch
+                                Grid.Column="1"
+                                MinWidth="0"
+                                VerticalAlignment="Center"
+                                loc:Loc.Name="appearancepage.hero-animations"
+                                IsOn="{x:Bind ViewModel.UseHeroAnimations, Mode=TwoWay}"
+                                OffContent="{x:Null}"
+                                OnContent="{x:Null}">
+                                <ToggleSwitch.Resources>
+                                    <SolidColorBrush x:Key="ToggleSwitchFillOn" Color="#FF34C759" />
+                                    <SolidColorBrush x:Key="ToggleSwitchStrokeOn" Color="#FF34C759" />
+                                    <SolidColorBrush x:Key="ToggleSwitchKnobFillOn" Color="#FFFFFFFF" />
+                                </ToggleSwitch.Resources>
+                            </ToggleSwitch>
+                        </Grid>
+
+                        <Rectangle Height="1" Fill="{ThemeResource SettingsDividerBrush}" />
+
+                        <Grid Padding="0,12" ColumnSpacing="12">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <StackPanel Spacing="2">
+                                <TextBlock Style="{StaticResource SettingsLabelText}" loc:Loc.Text="appearancepage.custom-font" />
+                                <TextBlock Style="{StaticResource SettingsHintText}" loc:Loc.Text="appearancepage.import-a-ttf-or-otf-file-overrides" />
+                                <TextBlock
+                                    x:Name="FontStatusText"
+                                    Style="{StaticResource SettingsHintText}"
+                                    Text="{x:Bind ViewModel.FontStatus, Mode=OneWay}" />
+                            </StackPanel>
+                            <StackPanel
+                                Grid.Column="1"
+                                VerticalAlignment="Center"
+                                Orientation="Horizontal"
+                                Spacing="6">
+                                <Button
+                                    Padding="10,4"
+                                    Background="{ThemeResource SettingsRowBrush}"
+                                    BorderThickness="0"
+                                    Click="OnClearFontClick"
+                                    loc:Loc.Content="appearancepage.remove"
+                                    CornerRadius="8"
+                                    FontSize="{StaticResource FontSizeAuxLabel}"
+                                    Foreground="{ThemeResource SettingsInkBrush}"
+                                    Visibility="{x:Bind ViewModel.CustomFontClearVisibility, Mode=OneWay}" />
+                                <Button
+                                    Width="30"
+                                    Height="30"
+                                    Padding="0"
+                                    loc:Loc.Name="appearancepage.import-a-custom-font"
+                                    Background="{ThemeResource SettingsRowBrush}"
+                                    BorderThickness="0"
+                                    Click="OnImportFontClick"
+                                    CornerRadius="15">
+                                    <FontIcon FontSize="11" Foreground="{ThemeResource SettingsInkBrush}" Glyph="&#xE710;" />
+                                </Button>
+                            </StackPanel>
+                        </Grid>
+                    </StackPanel>
+                </Border>
+            </StackPanel>
+        </ScrollViewer>
+    </Grid>
+</UserControl>

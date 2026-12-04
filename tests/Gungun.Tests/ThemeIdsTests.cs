@@ -10,15 +10,14 @@ namespace Gungun.Tests;
 public sealed class ThemeIdsTests
 {
     [Fact]
-    public void ShippingLookIsGlass()
+    public void ShippingLookIsPaper()
     {
-        Assert.Equal("glass", ThemeIds.Default);
+        Assert.Equal("paper", ThemeIds.Default);
         Assert.Equal(ThemeIds.Default, new WorkspaceSettings().Theme);
     }
 
     [Theory]
-    [InlineData("glass")]
-    [InlineData("graphite")]
+    [InlineData("paper")]
     [InlineData("meadow")]
     [InlineData("sunset")]
     [InlineData("midnight")]
@@ -30,22 +29,12 @@ public sealed class ThemeIdsTests
 
     [Theory]
     [InlineData("dark")]
-    [InlineData("GLASS ")]
+    [InlineData("PAPER ")]
     [InlineData("")]
     [InlineData(null)]
-    public void UnknownThemeFallsBackToTheShippingLook(string? id)
+    public void UnknownThemeFallsBackToPaper(string? id)
     {
         Assert.Equal(ThemeIds.Default, ThemeIds.Normalize(id));
-    }
-
-    [Theory]
-    [InlineData("paper")]
-    [InlineData(" paper ")]
-    [InlineData("Paper")]
-    public void TheRetiredPastelPaletteLandsOnGlass(string id)
-    {
-        // settings.json written before this build names the palette that shipped in 1.0.4.
-        Assert.Equal(ThemeIds.Glass, ThemeIds.Normalize(id));
     }
 
     [Fact]

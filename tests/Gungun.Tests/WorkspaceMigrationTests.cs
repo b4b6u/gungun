@@ -77,7 +77,7 @@ public sealed class WorkspaceMigrationTests
         Assert.Equal(3, moves.Select(move => move.To).Distinct().Count());
     }
 
-    private const string Local = @"C:\Users\example\AppData\Local";
+    private const string Local = @"C:\Users\HP\AppData\Local";
 
     private static string Retarget(string json) =>
         WorkspaceMigration.RetargetPaths(json, Local + @"\Nectar", Local + @"\Gungun");
@@ -85,7 +85,7 @@ public sealed class WorkspaceMigrationTests
     [Fact]
     public void ASavedPhotographFollowsTheFolderRename()
     {
-        var json = "{ \"PhotoPath\": \"C:\\\\Users\\\\example\\\\AppData\\\\Local\\\\Nectar\\\\profile.png\" }";
+        var json = "{ \"PhotoPath\": \"C:\\\\Users\\\\HP\\\\AppData\\\\Local\\\\Nectar\\\\profile.png\" }";
 
         var result = Retarget(json);
 
@@ -96,7 +96,7 @@ public sealed class WorkspaceMigrationTests
     [Fact]
     public void ACustomFontFollowsItToo()
     {
-        var json = "{ \"CustomFontPath\": \"C:\\\\Users\\\\example\\\\AppData\\\\Local\\\\Nectar\\\\fonts\\\\Inter.ttf\" }";
+        var json = "{ \"CustomFontPath\": \"C:\\\\Users\\\\HP\\\\AppData\\\\Local\\\\Nectar\\\\fonts\\\\Inter.ttf\" }";
 
         Assert.Contains(@"Local\\Gungun\\fonts\\Inter.ttf", Retarget(json), StringComparison.Ordinal);
     }
@@ -104,7 +104,7 @@ public sealed class WorkspaceMigrationTests
     [Fact]
     public void APathOutsideTheOldFolderIsLeftAlone()
     {
-        var json = "{ \"PhotoPath\": \"C:\\\\Users\\\\example\\\\Pictures\\\\profile.png\" }";
+        var json = "{ \"PhotoPath\": \"C:\\\\Users\\\\HP\\\\Pictures\\\\profile.png\" }";
 
         Assert.Equal(json, Retarget(json));
     }
@@ -112,7 +112,7 @@ public sealed class WorkspaceMigrationTests
     [Fact]
     public void AWordThatMerelyContainsTheNameIsLeftAlone()
     {
-        var json = "{ \"DisplayName\": \"Nectar fan\", \"PhotoPath\": \"C:\\\\Users\\\\example\\\\AppData\\\\Local\\\\Nectar-old\\\\profile.png\" }";
+        var json = "{ \"DisplayName\": \"Nectar fan\", \"PhotoPath\": \"C:\\\\Users\\\\HP\\\\AppData\\\\Local\\\\Nectar-old\\\\profile.png\" }";
 
         Assert.Equal(json, Retarget(json));
     }
@@ -120,7 +120,7 @@ public sealed class WorkspaceMigrationTests
     [Fact]
     public void RepointingTwiceChangesNothingTheSecondTime()
     {
-        var once = Retarget("{ \"PhotoPath\": \"C:\\\\Users\\\\example\\\\AppData\\\\Local\\\\Nectar\\\\profile.png\" }");
+        var once = Retarget("{ \"PhotoPath\": \"C:\\\\Users\\\\HP\\\\AppData\\\\Local\\\\Nectar\\\\profile.png\" }");
 
         Assert.Equal(once, Retarget(once));
     }

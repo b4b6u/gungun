@@ -1,4 +1,4 @@
-using Gungun.Services.Categories;
+using Gungun.Pro.Categories;
 using Xunit;
 
 namespace Gungun.Tests;
@@ -32,6 +32,19 @@ public sealed class CategoryRulesTests
         Assert.Equal(string.Empty, CategoryRules.NormalizeName("   "));
         Assert.Equal(string.Empty, CategoryRules.NormalizeName(null));
 
-        Assert.Equal(CategoryRules.MaxNameLength, CategoryRules.NormalizeName(new string('a', 60)).Length);
+        var longName = CategoryRules.NormalizeName(new string('a', 60));
+        Assert.Equal(CategoryRules.MaxNameLength, longName.Length);
+    }
+
+    [Fact]
+    public void ANewCategoryTakesTheFirstFreeTone()
+    {
+        Assert.Equal(0, CategoryRules.NextColour(Array.Empty<int>()));
+        Assert.Equal(1, CategoryRules.NextColour(new[] { 0 }));
+        Assert.Equal(2, CategoryRules.NextColour(new[] { 1, 0 }));
+
+        // Every tone taken: reuse one rather than writing an index no chip knows how to paint.
+        var all = Enumerable.Range(0, CategoryRules.ToneCount).ToArray();
+        Assert.InRange(CategoryRules.NextColour(all), 0, CategoryRules.ToneCount - 1);
     }
 }

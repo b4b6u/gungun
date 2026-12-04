@@ -3,11 +3,6 @@ namespace Gungun.Services;
 /// <summary>
 /// Tiny append-only diagnostic log at %LOCALAPPDATA%\Gungun\gungun.log.
 /// Logging must never throw: a crash in diagnostics would be worse than the failure itself.
-///
-/// What must never be passed in: task titles, note text, clipboard contents, calendar event
-/// subjects, tokens, keys or anything else the user typed or received. The log exists so a support
-/// request can name a failing operation, which an object id and a host name already do - the
-/// content itself is never needed, and this file is exactly what someone would be asked to send.
 /// </summary>
 public static class AppLogger
 {
@@ -16,11 +11,7 @@ public static class AppLogger
 
     private static readonly object Gate = new();
 
-    private static string LogPath =>
-        Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-            "Gungun",
-            "gungun.log");
+    private static string LogPath => AppData.File("gungun.log");
 
     public static void Log(string message) => Write(message, exception: null);
 
@@ -39,6 +30,10 @@ public static class AppLogger
             var line = exception is null
                 ? $"{DateTime.Now:yyyy-MM-dd HH:mm:ss.fff}  {message}{Environment.NewLine}"
                 : $"{DateTime.Now:yyyy-MM-dd HH:mm:ss.fff}  {message}: {exception.GetType().Name}: {exception.Message}{Environment.NewLine}{exception.StackTrace}{Environment.NewLine}";
+
+            // The profile, app-data and temp roots become tokens, so a log shared for support does
+            // not disclose the account name or the folder layout. Everything else is unchanged.
+            line = LogScrub.Scrub(line);
 
             lock (Gate)
             {

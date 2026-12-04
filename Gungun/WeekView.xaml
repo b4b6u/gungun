@@ -1,0 +1,149 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<UserControl
+    x:Class="Gungun.WeekView"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:loc="using:Gungun.Localization"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    mc:Ignorable="d">
+
+    <!--
+        No background of its own. The shell window already paints the one tint every surface shares,
+        and painting the shell brush again here doubled it: the board read as an opaque black slab
+        laid over the glass, with its own square corners, instead of cards sitting on the material.
+    -->
+    <Grid x:Name="Root" Background="Transparent">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <!--
+            The board's own wash. The columns carry their own opaque surface; this keeps the header
+            strip and the gaps between columns from letting a light, text-heavy window read straight
+            through the panel.
+        -->
+        <Grid x:Name="BoardScrim" Grid.RowSpan="2" />
+
+        <!-- Header: where the board is, which way to move it, and which window you are in. -->
+        <Border
+            x:Name="HeaderScrim"
+            Margin="12,8,12,0"
+            Padding="8,6,8,6"
+            CornerRadius="14">
+            <Grid Margin="0,2,0,2">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+
+                <StackPanel
+                    VerticalAlignment="Center"
+                    Orientation="Horizontal"
+                    Spacing="10">
+                    <TextBlock
+                        FontSize="20"
+                        FontWeight="SemiBold"
+                        Foreground="{StaticResource GungunShellTextBrush}"
+                        loc:Loc.Text="weekview.upcoming" />
+                    <TextBlock
+                        x:Name="RangeLabel"
+                        Margin="0,4,0,0"
+                        VerticalAlignment="Center"
+                        FontSize="13"
+                        Foreground="{StaticResource GungunShellTextMutedBrush}" />
+                </StackPanel>
+
+                <ScrollViewer
+                    Grid.Column="1"
+                    Margin="16,0,12,0"
+                    HorizontalAlignment="Left"
+                    VerticalAlignment="Center"
+                    HorizontalScrollBarVisibility="Hidden"
+                    HorizontalScrollMode="Enabled"
+                    VerticalScrollBarVisibility="Disabled"
+                    VerticalScrollMode="Disabled">
+                    <StackPanel
+                        x:Name="FilterBar"
+                        Orientation="Horizontal"
+                        Spacing="6" />
+                </ScrollViewer>
+
+                <StackPanel
+                    Grid.Column="2"
+                    HorizontalAlignment="Right"
+                    VerticalAlignment="Center"
+                    Orientation="Horizontal"
+                    Spacing="4">
+                    <Button
+                        x:Name="PreviousButton"
+                        Width="34"
+                        Height="28"
+                        Padding="0"
+                        loc:Loc.Name="weekview.previous-week"
+                        Background="{StaticResource GungunChipBrush}"
+                        BorderThickness="0"
+                        Click="OnPreviousClick"
+                        CornerRadius="8"
+                        Foreground="{StaticResource GungunShellTextBrush}">
+                        <FontIcon FontSize="11" Glyph="&#xE76B;" />
+                    </Button>
+                    <Button
+                        x:Name="NextButton"
+                        Width="34"
+                        Height="28"
+                        Padding="0"
+                        loc:Loc.Name="weekview.next-week"
+                        Background="{StaticResource GungunChipBrush}"
+                        BorderThickness="0"
+                        Click="OnNextClick"
+                        CornerRadius="8"
+                        Foreground="{StaticResource GungunShellTextBrush}">
+                        <FontIcon FontSize="11" Glyph="&#xE76C;" />
+                    </Button>
+                </StackPanel>
+
+            </Grid>
+        </Border>
+
+        <ScrollViewer
+            x:Name="BoardScroll"
+            Grid.Row="1"
+            HorizontalScrollBarVisibility="Auto"
+            HorizontalScrollMode="Enabled"
+            VerticalScrollBarVisibility="Disabled"
+            VerticalScrollMode="Disabled">
+            <StackPanel
+                x:Name="Board"
+                Padding="20,0,20,20"
+                Orientation="Horizontal"
+                Spacing="12" />
+        </ScrollViewer>
+
+        <!--
+            The board can be wider than the shell: seven days do not fit in 1040 DIPs. This is the
+            affordance that says so, on the board's own edge rather than in the header row, where a
+            third round button next to the week arrows read as another week control.
+        -->
+        <Button
+            x:Name="BoardScrollHint"
+            Grid.Row="1"
+            Width="26"
+            Height="52"
+            Margin="0,0,6,0"
+            Padding="0"
+            HorizontalAlignment="Right"
+            VerticalAlignment="Center"
+            loc:Loc.Name="weekview.scroll-the-board"
+            Background="#8C000000"
+            BorderThickness="0"
+            Click="OnScrollBoardClick"
+            CornerRadius="13"
+            Foreground="White"
+            Visibility="Collapsed">
+            <FontIcon FontSize="10" Glyph="&#xE76C;" />
+        </Button>
+    </Grid>
+</UserControl>
