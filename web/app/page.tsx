@@ -8,6 +8,7 @@ import Image from "next/image";
 import AppDemo from "../components/AppDemo";
 import SiteFooter from "../components/SiteFooter";
 import SiteHeader from "../components/SiteHeader";
+import TouchpadDemo from "../components/TouchpadDemo";
 
 const SITE_URL = "https://getgungun.pages.dev";
 
@@ -384,6 +385,52 @@ export default function Home() {
                 </li>
               ))}
             </ol>
+          </div>
+        </section>
+
+        {/* Touchpad edge slide */}
+        <section
+          className="scroll-mt-24 border-t-2 border-ink bg-paperDeep px-5 py-20 sm:px-6"
+          id="touchpad"
+        >
+          <div className="mx-auto max-w-shell">
+            <div className="grid gap-10 lg:grid-cols-[0.44fr_0.56fr] lg:items-center lg:gap-14">
+              <div>
+                <Kicker className="mb-4 inline-block rotate-[-1.5deg] border-2 border-ink bg-blush px-2.5 py-1 text-inkSolid">
+                  Hardware & touchpad
+                </Kicker>
+                <h2 className="font-display text-shout uppercase leading-[0.9]">
+                  The edge of the trackpad is a slider.
+                </h2>
+                <p className="mt-5 max-w-xl text-[15.5px] leading-relaxed text-inkSoft">
+                  On a Windows Precision Touchpad, a one-finger vertical slide along the
+                  left edge changes brightness and the right edge changes volume. No
+                  mouse-wheel emulation, no extra driver and no focus stolen from the app
+                  underneath.
+                </p>
+                <ul className="mt-6 grid list-none gap-2.5 p-0 text-[13px] leading-relaxed text-inkSoft">
+                  {[
+                    "Raw HID reports from the touchpad's own digitizer collection.",
+                    "5–20% edge bands, a 2% start deadzone and 45/90/180% sensitivity.",
+                    "A 200 × 30 monochrome HUD pill that fades after 1.2 seconds.",
+                    "Two fingers cancel; typing suppresses new slides for 250 ms."
+                  ].map((point) => (
+                    <li className="flex gap-2.5" key={point}>
+                      <span aria-hidden className="mt-[7px] h-1.5 w-1.5 shrink-0 rounded-full bg-ink" />
+                      <span>{point}</span>
+                    </li>
+                  ))}
+                </ul>
+                <a
+                  className="mt-7 inline-flex min-h-11 items-center rounded-full border-2 border-ink bg-paper px-5 text-[10.5px] font-bold uppercase tracking-[0.14em] text-ink transition-colors hover:bg-paperDeep"
+                  href="/how-to"
+                >
+                  Set up Edge-Slide <span aria-hidden className="ml-2">&rarr;</span>
+                </a>
+              </div>
+
+              <TouchpadDemo />
+            </div>
           </div>
         </section>
 
