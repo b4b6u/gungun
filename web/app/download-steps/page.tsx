@@ -19,13 +19,13 @@ export const metadata: Metadata = {
  */
 const DOWNLOAD_URL =
   process.env.NEXT_PUBLIC_DOWNLOAD_URL ||
-  "https://github.com/b4b6u/gungun/releases/latest/download/Gungun-Setup-1.1.0.exe";
+  "https://github.com/b4b6u/gungun/releases/latest/download/Gungun-Setup.exe";
 
 const STEPS = [
   {
     number: "01",
     title: "Download the installer",
-    copy: "One file, Gungun-Setup-1.1.0.exe. Your browser may ask you to keep the download first — the same check, one step earlier. It installs for your Windows user only, so there is no administrator prompt."
+    copy: "One file, Gungun-Setup.exe. Your browser may ask you to keep the download first — the same check, one step earlier. It installs for your Windows user only, so there is no administrator prompt."
   },
   {
     number: "02",

@@ -632,7 +632,7 @@ export default function Home() {
 
               <ol className="mt-8 grid list-none grid-cols-1 gap-4 p-0 sm:grid-cols-3">
                 {[
-                  "Download Gungun-Setup-1.1.0.exe and run it.",
+                  "Download Gungun-Setup.exe and run it.",
                   "More info, then Run anyway — the SmartScreen prompt, explained.",
                   "Press Alt + N. It starts hidden in the notch."
                 ].map((step, index) => (
