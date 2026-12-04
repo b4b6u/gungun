@@ -7,7 +7,7 @@ import { loadChangelog } from "../../lib/changelog";
 export const metadata: Metadata = {
   title: "Changelog",
   description:
-    "The first public Gungun release: the local-first workspace, its four-card pastel palette, Touchpad Edge-Slide, encrypted local storage and 32 locales.",
+    "The first public Gungun release: the four-card workspace, its pastel palette, Now Playing, Touchpad Edge-Slide, encrypted local storage and zero telemetry.",
   alternates: { canonical: "/changelog" }
 };
 
@@ -118,19 +118,33 @@ export default function ChangelogPage() {
                           <h2 className="m-0 font-display text-[22px] uppercase leading-none">
                             {section.title}
                           </h2>
-                          <ul className="mt-3 list-none space-y-3 p-0">
-                            {section.items.map((item, itemIndex) => (
-                              <li
-                                key={itemIndex}
-                                className="flex gap-3 text-[14px] leading-relaxed text-muted"
-                              >
-                                <span aria-hidden className="mt-[7px] h-1.5 w-1.5 shrink-0 rounded-full bg-orange" />
-                                <span>
-                                  <Inline text={item} />
-                                </span>
-                              </li>
-                            ))}
-                          </ul>
+                          {section.paragraphs.length > 0 ? (
+                            <p className="m-0 mt-3 text-[14px] leading-relaxed text-muted">
+                              {section.paragraphs.join(" ")}
+                            </p>
+                          ) : null}
+                          {section.items.length > 0 ? (
+                            <ul className="mt-3 list-none space-y-3 p-0">
+                              {section.items.map((item, itemIndex) => (
+                                <li
+                                  key={itemIndex}
+                                  className={`flex gap-3 text-[14px] leading-relaxed text-muted ${
+                                    item.depth > 0 ? "pl-5" : ""
+                                  }`}
+                                >
+                                  <span
+                                    aria-hidden
+                                    className={`shrink-0 rounded-full bg-orange ${
+                                      item.depth > 0 ? "mt-[9px] h-1 w-1" : "mt-[7px] h-1.5 w-1.5"
+                                    }`}
+                                  />
+                                  <span>
+                                    <Inline text={item.text} />
+                                  </span>
+                                </li>
+                              ))}
+                            </ul>
+                          ) : null}
                         </section>
                       ))}
                     </div>

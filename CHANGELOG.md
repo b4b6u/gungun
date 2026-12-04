@@ -1,48 +1,43 @@
 # Changelog
 
-What changed in each released build of Gungun. Dates are the day the release was published.
-Downloads live at <https://github.com/b4b6u/Gungun/releases>.
+All notable changes to Gungun are documented in this file.
 
 ## [1.0.0] - 2026-12-04
 
-The first public release of Gungun: a local-first, top-edge workspace for Windows that drops out
-of the notch with `Alt + N` and never takes the keyboard away from the app underneath.
+### Initial Public Release
 
-### Added
+Gungun is a local-first, privacy-focused productivity notch utility for Windows 10 and 11, built natively with WinUI 3 and .NET 8.
 
-- **4-card workspace.** Today's tasks, a focus session, a scratch notepad and today's calendar
-  events, side by side on the shipped pastel palette — tasks `#9CC3A6`, focus `#B8A9E0`, notepad
-  `#DFDC7A`, events `#9CC1DF` — with liquid glass as the default surface. Open and fold it with
-  `Alt + N`, the top-edge hover band, or the collapsed pill.
-- **Top bar and utility strip.** The clay Saaras mark and `Gungun` title, quick utility buttons
-  for clips, doze and the file shelf, and a segmented switcher between `Workspace`, `Week` and
-  `Insights`. A Now Playing media bar drives whatever is already playing, and read-only
-  microphone and camera status lamps report what Windows says is in use — they never intercept
-  a click and never mute anything.
-- **Week board.** A flat `Upcoming` week: drag tasks from the inbox onto the day they belong to,
-  with today's events and focus sessions beside them.
-- **Insights.** Seven-day task and focus analytics from the same local database the cards write
-  to, with `Tasks` and `Focus` views and a composed empty state when nothing is logged yet.
-- **Clips.** A clipboard clothesline that catches text and screenshots as you copy, with
-  one-click paste-back and local OCR search.
-- **End of day.** A wrap-up review that carries completed work forward, takes a journal line,
-  and time-blocks tomorrow.
-- **Touchpad edge-slide.** A one-finger vertical slide along the left edge of a
-  Windows Precision Touchpad drives display brightness, and one along the right edge drives
-  volume, read from the touchpad's raw HID input reports — no wheel emulation, no extra driver,
-  no focus stolen from the app underneath.
-- **Local-first privacy and security.** An AES-256 SQLCipher database, Windows DPAPI token
-  encryption, optional Google or Microsoft Calendar OAuth with your own client, and zero
-  telemetry: no account, no analytics, no crash reporter.
+#### Workspace & Core Cards
+- **4-Card Desktop Workspace:** Instant overlay via global hotkey (`Alt + N`) or top-edge cursor hover, featuring four dedicated productivity lanes:
+  - **Today's Tasks:** Task list with inline quick-add, completion filters, due-date ordering, and speech-to-text input.
+  - **Focus Session:** Dot-matrix countdown timer with customizable session lengths, quick extend chips (`+5`, `+10`, `+15`), and auto-logged focus intervals.
+  - **Notepad:** Persistent scratchpad with instant local save, live word counter, and quick keyboard task generation (`Ctrl + Enter`).
+  - **Calendar & Events:** Weekly calendar ribbon with active day highlighting and optional one-way Google/Microsoft Calendar OAuth integration.
+- **Default Pastel Paper Palette:** Standardized four-card contrast system using soft pastel tones:
+  - Tasks: Sage Green (`#9CC3A6`)
+  - Focus Session: Lavender (`#B8A9E0`)
+  - Notepad: Pale Yellow (`#DFDC7A`)
+  - Events: Sky Blue (`#9CC1DF`)
+- **Liquid Glass Shell:** Hardware-accelerated glass backdrop with smooth edge curvature resting along the top display bezel.
 
-### Changed
+#### Top Utility Strip & Hardware Controls
+- **System Media Status (Now Playing):** Integrated playback strip reading active Windows SMTC sessions with live track metadata, cover art, and transport controls (prev, play/pause, next, shuffle, repeat).
+- **Privacy Status Lamps:** Real-time hardware indicators monitoring microphone and camera usage via Windows `CapabilityAccessManager`.
+- **Utility Shortcuts:** Dedicated top-bar triggers for clipboard history (`Clips`), snooze/doze (`z²`), shelf storage, settings, and quick bug reporting.
 
-- The executable, the installer, the tray, the window titles, the package identity and the data
-  folder all carry the Gungun name. An existing workspace is moved across on first launch, so a
-  change of name is not a change of workspace.
-- Releases are published by hand from the canonical `Gungun/` project: the NSIS setup is built
-  by `scripts/package-installer.ps1`, checksummed with a SHA-256 sidecar, and uploaded with the
-  version-less `Gungun-Setup.exe` alias so `releases/latest/download/Gungun-Setup.exe` can
-  never lag the release.
+#### Extended Views
+- **Week Board:** Horizontal planning view with multi-day task columns (`Inbox`, `Today`, `Tomorrow`, upcoming days) for forward scheduling.
+- **Local Insights:** 7-day focus duration and task completion analytics driven directly by local SQLite records with zero cloud round-trips.
+- **Clips Manager:** Pinned clipboard manager preserving the last fifty copied text fragments and screenshots with one-click copy and drag-out support.
+- **End of Day Review:** Evening wrap-up panel for daily reflection, journal logging, and rolling incomplete tasks into tomorrow's time blocks.
 
-[1.0.0]: https://github.com/b4b6u/Gungun/releases/tag/v1.0.0
+#### Interaction & Ergonomics
+- **Precision Touchpad Edge-Slide:** Adjust system volume along the right touchpad edge and display brightness along the left touchpad edge using raw HID input reports.
+- **Silent Single-Instance Handling:** Background execution with zero taskbar clutter and instant tray/hotkey recall.
+
+#### Privacy, Storage & Architecture
+- **Encrypted Local Storage:** Database encrypted on disk using AES-256 SQLCipher (`gungun.db`).
+- **Secure Token Security:** Integration and authentication tokens protected locally using Windows DPAPI.
+- **Zero Telemetry:** Completely offline-first architecture with no tracking, cloud analytics, user accounts, or telemetry services.
+- **Hardened Packaging:** Clean NSIS silent installer with automatic update preservation and zero bloatware.
