@@ -26,7 +26,7 @@ export default function SiteFooter() {
 
         <p className="m-0 max-w-md text-[13px] leading-relaxed text-paper/70">
           Free in full &middot; MIT licensed &middot; no account, no telemetry. A top-edge
-          workspace for Windows 10 and 11, written by hand in C# and WinUI 3 with no web view.
+          workspace for Windows 10 and 11, built in C# and WinUI 3 with no web view.
         </p>
 
         <nav aria-label="Footer" className="flex flex-wrap gap-5 text-[11px] uppercase tracking-[0.16em]">

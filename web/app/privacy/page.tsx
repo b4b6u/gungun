@@ -24,7 +24,7 @@ export default function PrivacyPage() {
     <LegalLayout
       title="Privacy"
       lede="Gungun has no account, no server and no analytics. What you type into it stays in one folder on your own PC — this page lists exactly what that folder holds, and what leaves the machine when you link a calendar."
-      updated="Last updated 14 November 2026 · Covers Gungun 1.0.3 and this website"
+      updated="Last updated 4 December 2026 · Covers Gungun 1.0.0 and this website"
       toc={TOC}
     >
       <section id="short">
@@ -157,14 +157,17 @@ export default function PrivacyPage() {
             address, browser and the page you came from — under Google&rsquo;s privacy policy.
           </li>
           <li>
-            <strong>Hosting</strong> is Vercel, which keeps standard server logs (IP address, user
-            agent, requested path) as any web host does.
+            <strong>Hosting</strong> is Cloudflare Pages, which serves this site as static files
+            from Cloudflare&rsquo;s edge network. As any web host does, Cloudflare keeps standard
+            request logs (IP address, user agent, requested path).
           </li>
         </ul>
         <p>
-          No form on this site collects anything, and the site has no database of its own. The
-          installer download redirects to this site&rsquo;s own API route, which reads the latest
-          release from GitHub to build the feed — it stores nothing about you.
+          No form on this site collects anything, and the site has no database of its own. There is
+          no application server behind it either: the download links are redirect rules evaluated at
+          Cloudflare&rsquo;s edge, which hand you straight to GitHub Releases rather than proxying
+          the file through a process that could record the request. Each installer ships with a
+          published SHA-256 so the bytes can be checked before they are run.
         </p>
       </section>
 
