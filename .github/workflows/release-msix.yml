@@ -10,16 +10,16 @@ name: release-msix
 #
 # Required secrets: BASE64_PFX, PFX_PASSWORD  (see docs/SIGNING.md)
 #
-# MANUAL ONLY. There is deliberately no `push: tags` trigger. The assets on v1.1.0 were built,
+# MANUAL ONLY. There is deliberately no `push: tags` trigger. The assets on v1.0.0 were built,
 # hashed and verified on a developer machine, and a tag push would rebuild them from whatever the
 # tree looks like at that moment and overwrite them without anyone asking. Run this from the Actions
-# tab (or `gh workflow run release-msix.yml -f tag=v1.1.0`) when a release really is being cut.
+# tab (or `gh workflow run release-msix.yml -f tag=v1.0.0`) when a release really is being cut.
 
 "on":
   workflow_dispatch:
     inputs:
       tag:
-        description: 'Release tag to build and publish (e.g. v1.1.0). Must match the project version.'
+        description: 'Release tag to build and publish (e.g. v1.0.0). Must match the project version.'
         required: true
         type: string
 

@@ -1,6 +1,6 @@
 # Signing and shipping Gungun
 
-Since v1.1.0 Gungun ships as **`Gungun-Setup.exe`**, the standalone NSIS installer built by
+Gungun ships as **`Gungun-Setup.exe`**, the standalone NSIS installer built by
 `scripts/package-installer.ps1`. That file is what the site offers, what people download from
 GitHub Releases, and what needs no certificate trusted first. The MSIX and its
 `.appinstaller` feed described below are a **legacy, optional artifact**: they still build and sign,
@@ -140,9 +140,9 @@ and the encrypted database status; if the package launched at all, signing worke
 
 ## Signing in CI: `.github/workflows/release-msix.yml`
 
-Pushing a `v<version>` tag — or running the workflow by hand — builds and signs the MSIX and attaches
-four files to the release: `Gungun-<version>-x64.msix`, its `.sha256`, `gungun.appinstaller` and its
-`.sha256`. The site no longer reads that feed — since v1.1.0 `/downloads/gungun.appinstaller` is a
+Running the workflow by hand (there is deliberately no tag-push trigger) builds and signs the MSIX
+and attaches four files to the release: `Gungun-<version>-x64.msix`, its `.sha256`,
+`gungun.appinstaller` and its `.sha256`. The site no longer reads that feed — `/downloads/gungun.appinstaller` is a
 302 to the latest `Gungun-Setup.exe`, so a packaged install that still polls it lands on the
 standalone installer instead of a 404. The names above are kept so those releases stay
 self-describing.

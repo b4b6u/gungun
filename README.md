@@ -386,11 +386,10 @@ existing `%LOCALAPPDATA%\TopSpace` folder is moved to `%LOCALAPPDATA%\Gungun` an
 `WorkspaceTask` carries `Id`, `Title`, `IsCompleted`, `CreatedAt`, `Deadline?`.
 `EphemeralNote` is a single row (fixed id) with `Content` and `LastEdited`.
 
-Reminder times are the one piece of per-event state outside SQLite: `reminders.bin` next to the
-database keeps `{ id, title, fireAt, notified }` for every event that asked for one, sealed with
-user-scope DPAPI the same way `calendar-auth.bin` is, so the event subject is not plaintext on
-disk. A pre-1.1.0 `reminders.json` is migrated on first launch — sealed copy written first, the
-plaintext file deleted only after that succeeded.
+Reminder times are the one piece of per-event state outside SQLite: `reminders.json` next to the
+database keeps `{ id, title, fireAt, notified }` for every event that asked for one. It is plain
+text, and the title it holds is the calendar event's subject — treat the file as personal if your
+event names are. Everything else of value lives in the encrypted database.
 
 ### Calendar
 
