@@ -11,6 +11,7 @@ export const metadata: Metadata = {
 
 const TOC = [
   { id: "mit", label: "The MIT licence" },
+  { id: "free", label: "Everything is included" },
   { id: "means", label: "What it lets you do" },
   { id: "third-party", label: "Third-party components" },
   { id: "brand", label: "The name and the bird" },
@@ -53,6 +54,38 @@ export default function LicencePage() {
           The application, this website and the entire source are released under MIT.
         </p>
         <pre>{MIT_TEXT}</pre>
+      </section>
+
+      <section id="free">
+        <h2>Everything is included</h2>
+        <p>
+          <strong>One build, nothing gated.</strong> The setup exe carries the whole application —
+          the four cards, calendar reminders, seven-day Insights, the focus-expiry tray, the Paper
+          theme and both card finishes. There is no licence key to activate, no upgrade path and no feature that
+          waits for a purchase, because there is no purchase.
+        </p>
+        <ul>
+          <li>
+            <strong>No account, no expiry.</strong> Nothing asks you to sign in, nothing stops
+            working after a trial, and nothing on your machine calls home to check a licence.
+          </li>
+          <li>
+            <strong>The source is the product.</strong> What ships in the installer is what is in
+            the repository: build it yourself, or download the setup file.
+          </li>
+          <li>
+            <strong>Downloads come from this project.</strong> The installer is published on this
+            project&rsquo;s own release page, beside its SHA-256.
+          </li>
+        </ul>
+        <p>
+          If you want to support the work,{" "}
+          <a href="https://ko-fi.com/b4b6u" rel="noreferrer" target="_blank">
+            Ko-fi
+          </a>{" "}
+          takes tips — a donation is a thank-you, never a purchase and never a condition of using
+          Gungun.
+        </p>
       </section>
 
       <section id="means">

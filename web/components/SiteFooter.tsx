@@ -1,7 +1,10 @@
 import Image from "next/image";
 import Link from "next/link";
 
-/** The footer every page shares: ink band, the wordmark, the product line and the three links. */
+/**
+ * The footer every page shares: ink band, the wordmark, the product line in one sentence, and the
+ * links that are not selling anything - install, privacy, the MIT licence, the source and the tip jar.
+ */
 export default function SiteFooter() {
   return (
     <footer className="relative z-10 border-t-2 border-ink bg-ink text-paper">
@@ -21,14 +24,23 @@ export default function SiteFooter() {
           </span>
         </Link>
 
-        <p className="m-0 max-w-sm text-[13px] leading-relaxed text-paper/70">
-          Built, signed and run locally &middot; C# &middot; .NET 8 &middot; WinUI 3. A top-edge
-          workspace for Windows, handmade — no web view.
+        <p className="m-0 max-w-md text-[13px] leading-relaxed text-paper/70">
+          Free in full &middot; MIT licensed &middot; no account, no telemetry. A top-edge
+          workspace for Windows 10 and 11, written by hand in C# and WinUI 3 with no web view.
         </p>
 
         <nav aria-label="Footer" className="flex flex-wrap gap-5 text-[11px] uppercase tracking-[0.16em]">
+          <Link className="transition-colors hover:text-inkAccent" href="/features">
+            Features
+          </Link>
           <Link className="transition-colors hover:text-inkAccent" href="/download-steps">
             Install
+          </Link>
+          <Link className="transition-colors hover:text-inkAccent" href="/how-to">
+            How-to
+          </Link>
+          <Link className="transition-colors hover:text-inkAccent" href="/changelog">
+            Changelog
           </Link>
           <Link className="transition-colors hover:text-inkAccent" href="/privacy">
             Privacy
@@ -36,6 +48,22 @@ export default function SiteFooter() {
           <Link className="transition-colors hover:text-inkAccent" href="/licence">
             Licence
           </Link>
+          <a
+            className="inline-flex items-center gap-1 transition-colors hover:text-inkAccent"
+            href="https://github.com/b4b6u/gungun"
+            rel="noreferrer"
+            target="_blank"
+          >
+            GitHub
+          </a>
+          <a
+            className="inline-flex items-center gap-1 transition-colors hover:text-inkAccent"
+            href="https://ko-fi.com/b4b6u"
+            rel="noreferrer"
+            target="_blank"
+          >
+            Support <span aria-hidden>&hearts;</span>
+          </a>
         </nav>
       </div>
     </footer>

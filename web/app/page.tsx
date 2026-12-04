@@ -623,6 +623,95 @@ export default function Home() {
             </div>
           </div>
         </section>
+
+        {/* Support */}
+        <section id="support" className="scroll-mt-24 border-t-2 border-ink bg-sun px-5 py-20 text-inkSolid sm:px-6">
+          <div className="mx-auto max-w-shell">
+            <div className="mx-auto max-w-2xl text-center">
+              <Kicker className="inline-block rotate-[-1.5deg] border-2 border-ink bg-leaf px-2.5 py-1 text-inkSolid">
+                Support
+              </Kicker>
+              <h2 className="mt-5 font-display text-shout uppercase leading-[0.9]">
+                Free in full. A coffee is a thank-you.
+              </h2>
+              <p className="mx-auto mt-5 max-w-xl text-[15.5px] leading-relaxed text-inkSolid/85">
+                Gungun has one version and one price: nothing. Ko-fi is the only place to send
+                something back, and it buys no feature, no licence and no priority &mdash; it pays
+                for things like the signing certificate. Bug reports are free too, and answered.
+              </p>
+            </div>
+
+            <div className="mt-12 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
+              <a
+                className="sticker-card flex flex-col bg-paper p-6 text-ink transition-transform hover:-translate-y-1"
+                href="https://ko-fi.com/b4b6u"
+                rel="noreferrer"
+                target="_blank"
+              >
+                <span className="font-mono text-[10px] uppercase tracking-[0.14em] text-muted">
+                  The tip jar
+                </span>
+                <span className="mt-3 font-display text-[24px] uppercase leading-none">
+                  Ko-fi
+                </span>
+                <span className="mt-2 text-[13px] leading-relaxed text-muted">
+                  One-off or monthly, both fine. Nothing is unlocked either way.
+                </span>
+              </a>
+
+              <a
+                className="sticker-card flex flex-col bg-paper p-6 text-ink transition-transform hover:-translate-y-1"
+                href="https://github.com/b4b6u/gungun"
+                rel="noreferrer"
+                target="_blank"
+              >
+                <span className="font-mono text-[10px] uppercase tracking-[0.14em] text-muted">
+                  The source
+                </span>
+                <span className="mt-3 font-display text-[24px] uppercase leading-none">
+                  GitHub
+                </span>
+                <span className="mt-2 text-[13px] leading-relaxed text-muted">
+                  Read it, build it, fork it. The repository is the release page.
+                </span>
+              </a>
+
+              <a
+                className="sticker-card flex flex-col bg-paper p-6 text-ink transition-transform hover:-translate-y-1"
+                href="https://github.com/b4b6u/gungun/blob/main/LICENSE"
+                rel="noreferrer"
+                target="_blank"
+              >
+                <span className="font-mono text-[10px] uppercase tracking-[0.14em] text-muted">
+                  The licence
+                </span>
+                <span className="mt-3 font-display text-[24px] uppercase leading-none">
+                  MIT
+                </span>
+                <span className="mt-2 text-[13px] leading-relaxed text-muted">
+                  Everything included, no tiers, no field of use restrictions.
+                </span>
+              </a>
+
+              <div className="sticker-card flex flex-col bg-paper p-6 text-ink">
+                <span className="font-mono text-[10px] uppercase tracking-[0.14em] text-muted">
+                  A bug, or an idea
+                </span>
+                <span className="mt-3 font-display text-[24px] uppercase leading-none">
+                  Report it
+                </span>
+                <span className="mt-2 flex flex-col gap-1 text-[13px] leading-relaxed text-muted">
+                  <a
+                    className="break-words underline decoration-2 underline-offset-4 hover:text-orange"
+                    href="mailto:yogjain2+gungun@gmail.com"
+                  >
+                    yogjain2+gungun@gmail.com
+                  </a>
+                </span>
+              </div>
+            </div>
+          </div>
+        </section>
       </main>
 
       <SiteFooter />
