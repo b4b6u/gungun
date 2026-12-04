@@ -5,7 +5,6 @@
  */
 
 import Image from "next/image";
-import AppDemo from "../components/AppDemo";
 import CopyCommand from "../components/CopyCommand";
 import SiteFooter from "../components/SiteFooter";
 import SiteHeader from "../components/SiteHeader";
@@ -250,11 +249,21 @@ export default function Home() {
             </p>
           </div>
 
-          {/* The overlay itself, playable: the same four cards the app drops out of the notch. */}
-          <figure className="relative mx-auto mt-14 max-w-[1000px]">
-            <AppDemo />
+          {/* The overlay itself, recorded: the same four cards the app drops out of the notch. */}
+          <figure className="relative mx-auto mt-14 max-w-[1100px]">
+            <video
+              aria-label="Screen recording of the Gungun workspace: tasks, focus timer, notepad and events at the top edge"
+              autoPlay
+              className="block h-auto w-full border-2 border-ink bg-ink"
+              controls
+              loop
+              muted
+              playsInline
+              poster="/docs/gungun-expanded.png"
+              src="/gungun-demo.mp4"
+            />
             <figcaption className="mt-5 flex flex-wrap items-center justify-center gap-x-5 gap-y-2 text-[10.5px] font-bold uppercase tracking-[0.16em] text-muted">
-              <span>Fig. 01 &mdash; the workspace, playable</span>
+              <span>Fig. 01 &mdash; the workspace, recorded</span>
               <span aria-hidden className="text-orange">
                 &darr;&darr;&darr;
               </span>
