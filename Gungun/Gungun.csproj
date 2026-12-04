@@ -10,6 +10,16 @@
     <Version>1.0.0</Version>
     <AssemblyVersion>1.0.0.0</AssemblyVersion>
     <FileVersion>1.0.0.0</FileVersion>
+    <Copyright>MIT</Copyright>
+    <!-- Details tab: ProductVersion renders $(InformationalVersion), and the SDK's
+         Microsoft.NET.GenerateAssemblyInfo target appends the git revision to it
+         ("1.0.0+186e45e...") whenever IncludeSourceRevisionInInformationalVersion is true.
+         Disabling that keeps ProductVersion at the release number on every published build.
+         (SourceControlInformationFeature=false does not work here: it gates a different
+         feature; the appending target checks SourceControlInformationFeatureSupported,
+         which the common targets hard-code to true.) -->
+    <InformationalVersion>1.0.0</InformationalVersion>
+    <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <!-- Gungun is fully open source and free; all features are enabled unconditionally. -->
     <DefineConstants>$(DefineConstants);GUNGUN_PRO;GUNGUN_GRANT_ALL</DefineConstants>
