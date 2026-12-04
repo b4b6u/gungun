@@ -68,7 +68,7 @@ const PILLARS: Pillar[] = [
           "Open the workspace the way the moment asks: a keyboard chord, a pointer brush along the top edge, or the folded pill.",
         points: [
           "Global hotkey, default Alt + N.",
-          "240 × 6 px invisible top-edge hover band.",
+          "An invisible top-edge hover band.",
           "Collapsed pill with the live timer countdown."
         ],
         details: [
@@ -80,7 +80,7 @@ const PILLARS: Pillar[] = [
           {
             label: "Hover band",
             text:
-              "A calibrated 240 × 6 px sensor sits at the top-centre of the primary work area. Crossing it expands the workspace without a click, and the band can be switched off in Settings."
+              "A calibrated sensor sits at the top-centre of the primary work area. Crossing it expands the workspace without a click, and the band can be switched off in Settings."
           },
           {
             label: "Collapsed pill",
@@ -148,7 +148,7 @@ const PILLARS: Pillar[] = [
           {
             label: "HUD window",
             text:
-              "The level pill is the folded notch's own 200 × 30 monochrome surface: icon, thin bar and percentage. It updates live, fades after 1.2 seconds and is hit-test invisible. When the shell is parked, HardwareHudWindow draws the same pill in the same top-centre footprint with no border, taskbar entry or activation."
+              "The level pill is the folded notch's own monochrome surface: icon, thin bar and percentage. It updates live, fades after a moment and is hit-test invisible. When the shell is parked, HardwareHudWindow draws the same pill in the same top-centre footprint with no border, taskbar entry or activation."
           }
         ]
       }
@@ -389,7 +389,7 @@ const PILLARS: Pillar[] = [
         summary:
           "A transport pill in the shell's header that drives whatever is already playing, without opening the player or stealing focus.",
         points: [
-          "Cover art, track title and five transport buttons in a 24 px pill.",
+          "Cover art, track title and five transport buttons in a compact pill.",
           "Shuffle, previous, play/pause, next and repeat.",
           "Repeat cycles off → all → one, the same order Windows uses.",
           "The pill only exists while the system has a session; otherwise it is collapsed."
@@ -403,7 +403,7 @@ const PILLARS: Pillar[] = [
           {
             label: "The pill",
             text:
-              "The pill is centred in the header gap between the wrap-up chip and the view tabs, 24 px tall and capped at 320 px wide. Cover art sits in a fixed 18 px square with uniform stretch, so any aspect ratio is letterboxed rather than cropped. The title is capped and trimmed, so a long podcast episode becomes an ellipsis instead of pushing the tabs along."
+              "The pill is centred in the header gap between the wrap-up chip and the view tabs. Cover art sits in a fixed square with uniform stretch, so any aspect ratio is letterboxed rather than cropped. The title is capped and trimmed, so a long podcast episode becomes an ellipsis instead of pushing the tabs along."
           },
           {
             label: "What it does not do",

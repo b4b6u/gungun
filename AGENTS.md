@@ -106,10 +106,10 @@ Before any upload, all four must hold — a stale timestamp or a hash that disag
 means you are holding the wrong binary:
 
 ```powershell
-Get-Item .\dist\Gungun-Setup-1.1.0.exe | Select-Object LastWriteTime   # minutes old, not days
-(Get-Item .\dist\Gungun-Setup-1.1.0.exe).VersionInfo.FileVersion       # matches the release tag
-Get-FileHash .\dist\Gungun-Setup-1.1.0.exe -Algorithm SHA256           # matches the .sha256 sidecar
-gh release view v1.1.0 --json tagName --jq .tagName                    # tag equals the version
+Get-Item .\dist\Gungun-Setup-1.0.0.exe | Select-Object LastWriteTime   # minutes old, not days
+(Get-Item .\dist\Gungun-Setup-1.0.0.exe).VersionInfo.FileVersion       # matches the release tag
+Get-FileHash .\dist\Gungun-Setup-1.0.0.exe -Algorithm SHA256           # matches the .sha256 sidecar
+gh release view v1.0.0 --json tagName --jq .tagName                    # tag equals the version
 ```
 
 The version in `Gungun/Gungun.csproj` must equal the release tag; `.github/workflows/release-msix.yml`
@@ -117,17 +117,17 @@ enforces it for tagged builds. Upload with `--clobber`, then re-fetch the served
 it matches the local hash:
 
 ```powershell
-gh release upload v1.1.0 --repo b4b6u/gungun --clobber .\dist\Gungun-Setup-1.1.0.exe .\dist\Gungun-Setup-1.1.0.exe.sha256 .\dist\Gungun-Setup.exe .\dist\Gungun-Setup.exe.sha256
-curl.exe -sL https://github.com/b4b6u/gungun/releases/download/v1.1.0/Gungun-Setup.exe.sha256
+gh release upload v1.0.0 --repo b4b6u/gungun --clobber .\dist\Gungun-Setup-1.0.0.exe .\dist\Gungun-Setup-1.0.0.exe.sha256 .\dist\Gungun-Setup.exe .\dist\Gungun-Setup.exe.sha256
+curl.exe -sL https://github.com/b4b6u/gungun/releases/download/v1.0.0/Gungun-Setup.exe.sha256
 ```
 
 Releases are published **by hand**, not by a tag push. `release-msix.yml` is
-`workflow_dispatch`-only and takes the tag as an input, because the assets attached to `v1.1.0` were
+`workflow_dispatch`-only and takes the tag as an input, because the assets attached to `v1.0.0` were
 built, hashed and verified locally; an automatic `push: tags` trigger could rebuild from whatever
 the tree looks like later and silently replace them. Never re-add a tag trigger to that workflow.
 
 Download links on the site use the **version-less alias**
-`releases/latest/download/Gungun-Setup.exe`, never a pinned `Gungun-Setup-1.1.0.exe`. That alias is a
+`releases/latest/download/Gungun-Setup.exe`, never a pinned `Gungun-Setup-1.0.0.exe`. That alias is a
 release asset that has to be re-uploaded with every release, or `latest` will keep serving the old
 build under a new version number.
 

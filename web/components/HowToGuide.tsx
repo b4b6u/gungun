@@ -45,7 +45,7 @@ const CHAPTERS: Chapter[] = [
       {
         title: "Decide what the HUD should do",
         body:
-          "Show notch level pill draws the monochrome 200 × 30 pill at the top-centre of the active display. It updates live, never takes a click, and fades out after 1.2 seconds of quiet. If the shell is parked, a small standalone HUD window appears in the same footprint."
+          "Show notch level pill draws the monochrome pill at the top-centre of the active display. It updates live, never takes a click, and fades out after a moment of quiet. If the shell is parked, a small standalone HUD window appears in the same footprint."
       },
       {
         title: "Keep ordinary touchpad gestures ordinary",
@@ -100,7 +100,7 @@ const CHAPTERS: Chapter[] = [
       {
         title: "Tune or disable the hover band",
         body:
-          "The top-edge hover band is a 240 × 6 px sensor at the top-centre of the work area. Turn Open on hover off in Settings › General if you only want the hotkey or the pill. The band follows the active display when monitors or DPI change."
+          "The top-edge hover band is a sensor at the top-centre of the work area. Turn Open on hover off in Settings › General if you only want the hotkey or the pill. The band follows the active display when monitors or DPI change."
       },
       {
         title: "Hide the collapsed pill if you want no furniture",

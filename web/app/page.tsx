@@ -25,7 +25,7 @@ const STRUCTURED_DATA = {
   applicationCategory: "ProductivityApplication",
   applicationSubCategory: "Desktop productivity overlay",
   operatingSystem: "Windows 10, Windows 11",
-  softwareVersion: "1.1.0",
+  softwareVersion: "1.0.0",
   isAccessibleForFree: true,
   inLanguage: "en",
   offers: {
@@ -121,7 +121,7 @@ const ENTRIES = [
   {
     key: "Top edge",
     title: "The hover band",
-    copy: "A 240 × 6 px strip at the top of the work area opens the workspace as the pointer crosses it. There is a switch for that too."
+    copy: "A thin strip at the top of the work area opens the workspace as the pointer crosses it. There is a switch for that too."
   },
   {
     key: "Pill",
@@ -254,7 +254,7 @@ export default function Home() {
           <figure className="relative mx-auto mt-14 max-w-[1000px]">
             <AppDemo />
             <figcaption className="mt-5 flex flex-wrap items-center justify-center gap-x-5 gap-y-2 text-[10.5px] font-bold uppercase tracking-[0.16em] text-muted">
-              <span>Fig. 01 &mdash; the workspace, 1000 &times; 340 px, playable</span>
+              <span>Fig. 01 &mdash; the workspace, playable</span>
               <span aria-hidden className="text-orange">
                 &darr;&darr;&darr;
               </span>
@@ -314,7 +314,7 @@ export default function Home() {
                 <span className="display-shadow inline-block rotate-1">to arrange.</span>
               </h2>
               <p className="mx-auto mt-6 max-w-lg text-[16px] leading-relaxed text-muted">
-                They arrive in one 1000 px strip that never covers the app underneath. Hide the ones
+                They arrive in one strip that never covers the app underneath. Hide the ones
                 you do not use, drag them into your own order.
               </p>
             </div>
@@ -413,7 +413,7 @@ export default function Home() {
                   {[
                     "Raw HID reports from the touchpad's own digitizer collection.",
                     "5–20% edge bands, a 2% start deadzone and 45/90/180% sensitivity.",
-                    "A 200 × 30 monochrome HUD pill that fades after 1.2 seconds.",
+                    "A small monochrome HUD pill that fades after a moment.",
                     "Two fingers cancel; typing suppresses new slides for 250 ms."
                   ].map((point) => (
                     <li className="flex gap-2.5" key={point}>

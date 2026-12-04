@@ -38,9 +38,6 @@ export default function SiteHeader() {
           <Link className="transition-colors hover:text-orange" href="/features">
             Features
           </Link>
-          <Link className="transition-colors hover:text-orange" href="/#install">
-            Install
-          </Link>
           <Link className="transition-colors hover:text-orange" href="/how-to">
             How-to
           </Link>

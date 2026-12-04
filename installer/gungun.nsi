@@ -19,7 +19,7 @@ Unicode true
 !include "FileFunc.nsh"
 
 !ifndef APP_VERSION
-  !define APP_VERSION "1.1.0"
+  !define APP_VERSION "1.0.0"
 !endif
 !ifndef APP_SOURCE
   !define APP_SOURCE "..\build\installer\payload"
