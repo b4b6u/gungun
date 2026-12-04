@@ -502,7 +502,7 @@ export default function Home() {
               className="h-auto w-full"
               height={450}
               src="/docs/gungun-insights.png"
-              width={1000}
+              width={1040}
             />
           </div>
         </SplitSection>

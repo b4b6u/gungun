@@ -32,6 +32,9 @@ export default function SiteHeader() {
           aria-label="Sections"
           className="hidden items-center gap-6 text-[11px] font-medium uppercase tracking-[0.16em] md:flex"
         >
+          <Link className="transition-colors hover:text-orange" href="/">
+            Home
+          </Link>
           <Link className="transition-colors hover:text-orange" href="/features">
             Features
           </Link>
