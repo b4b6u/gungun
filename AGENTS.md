@@ -9,6 +9,7 @@ attribution that had to be scrubbed out.
 
 | What | Path |
 | --- | --- |
+| Solution | `Gungun.sln` |
 | App project | `Gungun/Gungun.csproj` |
 | Test project | `tests/Gungun.Tests/Gungun.Tests.csproj` |
 | Installer script | `installer/gungun.nsi`, built by `scripts/package-installer.ps1` |
@@ -20,10 +21,15 @@ yourself reading, building or publishing a second one, stop: you are in the wron
 Known commands, from the repository root:
 
 ```powershell
+dotnet build  Gungun.sln -c Release
 dotnet build  Gungun/Gungun.csproj -c Release
 dotnet test   tests/Gungun.Tests/Gungun.Tests.csproj -c Release
 dotnet publish Gungun/Gungun.csproj -c Release -p:PublishProfile=win-x64
 ```
+
+`Gungun.sln` holds exactly those two projects. `RepositoryLayoutTests` fails the build if a
+second `*Gungun.csproj` ever appears anywhere in the tree, so adding a project is a deliberate act
+that has to update that test and the solution together.
 
 The publish profile writes `Gungun/bin/publish/win-x64` and is self-contained, so the output runs on
 a machine with no .NET installed.
@@ -82,9 +88,13 @@ Careful with false positives: `web/tailwind.config.ts` defines `sage`, `lavender
 
 ## 4. Installers are built only from `Gungun/`, only with the script
 
-Never call `makensis` by hand and never upload a `.exe` you did not just build. One command:
+Never call `makensis` by hand and never upload a `.exe` you did not just build. **Purge the previous
+output first** — `bin/`, `obj/`, `dist/` and `build/installer/payload/` — because a publish that
+reuses a warm `obj/` will happily hand you yesterday's binary under today's version number. Then:
 
 ```powershell
+Remove-Item -Recurse -Force Gungun/bin, Gungun/obj, tests/Gungun.Tests/bin, tests/Gungun.Tests/obj,
+  dist, build/installer/payload -ErrorAction SilentlyContinue
 ./scripts/package-installer.ps1
 ```
 
@@ -110,6 +120,11 @@ it matches the local hash:
 gh release upload v1.1.0 --repo b4b6u/gungun --clobber .\dist\Gungun-Setup-1.1.0.exe .\dist\Gungun-Setup-1.1.0.exe.sha256 .\dist\Gungun-Setup.exe .\dist\Gungun-Setup.exe.sha256
 curl.exe -sL https://github.com/b4b6u/gungun/releases/download/v1.1.0/Gungun-Setup.exe.sha256
 ```
+
+Releases are published **by hand**, not by a tag push. `release-msix.yml` is
+`workflow_dispatch`-only and takes the tag as an input, because the assets attached to `v1.1.0` were
+built, hashed and verified locally; an automatic `push: tags` trigger could rebuild from whatever
+the tree looks like later and silently replace them. Never re-add a tag trigger to that workflow.
 
 Download links on the site use the **version-less alias**
 `releases/latest/download/Gungun-Setup.exe`, never a pinned `Gungun-Setup-1.1.0.exe`. That alias is a

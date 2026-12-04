@@ -44,10 +44,24 @@ Downloads live at <https://github.com/b4b6u/Gungun/releases>.
 - **Theme swatches carry an ink rim.** On Graphite and Midnight the dark card dots disappeared into
   the dark settings card; each dot now has a 1 px rim in the palette's own ink.
 
-## [1.1.0] - 2026-12-14
+## [1.1.0] - 2026-12-04
 
 ### Changed
 
+- **`Gungun/` is the whole application again.** The full build — Week board, Insights, Clips,
+  Wrap-up, the top-edge file shelf, the local MCP server and the touchpad gesture — is what ships,
+  and it is the only application project in the repository. The duplicate copy that lived beside it
+  is gone, so there is one `Gungun.csproj`, one `Gungun.sln`, and no second tree to build from by
+  mistake. Every part of this release was packed from that tree.
+- **The four cards carry the shipped pastel palette.** Today's tasks are `#9CC3A6`, the focus timer
+  `#B8A9E0`, the notepad `#DFDC7A` and events `#9CC1DF`, on a `#000000` shell with `#1B241C` ink
+  and liquid glass as the default surface. `DefaultAppearanceTests` asserts those exact values;
+  `Theme.xaml`, the site's playable demo and the README palette table repeat them.
+- **A two-finger edge slide on the touchpad moves brightness and volume.** A vertical slide that
+  starts on the left edge of the pad drives display brightness, one on the right edge drives volume,
+  read from the touchpad's HID reports rather than the pointer. A gesture that starts mid-pad is
+  ignored for its whole life, a second finger cancels it, a tap moves nothing, and the first few
+  millimetres of travel are deadzone rather than motion.
 - **The website is a static export.** `web/` builds with `output: "export"` into `web/out`, so the
   deployment is plain files and there is no server runtime to keep patched. The security headers
   moved to `web/public/_headers` (CSP, `nosniff`, `X-Frame-Options`, `Referrer-Policy`,

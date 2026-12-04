@@ -9,18 +9,25 @@ name: release-msix
 # No cloud signing service is involved; the certificate is yours.
 #
 # Required secrets: BASE64_PFX, PFX_PASSWORD  (see docs/SIGNING.md)
+#
+# MANUAL ONLY. There is deliberately no `push: tags` trigger. The assets on v1.1.0 were built,
+# hashed and verified on a developer machine, and a tag push would rebuild them from whatever the
+# tree looks like at that moment and overwrite them without anyone asking. Run this from the Actions
+# tab (or `gh workflow run release-msix.yml -f tag=v1.1.0`) when a release really is being cut.
 
 "on":
-  push:
-    tags:
-      - 'v*'
   workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release tag to build and publish (e.g. v1.1.0). Must match the project version.'
+        required: true
+        type: string
 
 permissions:
   contents: write
 
 concurrency:
-  group: msix-${{ github.ref }}
+  group: msix-${{ inputs.tag }}
   cancel-in-progress: false
 
 jobs:
@@ -29,10 +36,13 @@ jobs:
     runs-on: windows-latest
     env:
       DOTNET_VERSION: 8.0.x
+      RELEASE_TAG: ${{ inputs.tag }}
 
     steps:
-      - name: Check out the tagged commit
+      - name: Check out the requested tag
         uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.tag }}
 
       - name: Read and cross-check the version
         id: v
@@ -53,10 +63,10 @@ jobs:
             throw "Package.appxmanifest declares $($identity.Version); the project version needs $expected."
           }
 
-          if ('${{ github.event_name }}' -eq 'push') {
-            if ('${{ github.ref_name }}' -ne "v$version") {
-              throw "Tag '${{ github.ref_name }}' does not match the project version v$version."
-            }
+          # Manual runs carry the tag as an input, so the cross-check is against that rather than
+          # github.ref_name (which is the branch the dispatch was started from).
+          if ($env:RELEASE_TAG -ne "v$version") {
+            throw "Input tag '$env:RELEASE_TAG' does not match the project version v$version."
           }
 
           "version=$version" >> $env:GITHUB_OUTPUT
@@ -241,7 +251,7 @@ jobs:
       - name: Attach the package, the feed and the hashes
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v${{ steps.v.outputs.version }}
+          tag_name: ${{ inputs.tag }}
           files: |
             dist/Gungun-Setup-${{ steps.v.outputs.version }}.exe
             dist/Gungun-Setup-${{ steps.v.outputs.version }}.exe.sha256
