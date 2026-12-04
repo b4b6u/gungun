@@ -557,14 +557,14 @@ const PILLARS: Pillar[] = [
       },
       {
         name: "Palettes, glass & accessibility",
-        kicker: "Five palettes · 12 px floor",
+        kicker: "Five palettes · readable type",
         summary:
           "Glass is the shipped surface, with four more palettes and a solid-paper fallback held to a measured contrast standard.",
         points: [
           "Glass, Graphite, Meadow, Sunset and Midnight.",
           "Liquid Glass with clarity and specular-outline controls.",
           "Solid paper fallback for any palette.",
-          "Secondary ink at least 4.8:1; 12 px caption floor."
+          "Secondary ink at least 4.8:1; captions never below a readable floor."
         ],
         details: [
           {
