@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import "./globals.css";
 import ForestJourney from "../components/ForestJourney";
+import { OG_IMAGE } from "../lib/site";
 
 export const metadata: Metadata = {
   metadataBase: new URL("https://getgungun.pages.dev"),
@@ -14,21 +15,14 @@ export const metadata: Metadata = {
     url: "https://getgungun.pages.dev/",
     siteName: "Gungun",
     type: "website",
-    images: [
-      {
-        url: "/og-image.png",
-        width: 1200,
-        height: 630,
-        alt: "Gungun — your day, perfectly anchored"
-      }
-    ]
+    images: [OG_IMAGE]
   },
   twitter: {
     card: "summary_large_image",
     title: "Gungun — your day, perfectly anchored",
     description:
       "Tasks, focus timer, notepad and calendar in a Windows overlay that never steals focus.",
-    images: ["/og-image.png"]
+    images: [OG_IMAGE.url]
   },
   manifest: "/manifest.webmanifest",
   icons: {

@@ -1,12 +1,28 @@
 import type { Metadata } from "next";
 import LegalLayout from "../../components/LegalLayout";
+import { OG_IMAGE } from "../../lib/site";
 
 export const metadata: Metadata = {
   title: "Licence",
   description:
     "Gungun is free and open source under the MIT licence. Read the MIT text and the licences of the Microsoft, SQLite and type components it ships with.",
   alternates: { canonical: "/licence" },
-  openGraph: { title: "Licence — Gungun", type: "article", url: "/licence" }
+  /* A page-level openGraph replaces the layout's object rather than merging into it, so the card
+     has to be named here too — otherwise this preview goes out without an image. */
+  openGraph: {
+    title: "Licence — Gungun",
+    type: "article",
+    url: "/licence",
+    siteName: "Gungun",
+    images: [OG_IMAGE]
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "Licence — Gungun",
+    description:
+      "Gungun is free and open source under the MIT licence. Read the MIT text and the licences of the Microsoft, SQLite and type components it ships with.",
+    images: [OG_IMAGE.url]
+  }
 };
 
 const TOC = [

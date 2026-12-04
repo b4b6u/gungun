@@ -1,12 +1,28 @@
 import type { Metadata } from "next";
 import LegalLayout from "../../components/LegalLayout";
+import { OG_IMAGE } from "../../lib/site";
 
 export const metadata: Metadata = {
   title: "Privacy",
   description:
     "Gungun keeps tasks, notes, focus sessions and calendar tokens on your own PC. No account, no telemetry, no analytics — and this site sets no cookies.",
   alternates: { canonical: "/privacy" },
-  openGraph: { title: "Privacy — Gungun", type: "article", url: "/privacy" }
+  /* A page-level openGraph replaces the layout's object rather than merging into it, so the card
+     has to be named here too — otherwise this preview goes out without an image. */
+  openGraph: {
+    title: "Privacy — Gungun",
+    type: "article",
+    url: "/privacy",
+    siteName: "Gungun",
+    images: [OG_IMAGE]
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "Privacy — Gungun",
+    description:
+      "Gungun keeps tasks, notes, focus sessions and calendar tokens on your own PC. No account, no telemetry, no analytics — and this site sets no cookies.",
+    images: [OG_IMAGE.url]
+  }
 };
 
 const TOC = [

@@ -4,19 +4,30 @@ import Link from "next/link";
 import HowToGuide from "../../components/HowToGuide";
 import SiteFooter from "../../components/SiteFooter";
 import SiteHeader from "../../components/SiteHeader";
-import { SITE_URL } from "../../lib/site";
+import { OG_IMAGE, SITE_URL } from "../../lib/site";
 
 export const metadata: Metadata = {
   title: "How-to — Gungun",
   description:
     "Set up Gungun's Touchpad Edge-Slide, link Google or Microsoft calendars with OAuth PKCE, tune the shortcut and hover band, and back up the local encrypted workspace.",
   alternates: { canonical: `${SITE_URL}/how-to` },
+  /* A page-level openGraph replaces the layout's object rather than merging into it, so the card
+     has to be named here too — otherwise this preview goes out without an image. */
   openGraph: {
     title: "How-to — Gungun",
     description:
       "A practical guide to Gungun's touchpad edge-slide, calendar linking, overlay triggers and local backups.",
     url: `${SITE_URL}/how-to`,
-    type: "article"
+    siteName: "Gungun",
+    type: "article",
+    images: [OG_IMAGE]
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "How-to — Gungun",
+    description:
+      "A practical guide to Gungun's touchpad edge-slide, calendar linking, overlay triggers and local backups.",
+    images: [OG_IMAGE.url]
   }
 };
 
