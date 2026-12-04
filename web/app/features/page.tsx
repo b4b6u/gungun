@@ -11,12 +11,12 @@ import { DOWNLOAD_URL, SITE_URL } from "../../lib/site";
 export const metadata: Metadata = {
   title: "Features — Gungun",
   description:
-    "Everything inside Gungun: the non-activating top-edge overlay, productivity cards, local insights, encryption, 32 locales and the silent installer. Free, MIT licensed and local-first for Windows 10 and 11.",
+    "Everything inside Gungun: the non-activating top-edge overlay, productivity cards, the Now Playing transport bar, microphone and camera lamps, local insights, encryption, 32 locales and the silent installer. Free, MIT licensed and local-first for Windows 10 and 11.",
   alternates: { canonical: `${SITE_URL}/features` },
   openGraph: {
     title: "Features — Gungun",
     description:
-      "Everything inside Gungun: the top-edge shell, cards, local insights, privacy architecture, locales and installer.",
+      "Everything inside Gungun: the top-edge shell, cards, Now Playing bar, mic and camera lamps, local insights, privacy architecture, locales and installer.",
     url: `${SITE_URL}/features`,
     type: "website"
   }

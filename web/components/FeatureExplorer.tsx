@@ -384,6 +384,65 @@ const PILLARS: Pillar[] = [
         ]
       },
       {
+        name: "Now Playing bar",
+        kicker: "System media sessions · SMTC",
+        summary:
+          "A transport pill in the shell's header that drives whatever is already playing, without opening the player or stealing focus.",
+        points: [
+          "Cover art, track title and five transport buttons in a 24 px pill.",
+          "Shuffle, previous, play/pause, next and repeat.",
+          "Repeat cycles off → all → one, the same order Windows uses.",
+          "The pill only exists while the system has a session; otherwise it is collapsed."
+        ],
+        details: [
+          {
+            label: "Session source",
+            text:
+              "MediaSessionService reads the system's GlobalSystemMediaTransportControls sessions and adopts whichever one is current. Every subscription is symmetric - the session is released before the next is adopted - so a player closing while another opens leaves exactly one set of handlers alive."
+          },
+          {
+            label: "The pill",
+            text:
+              "The pill is centred in the header gap between the wrap-up chip and the view tabs, 24 px tall and capped at 320 px wide. Cover art sits in a fixed 18 px square with uniform stretch, so any aspect ratio is letterboxed rather than cropped. The title is capped and trimmed, so a long podcast episode becomes an ellipsis instead of pushing the tabs along."
+          },
+          {
+            label: "What it does not do",
+            text:
+              "There is no Gungun player, no queue and no scrobbling. The pill issues transport commands to the session the system already has, so Spotify, a browser tab or a local player keeps owning playback."
+          }
+        ],
+        shortcuts: ["Shuffle", "Play/Pause", "Repeat"]
+      },
+      {
+        name: "Microphone & camera lamps",
+        kicker: "CapabilityAccessManager · status only",
+        summary:
+          "Two lamps beside the bug button that light when Windows says an app is using the microphone or the camera right now.",
+        points: [
+          "Read from Windows' own per-app consent store, not from a driver hook.",
+          "Polled off the UI thread, so the header never stalls.",
+          "Status only and hit-test invisible — they never intercept a click.",
+          "No audio or video leaves the machine; nothing is recorded."
+        ],
+        details: [
+          {
+            label: "Where the state comes from",
+            text:
+              "Windows writes a start and a stop stamp under the CapabilityAccessManager consent key for every app that opens the microphone or camera. PrivacyMonitor polls those stamps on a background thread and PrivacyIndicators paints the pair - the same data the taskbar's privacy dot is drawn from."
+          },
+          {
+            label: "Interpreting a stamp",
+            text:
+              "A capability counts as in use while it has been started and not yet stopped: a real stop time means the session ended, and a stop stamp behind its start (a clock jump or a hand-edited key) is treated as finished rather than live, so a lamp can never stick on."
+          },
+          {
+            label: "Deliberately passive",
+            text:
+              "The lamp group is hit-test invisible, so every click in that corner still reaches the header. Gungun reports what Windows reports; it does not mute, unmute or block a device."
+          }
+        ]
+      },
+      {
         name: "Local MCP server",
         kicker: "Opt-in · local pipes",
         summary:
