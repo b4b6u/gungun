@@ -19,7 +19,7 @@ export default function SiteFooter() {
             width={30}
           />
           <span className="font-display text-[30px] uppercase leading-none">gungun</span>
-          <span className="text-[15px] text-orange transition-transform group-hover:scale-110">
+          <span aria-hidden className="text-[15px] text-orange transition-transform group-hover:scale-110">
             &hearts;
           </span>
         </Link>

@@ -26,7 +26,7 @@ export default function HowToPage() {
     <div className="relative bg-paper text-ink">
       <SiteHeader />
 
-      <main>
+      <main id="main-content">
         <section className="border-b-2 border-ink px-5 pb-14 pt-14 sm:px-6 sm:pb-20 sm:pt-20">
           <div className="mx-auto max-w-shell">
             <div className="max-w-3xl">

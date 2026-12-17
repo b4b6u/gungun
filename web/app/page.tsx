@@ -212,7 +212,7 @@ export default function Home() {
       />
       <SiteHeader />
 
-      <main>
+      <main id="main-content">
         {/* Hero */}
         <section className="relative overflow-hidden px-5 pb-10 pt-12 sm:px-6 sm:pt-16">
           <div className="mx-auto max-w-shell text-center">

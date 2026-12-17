@@ -71,7 +71,7 @@ export default function ChangelogPage() {
     <div className="relative">
       <SiteHeader />
 
-      <main>
+      <main id="main-content">
         <section className="border-b-2 border-ink px-5 py-20 text-center sm:px-6 sm:py-24">
           <div className="mx-auto max-w-3xl">
             <p className="m-0 text-[10.5px] font-bold uppercase tracking-[0.24em] text-muted">

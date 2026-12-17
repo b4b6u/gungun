@@ -60,6 +60,12 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         />
       </head>
       <body className="bg-paper font-sans text-ink antialiased transition-colors duration-300">
+        <a
+          className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-full focus:border-2 focus:border-ink focus:bg-paper focus:px-4 focus:py-2 focus:text-sm focus:font-bold focus:uppercase focus:tracking-[0.14em] focus:text-ink"
+          href="#main-content"
+        >
+          Skip to main content
+        </a>
         {children}
         <ForestJourney />
       </body>

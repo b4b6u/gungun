@@ -23,7 +23,7 @@ export default function SiteHeader() {
           <span className="font-display text-[26px] uppercase leading-none tracking-[0.01em]">
             gungun
           </span>
-          <span className="text-[15px] text-orange transition-transform group-hover:scale-110">
+          <span aria-hidden className="text-[15px] text-orange transition-transform group-hover:scale-110">
             &hearts;
           </span>
         </Link>

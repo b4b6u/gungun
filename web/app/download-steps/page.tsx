@@ -176,7 +176,7 @@ export default function DownloadStepsPage() {
     <div className="relative z-10">
       <SiteHeader />
 
-      <main className="mx-auto max-w-shell px-5 pb-24 sm:px-6">
+      <main id="main-content" className="mx-auto max-w-shell px-5 pb-24 sm:px-6">
         <section className="mx-auto max-w-3xl pt-12 text-center sm:pt-16">
           <p className="mb-6 inline-block rotate-[-1.5deg] border-2 border-ink bg-blush px-3 py-1 text-inkSolid text-[10.5px] font-bold uppercase tracking-[0.24em]">
             Before you install

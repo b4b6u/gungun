@@ -255,6 +255,7 @@ export default function ForestJourney() {
         role="group"
       >
         <button
+          aria-label="Send perched birds flying from one side to the other"
           className="flex items-center gap-1 rounded-full border border-ink bg-sun px-2 py-0.5 text-inkSolid transition-transform hover:-translate-y-0.5 hover:bg-leaf active:translate-y-0 sm:gap-1.5 sm:px-2.5 sm:py-1"
           onClick={sendFlock}
           title="Send perched birds flying from one side to the other"
@@ -265,6 +266,7 @@ export default function ForestJourney() {
           <span className="sm:hidden">Flock</span>
         </button>
         <button
+          aria-label={callsOn ? "Turn bird calls off" : "Turn bird calls on"}
           aria-pressed={callsOn}
           className={`flex items-center gap-1 rounded-full border border-ink px-2 py-0.5 transition-colors sm:px-2.5 sm:py-1 ${
             callsOn ? "bg-orange text-paperSolid" : "bg-paperDeep text-ink hover:bg-blush"

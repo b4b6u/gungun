@@ -51,7 +51,7 @@ export default function FeaturesPage() {
     <div className="relative bg-paper text-ink">
       <SiteHeader />
 
-      <main>
+      <main id="main-content">
         <section className="relative overflow-hidden border-b-2 border-ink px-5 pb-16 pt-14 sm:px-6 sm:pb-20 sm:pt-20">
           <div className="mx-auto max-w-shell">
             <div className="mx-auto max-w-4xl text-center">

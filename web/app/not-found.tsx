@@ -16,7 +16,7 @@ export default function NotFound() {
     <div className="min-h-screen flex flex-col justify-between bg-paper text-ink">
       <SiteHeader />
 
-      <main className="flex flex-1 items-center justify-center px-5 py-16 sm:px-6">
+      <main id="main-content" className="flex flex-1 items-center justify-center px-5 py-16 sm:px-6">
         <div
           className="w-full max-w-md rounded-3xl border-2 border-ink p-8 text-center shadow-sticker sm:p-10"
           style={{ backgroundColor: "#DFDC7A", color: "#1B241C" }}
