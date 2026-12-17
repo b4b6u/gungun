@@ -22,8 +22,10 @@ public sealed class InsightsViewModel : ObservableObject
 
     private static readonly SolidColorBrush PillActiveBrush = new(Color.FromArgb(0xE6, 0xFF, 0xFF, 0xFF));
     private static readonly SolidColorBrush PillIdleBrush = new(Colors.Transparent);
-    private static readonly SolidColorBrush InkBrush = new(Color.FromArgb(0xF2, 0x1B, 0x24, 0x1C));
-    private static readonly SolidColorBrush InkMutedBrush = new(Color.FromArgb(0x8A, 0x1B, 0x24, 0x1C));
+    // Opaque ink on the active white pill and high-opacity ink on the lavender track both clear
+    // WCAG AA for small text; the previous 0x8A alpha muted label dropped to about 2.6:1.
+    private static readonly SolidColorBrush InkBrush = new(Color.FromArgb(0xFF, 0x1B, 0x24, 0x1C));
+    private static readonly SolidColorBrush InkMutedBrush = new(Color.FromArgb(0xE6, 0x1B, 0x24, 0x1C));
 
     private readonly WorkspaceRepository _repository;
     private readonly Action<string>? _reportProblem;
@@ -134,16 +136,20 @@ public sealed class InsightsViewModel : ObservableObject
     /// <summary>The height the bars are scaled to, shared with the axis so both use one scale.</summary>
     public double PlotHeight => DailyInsight.PlotHeight;
 
-    /// <summary>The value the top grid line stands for: a round number at or above the week's peak.</summary>
-    public int AxisMax => _axisMax;
+    /// <summary>
+    /// The value the top grid line stands for in the current mode. Tasks and focus each keep
+    /// their own scale, so a long focus day never shrinks the task bars (and the other way round).
+    /// </summary>
+    public int AxisMax => _tasksMode ? _taskAxisMax : _focusAxisMax;
 
-    public string AxisTop => Number(_axisMax);
-    public string AxisThreeQuarters => Number(_axisMax * 3 / 4);
-    public string AxisHalf => Number(_axisMax / 2);
-    public string AxisQuarter => Number(_axisMax / 4);
+    public string AxisTop => Number(AxisMax);
+    public string AxisThreeQuarters => Number(AxisMax * 3 / 4);
+    public string AxisHalf => Number(AxisMax / 2);
+    public string AxisQuarter => Number(AxisMax / 4);
     public string AxisZero => Number(0);
 
-    private int _axisMax = 4;
+    private int _taskAxisMax = 4;
+    private int _focusAxisMax = 4;
 
     /// <summary>A count in the user's digits, without a group separator at these sizes.</summary>
     private static string Number(int value) =>
@@ -263,11 +269,10 @@ public sealed class InsightsViewModel : ObservableObject
             .Select(day => sessions.Where(s => s.CompletedAt.Date == day).Sum(s => s.DurationMinutes))
             .ToList();
 
-        // One scale for both tabs: the axis has to mean the same thing whether the bars are tasks
-        // or minutes, and the bars are fractions of it rather than of the week's own peak.
-        _axisMax = AxisCeiling(Math.Max(Math.Max(planned.Max(), completed.Max()), focused.Max()));
-        var plannedPeak = _axisMax;
-        var focusPeak = _axisMax;
+        // Independent scales per tab: tasks are counted in tasks and focus in minutes, so they
+        // must not share an axis. Each tab's bars are fractions of its own ceiling.
+        _taskAxisMax = AxisCeiling(Math.Max(planned.Max(), completed.Max()));
+        _focusAxisMax = AxisCeiling(focused.Max());
 
         // The legend is decided by what is actually in the window, not by which tab is up.
         _plannedPeak = planned.Max();
@@ -281,13 +286,19 @@ public sealed class InsightsViewModel : ObservableObject
                 planned[i],
                 completed[i],
                 focused[i],
-                planned[i] / (double)plannedPeak,
-                completed[i] / (double)plannedPeak,
-                focused[i] / (double)focusPeak);
+                planned[i] / (double)_taskAxisMax,
+                completed[i] / (double)_taskAxisMax,
+                focused[i] / (double)_focusAxisMax);
             column.ShowSeries(_tasksMode);
             column.ColumnWidth = Math.Max(24d, _chartWidth / WindowDays);
             WeeklyChartData.Add(column);
         }
+
+        OnPropertyChanged(nameof(AxisMax));
+        OnPropertyChanged(nameof(AxisTop));
+        OnPropertyChanged(nameof(AxisThreeQuarters));
+        OnPropertyChanged(nameof(AxisHalf));
+        OnPropertyChanged(nameof(AxisQuarter));
 
         TotalTasksCompleted = completed.Sum();
         PreviousTasksCompleted = tasks.Count(t =>

@@ -171,11 +171,14 @@ jobs:
           if (-not (Test-Path 'build/nsis-3.11/makensis.exe')) { throw 'makensis.exe is missing after extracting NSIS.' }
           Write-Host "makensis: $((Get-Item 'build/nsis-3.11/makensis.exe').Length) bytes"
 
-      - name: Build the setup exe and the portable zip
+            - name: Build the setup exe and the portable zip
         shell: pwsh
+        env:
+          # Read by scripts/package-installer.ps1 when -PfxPath is given.
+          GUNGUN_PFX_PASSWORD: ${{ secrets.PFX_PASSWORD }}
         run: |
-          ./scripts/package-installer.ps1 -MakensisPath 'build/nsis-3.11/makensis.exe'
-          if ($LASTEXITCODE -ne 0) { throw "package-installer.ps1 failed with $LASTEXITCODE" }
+          ./scripts/package-installer.ps1 -MakensisPath 'build/nsis-3.11/makensis.exe' -PfxPath '${{ steps.cert.outputs.pfx }}'
+          if ($LASTEXITCODE -ne 0) { throw "package-installer.ps1 failed with $LASTEXITCODE" }
 
           $setup = "dist/Gungun-Setup-${{ steps.v.outputs.version }}.exe"
           if (-not (Test-Path $setup)) { throw "Expected $setup to exist" }

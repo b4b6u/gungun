@@ -37,10 +37,8 @@ public sealed partial class WeekView : UserControl
     private static readonly Color TodayInk = Color.FromArgb(0xFF, 0x16, 0x24, 0x1B);
     private static readonly Color RingStroke = Color.FromArgb(0x8A, 0x4C, 0x5C, 0x50);
 
-    /// <summary>Fallbacks only: the shipped values live in Theme.xaml and are repainted in place.</summary>
-    private static readonly Color ColumnSurface = Color.FromArgb(0xFF, 0x0C, 0x0D, 0x0F);
-    private static readonly Color ScrimTone = Color.FromArgb(0x80, 0x05, 0x05, 0x07);
-    private static readonly Color HeaderTone = Color.FromArgb(0xB8, 0x0B, 0x0B, 0x0C);
+    /// <summary>Fallback only: off-today columns borrow the shell glass brush itself.</summary>
+    private static readonly Color ColumnSurface = Color.FromArgb(0x00, 0x0A, 0x0D, 0x12);
 
     /// <summary>The idle outline, shared so a drag does not allocate a brush per event.</summary>
     private static readonly Brush NoOutline = new SolidColorBrush(Colors.Transparent);
@@ -64,7 +62,6 @@ public sealed partial class WeekView : UserControl
         _viewModel = new WeekViewModel(workspace);
         _workspace = workspace;
 
-        PaintSurfaces();
         Build();
 
         // The board's columns are fitted to the viewport, so their bottom corners are always the
@@ -83,14 +80,10 @@ public sealed partial class WeekView : UserControl
         BoardScroll.ViewChanged += (_, _) => UpdateScrollHint();
         Loaded += (_, _) => FitColumns();
         Loaded += (_, _) => UpdateScrollHint();
-        AppearanceService.Changed += OnAppearanceChanged;
     }
 
     /// <summary>Re-reads the workspace. Called every time the tab comes back into view.</summary>
     internal void Refresh() => Build();
-
-    /// <summary>A palette or clarity change repaints the two washes the board sits on.</summary>
-    private void OnAppearanceChanged(object? sender, EventArgs e) => PaintSurfaces();
 
     /// <summary>Rebuilds the whole board: five columns of a few rows each, so this is not worth optimising.</summary>
     private void Build()
@@ -238,14 +231,12 @@ public sealed partial class WeekView : UserControl
         bool isToday,
         string key)
     {
-        // Today wears the theme's accent card and the ink that goes on it; the other days wear the
-        // shell's own text on a faint wash, so a board built for Paper still reads in Obsidian.
-        // Every column is a surface, not a hole. A 8 % wash was see-through enough that a light
-        // window behind the shell wrote straight through the board's text, so the off-today columns
-        // take the same near-opaque fill the workspace cards use.
+        // Today wears the theme's accent card and the ink that goes on it; the other days borrow
+        // the shell glass brush itself, so the week pane is the same material as the window and
+        // never reads as a set of black rectangles laid over it.
         var cardBrush = isToday
             ? ThemeBrushes.Of("GungunMintCardBrush", TodayCard)
-            : ThemeBrushes.Of("GungunWeekColumnBrush", ColumnSurface);
+            : ThemeBrushes.Of("GungunShellBrush", ColumnSurface);
         var ink = isToday
             ? ThemeBrushes.Of("GungunInkBrush", TodayInk)
             : ThemeBrushes.Of("GungunShellTextBrush", Ink);
@@ -401,16 +392,6 @@ public sealed partial class WeekView : UserControl
         }
 
         return border;
-    }
-
-    /// <summary>
-    /// Paints the two washes the board sits on: one behind the whole panel, one behind the header.
-    /// Both are theme brushes, so the light theme lightens them in place.
-    /// </summary>
-    private void PaintSurfaces()
-    {
-        BoardScrim.Background = ThemeBrushes.Of("GungunBoardScrimBrush", ScrimTone);
-        HeaderScrim.Background = ThemeBrushes.Of("GungunBoardHeaderBrush", HeaderTone);
     }
 
     /// <summary>

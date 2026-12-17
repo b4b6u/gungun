@@ -307,6 +307,8 @@ public sealed partial class MainWindow : Window, IDisposable
         _router.DpiChanged += OnDpiChanged;
         _router.DisplaySettingsChanged += OnDisplaySettingsChanged;
         _router.EscapePressed += OnEscapePressed;
+        _router.QueryEndSession += OnQueryEndSession;
+        _router.EndSession += OnEndSession;
         _router.Attach();
 
         _hotKeys = new GlobalHotKeyService();
@@ -458,6 +460,43 @@ public sealed partial class MainWindow : Window, IDisposable
         }
 
         Dispose();
+    }
+
+    private void OnQueryEndSession(object? sender, EventArgs e)
+    {
+        try
+        {
+            // Flush the debounced note and checkpoint the database before Windows shuts down,
+            // restarts or logs off: the message gives us a short window to finish writing.
+            ViewModel.FlushNoteOnExit();
+            ViewModel.CheckpointDatabase();
+        }
+        catch (Exception ex)
+        {
+            AppLogger.Log("Note flush on session end failed", ex);
+        }
+    }
+
+    private void OnEndSession(object? sender, EventArgs e)
+    {
+        try
+        {
+            ViewModel.FlushNoteOnExit();
+        }
+        catch (Exception ex)
+        {
+            AppLogger.Log("Note flush on session end failed", ex);
+        }
+
+        Dispose();
+        try
+        {
+            Application.Current.Exit();
+        }
+        catch (Exception ex)
+        {
+            AppLogger.Log("Exit on session end failed", ex);
+        }
     }
 
     // ======================================================================================

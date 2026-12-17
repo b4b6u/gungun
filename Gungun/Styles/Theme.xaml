@@ -64,14 +64,6 @@
          ========================================================================== -->
     <SolidColorBrush x:Key="GungunShellBrush" Color="#FF000000" />
     <!--
-         The week board's surfaces. The off-today columns are near-opaque on purpose: an 8 % wash let
-         a light window behind the shell write straight through the board's own text. AppTheme
-         repaints these in place, so the light theme lightens them with everything else.
-    -->
-    <SolidColorBrush x:Key="GungunWeekColumnBrush" Color="#FF0C0D0F" />
-    <SolidColorBrush x:Key="GungunBoardScrimBrush" Color="#80050507" />
-    <SolidColorBrush x:Key="GungunBoardHeaderBrush" Color="#B80B0B0C" />
-    <!--
          The liquid-glass finish, as two brushes rather than two copies of the same gradient: the lit
          rim and the diagonal wash are painted by the shell's own paths and by any surface that stands
          on its own window and therefore has no shell behind it to borrow them from. Sharing the
@@ -393,6 +385,7 @@
         <Setter Property="Padding" Value="18,6" />
         <Setter Property="MinWidth" Value="0" />
         <Setter Property="BorderThickness" Value="0" />
+        <Setter Property="CornerRadius" Value="12" />
         <Setter Property="Background" Value="Transparent" />
         <Setter Property="FontFamily" Value="{StaticResource GungunUiFontFamily}" />
         <Setter Property="FontSize" Value="12" />
@@ -400,6 +393,27 @@
         <Setter Property="HorizontalContentAlignment" Value="Center" />
         <Setter Property="VerticalContentAlignment" Value="Center" />
         <Setter Property="UseSystemFocusVisuals" Value="False" />
+        <!-- Bare template: the default Button template replaces Foreground with a theme brush on
+             hover/press, which made the selected white pill's label disappear. None of those states
+             affect the colours here; the view model owns Background and Foreground for both tabs. -->
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Button">
+                    <Border
+                        Padding="{TemplateBinding Padding}"
+                        Background="{TemplateBinding Background}"
+                        BorderThickness="0"
+                        CornerRadius="{TemplateBinding CornerRadius}">
+                        <ContentPresenter
+                            HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
+                            VerticalAlignment="{TemplateBinding VerticalContentAlignment}"
+                            Content="{TemplateBinding Content}"
+                            ContentTemplate="{TemplateBinding ContentTemplate}"
+                            Foreground="{TemplateBinding Foreground}" />
+                    </Border>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
     </Style>
 
     <Style x:Key="PillActionButtonStyle" TargetType="Button">

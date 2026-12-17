@@ -47,6 +47,14 @@ internal sealed class WindowMessageRouter : IDisposable
 
     internal event EventHandler? EscapePressed;
 
+    /// <summary>Raised when Windows asks whether it may end the session (shutdown/restart/logoff).
+    /// Subscribers flush pending data synchronously; the router returns TRUE to allow it.</summary>
+    internal event EventHandler? QueryEndSession;
+
+    /// <summary>Raised when the session is actually ending (wParam != 0). Aborted sessions (wParam == 0)
+    /// do not raise it.</summary>
+    internal event EventHandler? EndSession;
+
     /// <summary>Raised with the WM_* mouse message from the notification-area icon.</summary>
     internal event EventHandler<int>? TrayMessage;
 
@@ -134,6 +142,18 @@ internal sealed class WindowMessageRouter : IDisposable
                 case NativeMethods.WM_TRAYICON:
                     TrayMessage?.Invoke(this, lParam.ToInt32());
                     return IntPtr.Zero;
+
+                case NativeMethods.WM_QUERYENDSESSION:
+                    QueryEndSession?.Invoke(this, EventArgs.Empty);
+                    return new IntPtr(1);
+
+                case NativeMethods.WM_ENDSESSION:
+                    if (wParam != IntPtr.Zero)
+                    {
+                        EndSession?.Invoke(this, EventArgs.Empty);
+                    }
+
+                    break;
 
                 case NativeMethods.WM_ERASEBKGND:
                     // GDI would fill the window from its class brush before every paint, which is

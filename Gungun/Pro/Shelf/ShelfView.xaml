@@ -8,7 +8,7 @@
     xmlns:loc="using:Gungun.Localization"
     mc:Ignorable="d">
 
-    <Grid x:Name="Root" Background="#050506">
+    <Grid x:Name="Root" Background="Transparent">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />

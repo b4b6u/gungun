@@ -92,14 +92,15 @@ public sealed partial class ShelfView : UserControl
             MaxLines = 2,
         });
 
+        // No outline or fill: the shelf tray itself is already the shell glass, so an extra
+        // rounded rectangle here reads as a second surface pasted on top of it.
         return new Border
         {
             Width = 460,
             Height = CardHeight,
             Padding = new Thickness(18, 0, 18, 0),
-            CornerRadius = new CornerRadius(12),
-            BorderThickness = new Thickness(1),
-            BorderBrush = new SolidColorBrush(Color.FromArgb(0x33, 0xFF, 0xFF, 0xFF)),
+            Background = new SolidColorBrush(Colors.Transparent),
+            BorderThickness = new Thickness(0),
             Child = stack,
         };
     }

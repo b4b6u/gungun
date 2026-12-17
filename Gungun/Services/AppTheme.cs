@@ -141,18 +141,6 @@ public static class AppTheme
             brand.GradientStops[1].Color = palette.BrandB.ToColor();
         }
 
-        // The board's columns follow the same fill alpha the cards do, so "card transparency off"
-        // means the week board is solid too - it used to keep its own fixed 8 % wash whatever the
-        // setting said, which is how a chat window behind the shell wrote through the board.
-        Set(
-            "GungunWeekColumnBrush",
-            AppearanceComposition.CardPaint(
-                light ? LightColumn : DarkColumn,
-                CardAlpha,
-                light ? ThemeColor.White : ThemeColor.Black));
-        Set("GungunBoardScrimBrush", light ? LightScrim : DarkScrim);
-        Set("GungunBoardHeaderBrush", light ? LightHeader : DarkHeader);
-
         if (light)
         {
             ApplyLightRoles(palette);
@@ -176,14 +164,6 @@ public static class AppTheme
     private static readonly ThemeColor LightTrack = ThemeColor.Rgb(0xE8E8EE);
     private static readonly ThemeColor LightActive = ThemeColor.Rgb(0xFFFFFF);
     private static readonly ThemeColor LightGrid = ThemeColor.Argb(0x1A000000);
-    private static readonly ThemeColor LightColumn = ThemeColor.Rgb(0xFAFAFC);
-    private static readonly ThemeColor LightScrim = ThemeColor.Argb(0x59FFFFFF);
-    private static readonly ThemeColor LightHeader = ThemeColor.Argb(0xD9FFFFFF);
-
-    private static readonly ThemeColor DarkColumn = ThemeColor.Rgb(0x0C0D0F);
-    private static readonly ThemeColor DarkScrim = ThemeColor.Argb(0x80050507);
-    private static readonly ThemeColor DarkHeader = ThemeColor.Argb(0xB80B0B0C);
-
     /// <summary>
     /// Flips the roles that assume a dark surface. The accent hues are untouched: the person picked
     /// them, and a green chart on a white shell is the same green.

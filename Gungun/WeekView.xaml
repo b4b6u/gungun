@@ -20,15 +20,12 @@
         </Grid.RowDefinitions>
 
         <!--
-            The board's own wash. The columns carry their own opaque surface; this keeps the header
-            strip and the gaps between columns from letting a light, text-heavy window read straight
-            through the panel.
+            No board or header wash here: the week pane is meant to be the shell's own glass, and a
+            scrim over it showed as a separate dark rectangle inside the rounded window.
         -->
-        <Grid x:Name="BoardScrim" Grid.RowSpan="2" />
 
         <!-- Header: where the board is, which way to move it, and which window you are in. -->
         <Border
-            x:Name="HeaderScrim"
             Margin="12,8,12,0"
             Padding="8,6,8,6"
             CornerRadius="14">

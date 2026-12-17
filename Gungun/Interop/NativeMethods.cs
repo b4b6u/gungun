@@ -42,6 +42,10 @@ internal static class NativeMethods
     internal const int WM_DPICHANGED = 0x02E0;
     internal const int WM_NCDESTROY = 0x0082;
     internal const int WM_QUIT = 0x0012;
+    internal const int WM_QUERYENDSESSION = 0x0011;
+    internal const int WM_ENDSESSION = 0x0016;
+    internal const int ENDSESSION_CLOSEAPP = 0x00000001;
+    internal const int ENDSESSION_CRITICAL = 0x40000000;
     internal const int WM_DISPLAYCHANGE = 0x007E;
     internal const int WM_SETTINGCHANGE = 0x001A;
 

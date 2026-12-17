@@ -1,5 +1,6 @@
 using Microsoft.UI.Xaml;
 using Gungun.Data;
+using Gungun.Interop;
 using Gungun.Services;
 using Gungun.Services.Updates;
 using Gungun.Settings;
@@ -13,9 +14,12 @@ namespace Gungun;
 /// </summary>
 public partial class App : Application
 {
-    private const string SingleInstanceMutexName = @"Local\Gungun.SingleInstance";
+        private const string SingleInstanceMutexName = @"Local\Gungun.SingleInstance";
+    private const string SingleInstanceEventName = @"Local\Gungun.ShowInstance";
 
     private static Mutex? _singleInstance;
+    private static EventWaitHandle? _showInstanceEvent;
+
     private MainWindow? _window;
 
     /// <summary>The overlay, for windows that need to hand focus back to it (the week board does).</summary>
@@ -85,8 +89,11 @@ public partial class App : Application
                 SeedFirstRunWorkspace(startup);
             }
 
-            _window = new MainWindow();
+                        _window = new MainWindow();
             Shared = _window;
+
+            // A second launch of the app must wake this one rather than start a duplicate process.
+            StartSingleInstanceListener(_window);
 
             // The saved look is painted before the first frame, so the overlay never flashes Paper.
             _window.ViewModel.ApplySavedTheme();
@@ -274,12 +281,75 @@ public partial class App : Application
         }
     }
 
+    /// <summary>
+    /// Listens for a second launch of the app and brings the running window forward instead of
+    /// letting a duplicate process start. Runs on a background thread for the life of the process.
+    /// </summary>
+    private void StartSingleInstanceListener(MainWindow window)
+    {
+        var dispatcher = window.DispatcherQueue;
+        _ = Task.Run(() =>
+        {
+            while (true)
+            {
+                try
+                {
+                    if (_showInstanceEvent is null)
+                    {
+                        break;
+                    }
+
+                    _showInstanceEvent.WaitOne();
+                }
+                catch (ObjectDisposedException)
+                {
+                    break;
+                }
+                catch (Exception)
+                {
+                    break;
+                }
+
+                dispatcher.TryEnqueue(() =>
+                {
+                    try
+                    {
+                        window.ShowPillNow();
+                        window.Activate();
+                        NativeMethods.SetForegroundWindow(WinRT.Interop.WindowNative.GetWindowHandle(window));
+                    }
+                    catch (Exception ex)
+                    {
+                        AppLogger.Log("Bring to front on second launch failed", ex);
+                    }
+                });
+            }
+        });
+    }
+
     private static bool TryClaimSingleInstance()
     {
         try
         {
             _singleInstance = new Mutex(initiallyOwned: true, SingleInstanceMutexName, out var createdNew);
-            return createdNew;
+            if (createdNew)
+            {
+                _showInstanceEvent = new EventWaitHandle(false, EventResetMode.AutoReset, SingleInstanceEventName);
+                return true;
+            }
+
+            // Another copy is running: wake it instead of starting a second process.
+            try
+            {
+                using var existing = EventWaitHandle.OpenExisting(SingleInstanceEventName);
+                existing.Set();
+            }
+            catch (Exception ex)
+            {
+                AppLogger.Log("Could not signal the running instance", ex);
+            }
+
+            return false;
         }
         catch (Exception ex)
         {

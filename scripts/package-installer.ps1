@@ -26,7 +26,11 @@
 param(
     [string]$MakensisPath,
     [switch]$SkipZip,
-    [switch]$SkipPublish
+    [switch]$SkipPublish,
+    [string]$Thumbprint,
+    [string]$Subject = 'CN=Gungun',
+    [string]$PfxPath,
+    [string]$TimestampUrl = 'http://timestamp.digicert.com'
 )
 
 $ErrorActionPreference = 'Stop'
@@ -123,6 +127,82 @@ if ($aliasHash -ne $hash) {
 $aliasSidecar = "$alias.sha256"
 [IO.File]::WriteAllText($aliasSidecar, ("{0}  {1}`n" -f $aliasHash, (Split-Path $alias -Leaf)), [Text.UTF8Encoding]::new($false))
 
+# ---- Authenticode signing of the setup exe ---------------------------------------------
+# The MSIX is signed, but the .exe people actually download was not. Signing it reduces
+# SmartScreen warnings and shows a publisher name instead of "Unknown publisher".
+# Signing is optional: if no certificate can be found (and none was given), the installer
+# is left unsigned and the build still succeeds, matching the previous behaviour.
+$signerThumbprint = $null
+$shouldSign = $false
+if ($Thumbprint -or $PfxPath) {
+    $shouldSign = $true
+}
+else {
+    $cert = Get-ChildItem Cert:\CurrentUser\My -ErrorAction SilentlyContinue |
+        Where-Object { $_.Subject -eq $Subject -and $_.HasPrivateKey } |
+        Select-Object -First 1
+    if ($cert) { $shouldSign = $true }
+}
+
+if ($shouldSign) {
+    $signtool = Get-ChildItem (Join-Path $env:USERPROFILE '.nuget\packages\microsoft.windows.sdk.buildtools') `
+            -Recurse -Filter signtool.exe -ErrorAction SilentlyContinue |
+        Where-Object { $_.FullName -match '\\x64\\' } |
+        Sort-Object FullName -Descending | Select-Object -First 1
+    if (-not $signtool) {
+        $signtool = Get-Command signtool.exe -ErrorAction SilentlyContinue
+    }
+    if (-not $signtool) { throw 'signtool.exe not found; install the Windows SDK or restore the project first' }
+
+    $signArgs = @('sign', '/fd', 'SHA256', '/tr', $TimestampUrl, '/td', 'SHA256')
+    if ($Thumbprint) {
+        $signArgs += @('/sha1', $Thumbprint, '/s', 'My')
+        $signerThumbprint = $Thumbprint
+    }
+    elseif ($PfxPath) {
+        $pfxFile = (Resolve-Path $PfxPath).Path
+        $signArgs += @('/f', $pfxFile)
+        $pfxPassword = if ($env:GUNGUN_PFX_PASSWORD) { $env:GUNGUN_PFX_PASSWORD } else { '' }
+        if ($pfxPassword) { $signArgs += @('/p', $pfxPassword) }
+
+        $pfxCert = [System.Security.Cryptography.X509Certificates.X509Certificate2]::new(
+            $pfxFile,
+            (ConvertTo-SecureString $pfxPassword -AsPlainText -Force),
+            [System.Security.Cryptography.X509Certificates.X509KeyStorageFlags]::EphemeralKeySet)
+        $signerThumbprint = $pfxCert.Thumbprint
+    }
+    else {
+        $cert = Get-ChildItem Cert:\CurrentUser\My |
+            Where-Object { $_.Subject -eq $Subject -and $_.HasPrivateKey } |
+            Select-Object -First 1
+        if (-not $cert) { throw "No certificate '$Subject' in Cert:\CurrentUser\My. Create one, or pass -PfxPath." }
+        $signArgs += @('/sha1', $cert.Thumbprint, '/s', 'My')
+        $signerThumbprint = $cert.Thumbprint
+    }
+
+    foreach ($file in @($setup, $alias)) {
+        & $signtool.FullName @signArgs $file
+        if ($LASTEXITCODE -ne 0) { throw "signtool failed for $file with $LASTEXITCODE" }
+
+        $sig = Get-AuthenticodeSignature $file
+        if (-not $sig.SignerCertificate) { throw "$file carries no Authenticode signature" }
+        if ($sig.SignerCertificate.Thumbprint -ne $signerThumbprint) {
+            throw "$file signed by $($sig.SignerCertificate.Thumbprint), expected $signerThumbprint"
+        }
+        Write-Output ("signed     : {0} ({1})" -f (Split-Path $file -Leaf), $sig.SignerCertificate.Subject)
+    }
+
+    # Re-hash after signing: the signature changes the file bytes.
+    $hash = (Get-FileHash $setup -Algorithm SHA256).Hash
+    [IO.File]::WriteAllText($sidecar, ("{0}  {1}`n" -f $hash, (Split-Path $setup -Leaf)), [Text.UTF8Encoding]::new($false))
+
+    $aliasHash = (Get-FileHash $alias -Algorithm SHA256).Hash
+    [IO.File]::WriteAllText($aliasSidecar, ("{0}  {1}`n" -f $aliasHash, (Split-Path $alias -Leaf)), [Text.UTF8Encoding]::new($false))
+}
+else {
+    Write-Output 'signing   : skipped (no code-signing certificate found)'
+}
+
 Write-Output ''
 Write-Output ("setup     : {0}" -f $setup)
 Write-Output ("size      : {0:N1} MB" -f ((Get-Item $setup).Length / 1MB))
@@ -131,4 +211,4 @@ Write-Output ("checksum  : {0}" -f $sidecar)
 Write-Output ("alias     : {0}" -f $alias)
 Write-Output ("checksum  : {0}" -f $aliasSidecar)
 Write-Output ''
-Write-Output "Installs per user to %LOCALAPPDATA%\Programs\Gungun — no administrator rights, no certificate."
+Write-Output "Installs per user to %LOCALAPPDATA%\Programs\Gungun — no administrator rights."
