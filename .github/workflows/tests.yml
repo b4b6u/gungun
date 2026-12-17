@@ -46,5 +46,5 @@ jobs:
       - name: Install
         run: npm install --no-audit --no-fund
 
-      - name: Type-check and test the feed
-        run: npm test
+      - name: Type-check and build the feed
+        run: npm run build

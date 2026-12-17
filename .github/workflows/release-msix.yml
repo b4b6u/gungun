@@ -171,7 +171,7 @@ jobs:
           if (-not (Test-Path 'build/nsis-3.11/makensis.exe')) { throw 'makensis.exe is missing after extracting NSIS.' }
           Write-Host "makensis: $((Get-Item 'build/nsis-3.11/makensis.exe').Length) bytes"
 
-            - name: Build the setup exe and the portable zip
+      - name: Build the setup exe and the portable zip
         shell: pwsh
         env:
           # Read by scripts/package-installer.ps1 when -PfxPath is given.
