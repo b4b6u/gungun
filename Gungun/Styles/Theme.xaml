@@ -101,10 +101,10 @@
     <!-- ==========================================================================
          Cards: muted pastel surfaces, one per workspace lane.
          ========================================================================== -->
-    <SolidColorBrush x:Key="GungunMintCardBrush" Color="#FF9BC4A4" />
-    <SolidColorBrush x:Key="GungunLilacCardBrush" Color="#FFACA4D8" />
-    <SolidColorBrush x:Key="GungunButterCardBrush" Color="#FFDED680" />
-    <SolidColorBrush x:Key="GungunSkyCardBrush" Color="#FF9BBED7" />
+    <SolidColorBrush x:Key="GungunMintCardBrush" Color="#FF9CC3A6" />
+    <SolidColorBrush x:Key="GungunLilacCardBrush" Color="#FFB8A9E0" />
+    <SolidColorBrush x:Key="GungunButterCardBrush" Color="#FFDFDC7A" />
+    <SolidColorBrush x:Key="GungunSkyCardBrush" Color="#FF9CC1DF" />
 
     <!-- Fine paper grain, tiled across each card at low opacity. -->
     <ImageBrush
