@@ -7,9 +7,9 @@
     <TargetPlatformMinVersion>10.0.17763.0</TargetPlatformMinVersion>
     <RootNamespace>Gungun</RootNamespace>
     <AssemblyName>Gungun</AssemblyName>
-    <Version>1.0.0</Version>
-    <AssemblyVersion>1.0.0.0</AssemblyVersion>
-    <FileVersion>1.0.0.0</FileVersion>
+    <Version>1.0.1</Version>
+    <AssemblyVersion>1.0.1.0</AssemblyVersion>
+    <FileVersion>1.0.1.0</FileVersion>
     <Copyright>MIT</Copyright>
     <!-- Details tab: ProductVersion renders $(InformationalVersion), and the SDK's
          Microsoft.NET.GenerateAssemblyInfo target appends the git revision to it
@@ -18,7 +18,7 @@
          (SourceControlInformationFeature=false does not work here: it gates a different
          feature; the appending target checks SourceControlInformationFeatureSupported,
          which the common targets hard-code to true.) -->
-    <InformationalVersion>1.0.0</InformationalVersion>
+    <InformationalVersion>1.0.1</InformationalVersion>
     <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <!-- Gungun is fully open source and free; all features are enabled unconditionally. -->
