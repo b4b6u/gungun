@@ -110,13 +110,41 @@ public sealed class CloudBackupTests : IDisposable
     }
 
     [Fact]
+    public void Restore_AcceptsAnOlderV1Snapshot()
+    {
+        var key = CreateEncryptedWorkspace(_databasePath, _keyPath, ("a", "First"));
+        var backup = CloudBackup.BackUp(_databasePath, key, _backupFolder, Passphrase);
+        Assert.True(backup.Success, backup.Error);
+
+        var payload = File.ReadAllBytes(backup.Path!);
+        var v1 = new byte[payload.Length - 8];
+        Array.Copy(payload, 0, v1, 0, 28);
+        Array.Copy(payload, 36, v1, 28, payload.Length - 36);
+        "GUNGBK1\n"u8.ToArray().CopyTo(v1, 0);
+        var v1Path = Path.Combine(_folder, "old-v1.gcbackup");
+        File.WriteAllBytes(v1Path, v1);
+
+        var newDatabase = Path.Combine(_folder, "v1-device", "gungun.db");
+        var newKeyPath = Path.Combine(_folder, "v1-device", "db.key");
+        Directory.CreateDirectory(Path.GetDirectoryName(newDatabase)!);
+        var fresh = DatabaseEncryption.Prepare(newDatabase, newKeyPath);
+        Assert.Null(fresh.Error);
+        Assert.NotNull(fresh.Key);
+
+        var restore = CloudBackup.Restore(v1Path, Passphrase, newDatabase, fresh.Key!);
+
+        Assert.True(restore.Success, restore.Error);
+        Assert.Equal(1, CountRows(newDatabase, fresh.Key!));
+    }
+
+    [Fact]
     public void Backup_RefusesAShortPassphraseOrAMissingFolder()
     {
         var key = CreateEncryptedWorkspace(_databasePath, _keyPath, ("a", "First"));
 
         Assert.False(CloudBackup.BackUp(_databasePath, key, _backupFolder, "short").Success);
         Assert.False(CloudBackup.BackUp(_databasePath, key, string.Empty, Passphrase).Success);
-        Assert.False(File.Exists(Path.Combine(_backupFolder, CloudBackup.FileName)));
+        Assert.False(File.Exists(Path.Combine(_backupFolder, CloudBackup.ExitBackupFileName)));
     }
 
     private static byte[] CreateEncryptedWorkspace(

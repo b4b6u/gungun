@@ -14,6 +14,8 @@ public sealed class CloudSyncTests : IDisposable
 {
     private const string Passphrase = "correct-horse-battery";
 
+    private const string NewPassphrase = "new-correct-horse-battery";
+
     private readonly string _root;
     private readonly string _sharedFolder;
 
@@ -85,8 +87,8 @@ public sealed class CloudSyncTests : IDisposable
         var conflicts = CloudBackup.GetConflicts(b.Path, b.Key);
         Assert.Single(conflicts);
         Assert.Equal(SyncLog.Task, conflicts[0].Entity);
-        Assert.Equal("From B, older", conflicts[0].LocalSummary);
-        Assert.Equal("From A, newer", conflicts[0].RemoteSummary);
+        Assert.Equal("Title: From B, older", conflicts[0].LocalSummary);
+        Assert.Equal("Title: From A, newer", conflicts[0].RemoteSummary);
 
         // The shared snapshot still holds A's copy until the conflict is resolved.
         var c = CreateDevice("c");
@@ -226,6 +228,198 @@ public sealed class CloudSyncTests : IDisposable
     }
 
     [Fact]
+    public void Sync_EditsToDifferentTaskFields_MergeWithoutConflict()
+    {
+        var a = CreateDevice("a");
+        InsertTask(a.Path, a.Key, "t1", "Old title", 1_000);
+        Assert.True(CloudBackup.Sync(a.Path, a.Key, _sharedFolder, Passphrase).Success);
+
+        var b = CreateDevice("b");
+        Assert.True(CloudBackup.Sync(b.Path, b.Key, _sharedFolder, Passphrase).Success);
+
+        Exec(a.Path, a.Key,
+            "UPDATE Tasks SET Title = 'From A' WHERE Id = 't1';" +
+            "UPDATE SyncLog SET UpdatedAt = 3000 WHERE Entity = 'task' AND EntityId = 't1';");
+        Assert.True(CloudBackup.Sync(a.Path, a.Key, _sharedFolder, Passphrase).Success);
+
+        Exec(b.Path, b.Key,
+            "UPDATE Tasks SET Deadline = '2026-02-01 09:00:00' WHERE Id = 't1';" +
+            "UPDATE SyncLog SET UpdatedAt = 2000 WHERE Entity = 'task' AND EntityId = 't1';");
+        var result = CloudBackup.Sync(b.Path, b.Key, _sharedFolder, Passphrase);
+
+        Assert.True(result.Success, result.Error);
+        Assert.Equal("From A", ReadTitle(b.Path, b.Key, "t1"));
+        Assert.Equal("2026-02-01 09:00:00", Scalar(b.Path, b.Key, "SELECT Deadline FROM Tasks WHERE Id = 't1';") as string);
+
+        Assert.True(CloudBackup.Sync(a.Path, a.Key, _sharedFolder, Passphrase).Success);
+        Assert.Equal("From A", ReadTitle(a.Path, a.Key, "t1"));
+        Assert.Equal("2026-02-01 09:00:00", Scalar(a.Path, a.Key, "SELECT Deadline FROM Tasks WHERE Id = 't1';") as string);
+    }
+
+    [Fact]
+    public void Sync_EditsToDifferentNoteFields_MergeWithoutConflict()
+    {
+        var a = CreateDevice("a");
+        Exec(a.Path, a.Key,
+            "INSERT INTO Notes (Id, Content, LastEdited) VALUES ('note1', 'Old note', '2026-01-01 10:00:00');" +
+            "INSERT INTO SyncLog (Entity, EntityId, UpdatedAt, Deleted) VALUES ('note', 'note1', 1000, 0);");
+        Assert.True(CloudBackup.Sync(a.Path, a.Key, _sharedFolder, Passphrase).Success);
+
+        var b = CreateDevice("b");
+        Assert.True(CloudBackup.Sync(b.Path, b.Key, _sharedFolder, Passphrase).Success);
+
+        Exec(a.Path, a.Key,
+            "UPDATE Notes SET Content = 'From A' WHERE Id = 'note1';" +
+            "UPDATE SyncLog SET UpdatedAt = 3000 WHERE Entity = 'note' AND EntityId = 'note1';");
+        Assert.True(CloudBackup.Sync(a.Path, a.Key, _sharedFolder, Passphrase).Success);
+
+        Exec(b.Path, b.Key,
+            "UPDATE Notes SET LastEdited = '2026-01-02 10:00:00' WHERE Id = 'note1';" +
+            "UPDATE SyncLog SET UpdatedAt = 2000 WHERE Entity = 'note' AND EntityId = 'note1';");
+        var result = CloudBackup.Sync(b.Path, b.Key, _sharedFolder, Passphrase);
+
+        Assert.True(result.Success, result.Error);
+        Assert.Equal("From A", Scalar(b.Path, b.Key, "SELECT Content FROM Notes WHERE Id = 'note1';") as string);
+        Assert.Equal("2026-01-02 10:00:00", Scalar(b.Path, b.Key, "SELECT LastEdited FROM Notes WHERE Id = 'note1';") as string);
+
+        Assert.True(CloudBackup.Sync(a.Path, a.Key, _sharedFolder, Passphrase).Success);
+        Assert.Equal("From A", Scalar(a.Path, a.Key, "SELECT Content FROM Notes WHERE Id = 'note1';") as string);
+        Assert.Equal("2026-01-02 10:00:00", Scalar(a.Path, a.Key, "SELECT LastEdited FROM Notes WHERE Id = 'note1';") as string);
+    }
+
+    [Fact]
+    public void Sync_EditsToDifferentJournalFields_MergeWithoutConflict()
+    {
+        var a = CreateDevice("a");
+        Exec(a.Path, a.Key,
+            "INSERT INTO Journal (Day, Text, SavedAt) VALUES ('2026-01-01', 'Old day', '2026-01-01 10:00:00');" +
+            "INSERT INTO SyncLog (Entity, EntityId, UpdatedAt, Deleted) VALUES ('journal', '2026-01-01', 1000, 0);");
+        Assert.True(CloudBackup.Sync(a.Path, a.Key, _sharedFolder, Passphrase).Success);
+
+        var b = CreateDevice("b");
+        Assert.True(CloudBackup.Sync(b.Path, b.Key, _sharedFolder, Passphrase).Success);
+
+        Exec(a.Path, a.Key,
+            "UPDATE Journal SET Text = 'From A' WHERE Day = '2026-01-01';" +
+            "UPDATE SyncLog SET UpdatedAt = 3000 WHERE Entity = 'journal' AND EntityId = '2026-01-01';");
+        Assert.True(CloudBackup.Sync(a.Path, a.Key, _sharedFolder, Passphrase).Success);
+
+        Exec(b.Path, b.Key,
+            "UPDATE Journal SET SavedAt = '2026-01-02 10:00:00' WHERE Day = '2026-01-01';" +
+            "UPDATE SyncLog SET UpdatedAt = 2000 WHERE Entity = 'journal' AND EntityId = '2026-01-01';");
+        var result = CloudBackup.Sync(b.Path, b.Key, _sharedFolder, Passphrase);
+
+        Assert.True(result.Success, result.Error);
+        Assert.Equal("From A", Scalar(b.Path, b.Key, "SELECT Text FROM Journal WHERE Day = '2026-01-01';") as string);
+        Assert.Equal("2026-01-02 10:00:00", Scalar(b.Path, b.Key, "SELECT SavedAt FROM Journal WHERE Day = '2026-01-01';") as string);
+
+        Assert.True(CloudBackup.Sync(a.Path, a.Key, _sharedFolder, Passphrase).Success);
+        Assert.Equal("From A", Scalar(a.Path, a.Key, "SELECT Text FROM Journal WHERE Day = '2026-01-01';") as string);
+        Assert.Equal("2026-01-02 10:00:00", Scalar(a.Path, a.Key, "SELECT SavedAt FROM Journal WHERE Day = '2026-01-01';") as string);
+    }
+
+    [Fact]
+    public void Sync_ColumnConflictKeepsMergedNonConflictingColumns()
+    {
+        var a = CreateDevice("a");
+        InsertTask(a.Path, a.Key, "t1", "Old title", 1_000);
+        Assert.True(CloudBackup.Sync(a.Path, a.Key, _sharedFolder, Passphrase).Success);
+
+        var b = CreateDevice("b");
+        Assert.True(CloudBackup.Sync(b.Path, b.Key, _sharedFolder, Passphrase).Success);
+
+        Exec(a.Path, a.Key,
+            "UPDATE Tasks SET Title = 'A title', Deadline = '2026-02-01 09:00:00' WHERE Id = 't1';" +
+            "UPDATE SyncLog SET UpdatedAt = 4000 WHERE Entity = 'task' AND EntityId = 't1';");
+        Assert.True(CloudBackup.Sync(a.Path, a.Key, _sharedFolder, Passphrase).Success);
+
+        Exec(b.Path, b.Key,
+            "UPDATE Tasks SET Title = 'B title', Priority = 2 WHERE Id = 't1';" +
+            "UPDATE SyncLog SET UpdatedAt = 3000 WHERE Entity = 'task' AND EntityId = 't1';");
+        var conflicted = CloudBackup.Sync(b.Path, b.Key, _sharedFolder, Passphrase);
+
+        Assert.True(conflicted.HasConflicts);
+        Assert.Equal(1, conflicted.Conflicts);
+        Assert.Equal("B title", ReadTitle(b.Path, b.Key, "t1"));
+        Assert.Equal("2026-02-01 09:00:00", Scalar(b.Path, b.Key, "SELECT Deadline FROM Tasks WHERE Id = 't1';") as string);
+        Assert.Equal(2L, Convert.ToInt64(Scalar(b.Path, b.Key, "SELECT Priority FROM Tasks WHERE Id = 't1';")));
+
+        var conflict = Assert.Single(CloudBackup.GetConflicts(b.Path, b.Key));
+        Assert.Equal("Title: B title", conflict.LocalSummary);
+        Assert.Equal("Title: A title", conflict.RemoteSummary);
+
+        Assert.True(CloudBackup.ResolveConflict(b.Path, b.Key, conflict.Id, keepLocal: true));
+        Assert.True(CloudBackup.Sync(b.Path, b.Key, _sharedFolder, Passphrase).Success);
+
+        Assert.True(CloudBackup.Sync(a.Path, a.Key, _sharedFolder, Passphrase).Success);
+        Assert.Equal("B title", ReadTitle(a.Path, a.Key, "t1"));
+        Assert.Equal("2026-02-01 09:00:00", Scalar(a.Path, a.Key, "SELECT Deadline FROM Tasks WHERE Id = 't1';") as string);
+        Assert.Equal(2L, Convert.ToInt64(Scalar(a.Path, a.Key, "SELECT Priority FROM Tasks WHERE Id = 't1';")));
+    }
+
+    [Fact]
+    public void Sync_ColumnConflict_UseOtherDevice_KeepsNonConflictingLocalFields()
+    {
+        var a = CreateDevice("a");
+        InsertTask(a.Path, a.Key, "t1", "Old title", 1_000);
+        Assert.True(CloudBackup.Sync(a.Path, a.Key, _sharedFolder, Passphrase).Success);
+
+        var b = CreateDevice("b");
+        Assert.True(CloudBackup.Sync(b.Path, b.Key, _sharedFolder, Passphrase).Success);
+
+        Exec(a.Path, a.Key,
+            "UPDATE Tasks SET Title = 'A title', Deadline = '2026-02-01 09:00:00' WHERE Id = 't1';" +
+            "UPDATE SyncLog SET UpdatedAt = 4000 WHERE Entity = 'task' AND EntityId = 't1';");
+        Assert.True(CloudBackup.Sync(a.Path, a.Key, _sharedFolder, Passphrase).Success);
+
+        Exec(b.Path, b.Key,
+            "UPDATE Tasks SET Title = 'B title', Priority = 2 WHERE Id = 't1';" +
+            "UPDATE SyncLog SET UpdatedAt = 3000 WHERE Entity = 'task' AND EntityId = 't1';");
+        var conflicted = CloudBackup.Sync(b.Path, b.Key, _sharedFolder, Passphrase);
+        Assert.True(conflicted.HasConflicts);
+
+        var conflict = Assert.Single(CloudBackup.GetConflicts(b.Path, b.Key));
+        Assert.Equal("Title: B title", conflict.LocalSummary);
+        Assert.Equal("Title: A title", conflict.RemoteSummary);
+
+        Assert.True(CloudBackup.ResolveConflict(b.Path, b.Key, conflict.Id, keepLocal: false));
+        Assert.Empty(CloudBackup.GetConflicts(b.Path, b.Key));
+        Assert.Equal("A title", ReadTitle(b.Path, b.Key, "t1"));
+        Assert.Equal("2026-02-01 09:00:00", Scalar(b.Path, b.Key, "SELECT Deadline FROM Tasks WHERE Id = 't1';") as string);
+        Assert.Equal(2L, Convert.ToInt64(Scalar(b.Path, b.Key, "SELECT Priority FROM Tasks WHERE Id = 't1';")));
+
+        Assert.True(CloudBackup.Sync(b.Path, b.Key, _sharedFolder, Passphrase).Success);
+        Assert.True(CloudBackup.Sync(a.Path, a.Key, _sharedFolder, Passphrase).Success);
+        Assert.Equal("A title", ReadTitle(a.Path, a.Key, "t1"));
+        Assert.Equal("2026-02-01 09:00:00", Scalar(a.Path, a.Key, "SELECT Deadline FROM Tasks WHERE Id = 't1';") as string);
+        Assert.Equal(2L, Convert.ToInt64(Scalar(a.Path, a.Key, "SELECT Priority FROM Tasks WHERE Id = 't1';")));
+    }
+
+    [Fact]
+    public void Sync_OldBaseWithoutBaseRows_FallsBackToWholeRowMerge()
+    {
+        var a = CreateDevice("a");
+        InsertTask(a.Path, a.Key, "t1", "Old title", 1_000);
+        Assert.True(CloudBackup.Sync(a.Path, a.Key, _sharedFolder, Passphrase).Success);
+
+        var b = CreateDevice("b");
+        Assert.True(CloudBackup.Sync(b.Path, b.Key, _sharedFolder, Passphrase).Success);
+
+        // Simulate an older database that has SyncBase hashes but no SyncBaseRows.
+        Exec(b.Path, b.Key, "DELETE FROM SyncBaseRows;");
+
+        Exec(a.Path, a.Key,
+            "UPDATE Tasks SET Title = 'From A' WHERE Id = 't1';" +
+            "UPDATE SyncLog SET UpdatedAt = 3000 WHERE Entity = 'task' AND EntityId = 't1';");
+        Assert.True(CloudBackup.Sync(a.Path, a.Key, _sharedFolder, Passphrase).Success);
+
+        var result = CloudBackup.Sync(b.Path, b.Key, _sharedFolder, Passphrase);
+
+        Assert.True(result.Success, result.Error);
+        Assert.Equal("From A", ReadTitle(b.Path, b.Key, "t1"));
+    }
+
+    [Fact]
     public void Sync_PreferencesTravelBetweenDevices()
     {
         var a = CreateDevice("a");
@@ -245,6 +439,154 @@ public sealed class CloudSyncTests : IDisposable
 
         Assert.True(CloudBackup.Sync(a.Path, a.Key, _sharedFolder, Passphrase).Success);
         Assert.Equal("{\"Theme\":\"light\"}", Scalar(a.Path, a.Key, "SELECT Json FROM Preferences WHERE Id = 'workspace';"));
+    }
+
+    [Fact]
+    public void Sync_IncrementsTheGenerationNumber()
+    {
+        var a = CreateDevice("a");
+        InsertTask(a.Path, a.Key, "a1", "From A", 1_000);
+        Assert.True(CloudBackup.Sync(a.Path, a.Key, _sharedFolder, Passphrase).Success);
+        var sharedPath = Path.Combine(_sharedFolder, CloudBackup.FileName);
+        Assert.Equal(1, CloudBackup.ReadGeneration(sharedPath));
+
+        Assert.True(CloudBackup.Sync(a.Path, a.Key, _sharedFolder, Passphrase).Success);
+        Assert.Equal(2, CloudBackup.ReadGeneration(sharedPath));
+    }
+
+    [Fact]
+    public void Sync_MergesAndRemovesAConflictCopy()
+    {
+        var a = CreateDevice("a");
+        InsertTask(a.Path, a.Key, "a1", "From A", 1_000);
+        Assert.True(CloudBackup.Sync(a.Path, a.Key, _sharedFolder, Passphrase).Success);
+
+        var b = CreateDevice("b");
+        Assert.True(CloudBackup.Sync(b.Path, b.Key, _sharedFolder, Passphrase).Success);
+
+        // C writes a snapshot with a row that is not in the shared file yet.
+        var c = CreateDevice("c");
+        InsertTask(c.Path, c.Key, "c1", "From C", 2_000);
+        var otherFolder = Path.Combine(_root, "other");
+        Assert.True(CloudBackup.Sync(c.Path, c.Key, otherFolder, Passphrase).Success);
+        var conflictCopy = Path.Combine(_sharedFolder, "gungun-backup (conflicted copy).gcbackup");
+        File.Copy(Path.Combine(otherFolder, CloudBackup.FileName), conflictCopy);
+
+        var result = CloudBackup.Sync(b.Path, b.Key, _sharedFolder, Passphrase);
+
+        Assert.True(result.Success, result.Error);
+        Assert.Equal("From C", ReadTitle(b.Path, b.Key, "c1"));
+        Assert.False(File.Exists(conflictCopy));
+        Assert.True(CloudBackup.Sync(a.Path, a.Key, _sharedFolder, Passphrase).Success);
+        Assert.Equal("From C", ReadTitle(a.Path, a.Key, "c1"));
+    }
+
+    [Fact]
+    public void ChangePassphrase_ReencryptsTheSharedFileAndConflictCopies()
+    {
+        var a = CreateDevice("a");
+        InsertTask(a.Path, a.Key, "a1", "From A", 1_000);
+        Assert.True(CloudBackup.Sync(a.Path, a.Key, _sharedFolder, Passphrase).Success);
+        var sharedPath = Path.Combine(_sharedFolder, CloudBackup.FileName);
+        var before = CloudBackup.ReadGeneration(sharedPath);
+
+        var c = CreateDevice("c");
+        InsertTask(c.Path, c.Key, "c1", "From C", 2_000);
+        var otherFolder = Path.Combine(_root, "other");
+        Assert.True(CloudBackup.Sync(c.Path, c.Key, otherFolder, Passphrase).Success);
+        var conflictCopy = Path.Combine(_sharedFolder, "gungun-backup (conflicted copy).gcbackup");
+        File.Copy(Path.Combine(otherFolder, CloudBackup.FileName), conflictCopy);
+
+        var changed = CloudBackup.ChangePassphrase(_sharedFolder, Passphrase, NewPassphrase);
+
+        Assert.True(changed.Success, changed.Error);
+        Assert.Equal(before + 1, CloudBackup.ReadGeneration(sharedPath));
+        Assert.False(CloudBackup.Sync(a.Path, a.Key, _sharedFolder, Passphrase).Success);
+
+        var b = CreateDevice("b");
+        var synced = CloudBackup.Sync(b.Path, b.Key, _sharedFolder, NewPassphrase);
+        Assert.True(synced.Success, synced.Error);
+        Assert.Equal("From A", ReadTitle(b.Path, b.Key, "a1"));
+        Assert.Equal("From C", ReadTitle(b.Path, b.Key, "c1"));
+        Assert.False(File.Exists(conflictCopy));
+    }
+
+    [Fact]
+    public void ChangePassphrase_WithWrongOldPassphrase_LeavesSharedFileAlone()
+    {
+        var a = CreateDevice("a");
+        InsertTask(a.Path, a.Key, "a1", "From A", 1_000);
+        Assert.True(CloudBackup.Sync(a.Path, a.Key, _sharedFolder, Passphrase).Success);
+        var sharedPath = Path.Combine(_sharedFolder, CloudBackup.FileName);
+        var before = File.ReadAllBytes(sharedPath);
+
+        var changed = CloudBackup.ChangePassphrase(_sharedFolder, "not-the-passphrase", NewPassphrase);
+
+        Assert.False(changed.Success);
+        Assert.Equal(before, File.ReadAllBytes(sharedPath));
+        Assert.True(CloudBackup.Sync(a.Path, a.Key, _sharedFolder, Passphrase).Success);
+    }
+
+    [Fact]
+    public void ChangePassphrase_CanBeRetriedAfterItAlreadyChanged()
+    {
+        var a = CreateDevice("a");
+        InsertTask(a.Path, a.Key, "a1", "From A", 1_000);
+        Assert.True(CloudBackup.Sync(a.Path, a.Key, _sharedFolder, Passphrase).Success);
+
+        Assert.True(CloudBackup.ChangePassphrase(_sharedFolder, Passphrase, NewPassphrase).Success);
+        var second = CloudBackup.ChangePassphrase(_sharedFolder, Passphrase, NewPassphrase);
+
+        Assert.True(second.Success, second.Error);
+        Assert.True(CloudBackup.Sync(a.Path, a.Key, _sharedFolder, NewPassphrase).Success);
+    }
+
+    [Fact]
+    public void ChangePassphrase_WithoutASharedFile_Fails()
+    {
+        var result = CloudBackup.ChangePassphrase(_sharedFolder, Passphrase, NewPassphrase);
+
+        Assert.False(result.Success);
+    }
+
+    [Fact]
+    public void PruneSyncLog_RemovesOnlyOldTombstones()
+    {
+        var a = CreateDevice("a");
+        InsertTask(a.Path, a.Key, "old", "Old", 1_000);
+        InsertTask(a.Path, a.Key, "recent", "Recent", 1_000);
+        InsertTask(a.Path, a.Key, "live", "Live", 1_000);
+        var oldTicks = DateTime.UtcNow.AddDays(-(CloudBackup.TombstoneRetentionDays + 1)).Ticks;
+        var recentTicks = DateTime.UtcNow.AddDays(-1).Ticks;
+        Exec(a.Path, a.Key,
+            "DELETE FROM Tasks WHERE Id = 'old';" +
+            $"UPDATE SyncLog SET UpdatedAt = {oldTicks}, Deleted = 1 WHERE Entity = 'task' AND EntityId = 'old';" +
+            "DELETE FROM Tasks WHERE Id = 'recent';" +
+            $"UPDATE SyncLog SET UpdatedAt = {recentTicks}, Deleted = 1 WHERE Entity = 'task' AND EntityId = 'recent';");
+
+        var removed = CloudBackup.PruneSyncLog(a.Path, a.Key);
+
+        Assert.Equal(1, removed);
+        Assert.Equal(0L, Convert.ToInt64(Scalar(a.Path, a.Key, "SELECT COUNT(*) FROM SyncLog WHERE Entity = 'task' AND EntityId = 'old';")));
+        Assert.Equal(1L, Convert.ToInt64(Scalar(a.Path, a.Key, "SELECT COUNT(*) FROM SyncLog WHERE Entity = 'task' AND EntityId = 'recent';")));
+        Assert.Equal(1L, Convert.ToInt64(Scalar(a.Path, a.Key, "SELECT COUNT(*) FROM SyncLog WHERE Entity = 'task' AND EntityId = 'live';")));
+    }
+
+    [Fact]
+    public void Sync_PrunesOldTombstonesAfterWriting()
+    {
+        var a = CreateDevice("a");
+        InsertTask(a.Path, a.Key, "old", "Old", 1_000);
+        InsertTask(a.Path, a.Key, "live", "Live", 1_000);
+        var oldTicks = DateTime.UtcNow.AddDays(-(CloudBackup.TombstoneRetentionDays + 1)).Ticks;
+        Exec(a.Path, a.Key,
+            "DELETE FROM Tasks WHERE Id = 'old';" +
+            $"UPDATE SyncLog SET UpdatedAt = {oldTicks}, Deleted = 1 WHERE Entity = 'task' AND EntityId = 'old';");
+
+        Assert.True(CloudBackup.Sync(a.Path, a.Key, _sharedFolder, Passphrase).Success);
+
+        Assert.Equal(0L, Convert.ToInt64(Scalar(a.Path, a.Key, "SELECT COUNT(*) FROM SyncLog WHERE Entity = 'task' AND EntityId = 'old' AND Deleted = 1;")));
+        Assert.Equal("Live", ReadTitle(a.Path, a.Key, "live"));
     }
 
     [Fact]

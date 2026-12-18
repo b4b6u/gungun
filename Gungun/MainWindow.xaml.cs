@@ -149,7 +149,9 @@ public sealed partial class MainWindow : Window, IDisposable
     private readonly PointerProbeService _pointerProbe;
     private readonly DispatcherQueueTimer _collapseTimer;
     private readonly DispatcherQueueTimer _agendaTimer;
+    private readonly DispatcherQueueTimer _syncTimer;
     private readonly DispatcherQueueTimer _wrapPromptTimer;
+    private bool _autoSyncRunning;
 
     /// <summary>
     /// True while the end-of-day sheet is up because the clock offered it. An automatic sheet has
@@ -189,6 +191,7 @@ public sealed partial class MainWindow : Window, IDisposable
     private DispatcherQueueTimer? _fullscreenWatchdog;
     private bool _loadingNote;
     private bool _disposed;
+    private bool _exitBackupRan;
 
     /// <summary>True while the expiry tray occupies the window instead of the pill/workspace.</summary>
     private bool _trayVisible;
@@ -347,6 +350,11 @@ public sealed partial class MainWindow : Window, IDisposable
         _agendaTimer.IsRepeating = true;
         _agendaTimer.Tick += OnAgendaTick;
 
+        _syncTimer = dispatcher.CreateTimer();
+        _syncTimer.Interval = TimeSpan.FromMinutes(5);
+        _syncTimer.IsRepeating = true;
+        _syncTimer.Tick += OnSyncTimerTick;
+
         // The end-of-day sheet. Half a minute is fine for an hour-resolution prompt, and
         // DayBoundary owns both halves of the decision: the hour, and which day it belongs to.
         _wrapPromptTimer = dispatcher.CreateTimer();
@@ -443,43 +451,118 @@ public sealed partial class MainWindow : Window, IDisposable
 
             ShowPendingBackupExitNotice();
 
+            BackupResult? startupSyncResult = null;
             if (ViewModel.Settings.AutoSyncOnStart)
             {
                 var rememberedPassphrase = SyncPassphraseStore.Load();
                 var syncKey = DatabaseEncryption.TryLoadKey();
                 var databasePath = System.IO.Path.Combine(ViewModel.DataFolderPath, CloudBackup.DatabaseFileName);
-                var syncResult = await Task.Run(() => BackupAutomation.SyncOnStart(
+                startupSyncResult = await Task.Run(() => BackupAutomation.SyncOnStart(
                     ViewModel.Settings, rememberedPassphrase, syncKey, databasePath));
-                if (syncResult is { Success: true })
+                if (startupSyncResult is not null)
                 {
-                    ViewModel.SaveSettings();
-                }
-                else if (syncResult is { HasConflicts: true })
-                {
-                    ViewModel.ReportProblem(Loc.T(
-                        "settingswindow.sync-conflicts-found",
-                        "Sync found {count} conflicts. Open Cloud Sync to resolve them.",
-                        new { count = syncResult.Conflicts }));
-                }
-                else if (syncResult is { Success: false })
-                {
-                    ViewModel.ReportProblem(Loc.T(
-                        "settingswindow.sync-failed",
-                        "Could not sync: {reason}",
-                        new { reason = syncResult.Error }));
+                    if (startupSyncResult.HasConflicts)
+                    {
+                        ViewModel.ReportProblem(BackupAutomation.ConflictNotice(startupSyncResult.Conflicts));
+                    }
+                    else if (!startupSyncResult.Success)
+                    {
+                        ViewModel.ReportProblem(Loc.T(
+                            "settingswindow.sync-failed",
+                            "Could not sync: {reason}",
+                            new { reason = startupSyncResult.Error }));
+                    }
                 }
             }
 
+            // Apply merged remote preferences before writing the local Preferences row,
+            // so a sync that merged newer remote settings is not overwritten by the
+            // local timestamp.
             await ViewModel.InitializeAsync();
+            if (startupSyncResult is not null)
+            {
+                ViewModel.SaveSyncStatus();
+                _settingsWindow?.RefreshCloudSyncStatus();
+                _settingsWindow?.RenderSyncConflicts();
+            }
             ApplyCardHeights();
             RefreshDateStrip();
             _agendaTimer.Start();
+            _syncTimer.Start();
             _reminders.Start();
         }
         catch (Exception ex)
         {
             AppLogger.Log("Workspace initialization failed", ex);
             ViewModel.ReportProblem($"Gungun could not finish starting: {ex.Message}");
+        }
+    }
+
+    private async void OnSyncTimerTick(DispatcherQueueTimer sender, object args)
+    {
+        if (_autoSyncRunning || !ViewModel.Settings.AutoSyncOnStart)
+        {
+            return;
+        }
+
+        var rememberedPassphrase = SyncPassphraseStore.Load();
+        var syncKey = DatabaseEncryption.TryLoadKey();
+        var databasePath = System.IO.Path.Combine(ViewModel.DataFolderPath, CloudBackup.DatabaseFileName);
+        if (string.IsNullOrWhiteSpace(rememberedPassphrase)
+            || syncKey is null
+            || string.IsNullOrWhiteSpace(ViewModel.Settings.BackupFolder))
+        {
+            return;
+        }
+
+        if (!await BackupAutomation.SyncLock.WaitAsync(0))
+        {
+            // A manual "Sync now" is already running; skip this tick.
+            return;
+        }
+
+        _autoSyncRunning = true;
+        try
+        {
+            // Save the debounced note first so the reload after a merge cannot replace it.
+            await ViewModel.SaveNoteNowAsync();
+            var previousError = ViewModel.Settings.LastSyncError;
+            var syncResult = await Task.Run(() => BackupAutomation.SyncInBackground(
+                ViewModel.Settings, rememberedPassphrase, syncKey, databasePath));
+            if (syncResult is null)
+            {
+                return;
+            }
+
+            // Apply merged remote preferences before writing the local Preferences row.
+            await ViewModel.InitializeAsync();
+            ViewModel.SaveSyncStatus();
+            _settingsWindow?.RefreshCloudSyncStatus();
+            _settingsWindow?.RenderSyncConflicts();
+            if (syncResult.HasConflicts)
+            {
+                ViewModel.ReportProblem(BackupAutomation.ConflictNotice(syncResult.Conflicts));
+            }
+            else if (!syncResult.Success
+                && !string.Equals(previousError, ViewModel.Settings.LastSyncError, StringComparison.Ordinal))
+            {
+                ViewModel.ReportProblem(Loc.T(
+                    "settingswindow.sync-failed",
+                    "Could not sync: {reason}",
+                    new { reason = ViewModel.Settings.LastSyncError }));
+            }
+        }
+        catch (Exception ex)
+        {
+            AppLogger.Log("Background sync failed", ex);
+            ViewModel.Settings.LastSyncError = ex.Message;
+            ViewModel.SaveSyncStatus();
+            _settingsWindow?.RefreshCloudSyncStatus();
+        }
+        finally
+        {
+            _autoSyncRunning = false;
+            BackupAutomation.SyncLock.Release();
         }
     }
 
@@ -501,6 +584,12 @@ public sealed partial class MainWindow : Window, IDisposable
 
     private void RunAutoBackupOnExit()
     {
+        if (_exitBackupRan)
+        {
+            return;
+        }
+
+        _exitBackupRan = true;
         try
         {
             if (!ViewModel.Settings.AutoBackupOnExit)
@@ -539,13 +628,7 @@ public sealed partial class MainWindow : Window, IDisposable
 
     private void ShowPendingBackupExitNotice()
     {
-        var notice = ViewModel.Settings.BackupExitNotice;
-        if (string.IsNullOrEmpty(notice))
-        {
-            return;
-        }
-
-        var message = BackupAutomation.ExitNoticeMessage(
+        var message = BackupAutomation.ConsumeExitNotice(
             ViewModel.Settings,
             (key, english, values) => Loc.T(key, english, values));
         if (string.IsNullOrEmpty(message))
@@ -555,8 +638,6 @@ public sealed partial class MainWindow : Window, IDisposable
 
         ViewModel.ReportProblem(message);
         _notifications.ShowBackupFailure(message);
-        ViewModel.Settings.BackupExitNotice = string.Empty;
-        ViewModel.Settings.BackupExitError = string.Empty;
         ViewModel.SaveSettings();
     }
 
@@ -580,12 +661,16 @@ public sealed partial class MainWindow : Window, IDisposable
         try
         {
             ViewModel.FlushNoteOnExit();
+            ViewModel.CheckpointDatabase();
         }
         catch (Exception ex)
         {
             AppLogger.Log("Note flush on session end failed", ex);
         }
 
+        // Windows is shutting down or logging off. Run the same exit backup as a window close;
+        // a failure is stored in settings and shown on the next launch.
+        RunAutoBackupOnExit();
         Dispose();
         try
         {
@@ -3466,6 +3551,8 @@ public sealed partial class MainWindow : Window, IDisposable
         _collapseTimer.Stop();
         _hoverHoldTimer?.Stop();
         _agendaTimer.Stop();
+        _syncTimer.Stop();
+        _syncTimer.Tick -= OnSyncTimerTick;
         _fullscreenWatchdog?.Stop();
         if (_fullscreenWatchdog is not null)
         {

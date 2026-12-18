@@ -1318,23 +1318,7 @@ public sealed partial class SettingsWindow : Window
 
         if (string.IsNullOrEmpty(SyncStatus.Text))
         {
-            var exitMessage = BackupAutomation.ExitNoticeMessage(
-                ViewModel.Settings,
-                (key, english, values) => Loc.T(key, english, values));
-            if (!string.IsNullOrEmpty(exitMessage))
-            {
-                SyncStatus.Text = exitMessage;
-            }
-            else
-            {
-                var last = ViewModel.Settings.LastBackupUtc;
-                SyncStatus.Text = last is { } stamp
-                    ? Loc.T(
-                        "settingswindow.last-backup",
-                        "Last backup: {time}",
-                        new { time = Dates.When(DateShape.Time, stamp.ToLocalTime()) })
-                    : Loc.T("settingswindow.no-backup-yet", "No backup yet.");
-            }
+            RefreshCloudSyncStatus();
         }
 
         SyncOnStartToggle.IsOn = ViewModel.Settings.AutoSyncOnStart;
@@ -1344,8 +1328,39 @@ public sealed partial class SettingsWindow : Window
         _renderingSync = false;
     }
 
+    /// <summary>Updates the visible last-sync time and last error from the saved settings.</summary>
+    internal void RefreshCloudSyncStatus()
+    {
+        var exitMessage = BackupAutomation.ExitNoticeMessage(
+            ViewModel.Settings,
+            (key, english, values) => Loc.T(key, english, values));
+        if (!string.IsNullOrEmpty(exitMessage))
+        {
+            SyncStatus.Text = exitMessage;
+            return;
+        }
+
+        var lines = new List<string>();
+        var last = ViewModel.Settings.LastSyncUtc;
+        lines.Add(last is { } stamp
+            ? Loc.T(
+                "settingswindow.last-sync",
+                "Last sync: {time}",
+                new { time = Dates.When(DateShape.Time, stamp.ToLocalTime()) })
+            : Loc.T("settingswindow.no-sync-yet", "No sync yet."));
+        if (!string.IsNullOrWhiteSpace(ViewModel.Settings.LastSyncError))
+        {
+            lines.Add(Loc.T(
+                "settingswindow.last-sync-failed",
+                "Last sync failed: {reason}",
+                new { reason = ViewModel.Settings.LastSyncError }));
+        }
+
+        SyncStatus.Text = string.Join(Environment.NewLine, lines);
+    }
+
     /// <summary>Draws the unresolved conflicts from the last sync, each with a choice of copy.</summary>
-    private void RenderSyncConflicts()
+    internal void RenderSyncConflicts()
     {
         SyncConflictsList.Children.Clear();
         var key = DatabaseEncryption.TryLoadKey();
@@ -1370,12 +1385,12 @@ public sealed partial class SettingsWindow : Window
                 ? Loc.T("settingswindow.sync-conflict-deleted", "Deleted")
                 : string.IsNullOrWhiteSpace(conflict.LocalSummary)
                     ? Loc.T("settingswindow.sync-conflict-changed", "Changed")
-                    : conflict.LocalSummary;
+                    : CloudBackup.LocalizeColumnSummary(conflict.LocalSummary);
             var remoteText = conflict.RemoteDeleted
                 ? Loc.T("settingswindow.sync-conflict-deleted", "Deleted")
                 : string.IsNullOrWhiteSpace(conflict.RemoteSummary)
                     ? Loc.T("settingswindow.sync-conflict-changed", "Changed")
-                    : conflict.RemoteSummary;
+                    : CloudBackup.LocalizeColumnSummary(conflict.RemoteSummary);
 
             var panel = new StackPanel { Spacing = 4 };
             panel.Children.Add(new TextBlock
@@ -1552,22 +1567,24 @@ public sealed partial class SettingsWindow : Window
             return;
         }
 
+        await BackupAutomation.SyncLock.WaitAsync();
         try
         {
             var databasePath = System.IO.Path.Combine(ViewModel.DataFolderPath, CloudBackup.DatabaseFileName);
             var result = await Task.Run(() => CloudBackup.Sync(databasePath, key, folder, passphrase));
             if (result.HasConflicts)
             {
+                BackupAutomation.RecordSyncResult(ViewModel.Settings, result);
+                ViewModel.SaveSyncStatus();
                 RenderSyncConflicts();
-                SyncStatus.Text = Loc.T(
-                    "settingswindow.sync-conflicts-found",
-                    "Sync found {count} conflicts. Open Cloud Sync to resolve them.",
-                    new { count = result.Conflicts });
+                SyncStatus.Text = BackupAutomation.ConflictNotice(result.Conflicts);
                 return;
             }
 
             if (!result.Success)
             {
+                BackupAutomation.RecordSyncResult(ViewModel.Settings, result);
+                ViewModel.SaveSyncStatus();
                 SyncStatus.Text = Loc.T(
                     "settingswindow.sync-failed",
                     "Could not sync: {reason}",
@@ -1583,15 +1600,21 @@ public sealed partial class SettingsWindow : Window
             var now = DateTime.UtcNow;
             if (SyncRememberPassphrase.IsChecked == true)
             {
-                SyncPassphraseStore.Save(passphrase);
+                if (!SyncPassphraseStore.Save(passphrase))
+                {
+                    SyncStatus.Text = Loc.T(
+                        "settingswindow.sync-failed",
+                        "Could not sync: {reason}",
+                        new { reason = "Could not save the remembered sync passphrase on this PC." });
+                }
             }
             else
             {
                 SyncPassphraseStore.Clear();
             }
 
-            ViewModel.Settings.LastBackupUtc = now;
-            ViewModel.SaveSettings();
+            BackupAutomation.RecordSyncResult(ViewModel.Settings, result, now);
+            ViewModel.SaveSyncStatus();
             SyncPassphrase.Password = string.Empty;
             SyncPassphraseConfirm.Password = string.Empty;
             SyncStatus.Text = Loc.T(
@@ -1602,9 +1625,140 @@ public sealed partial class SettingsWindow : Window
         catch (Exception ex)
         {
             AppLogger.Log("Shared-folder sync failed", ex);
+            BackupAutomation.RecordSyncResult(ViewModel.Settings, BackupResult.Fail(ex.Message));
+            ViewModel.SaveSyncStatus();
             SyncStatus.Text = Loc.T(
                 "settingswindow.sync-failed",
                 "Could not sync: {reason}",
+                new { reason = ex.Message });
+        }
+        finally
+        {
+            BackupAutomation.SyncLock.Release();
+        }
+    }
+
+    private async void OnChangePassphraseClick(object sender, RoutedEventArgs e)
+    {
+        var folder = ViewModel.Settings.BackupFolder;
+        if (string.IsNullOrWhiteSpace(folder))
+        {
+            SyncStatus.Text = Loc.T("settingswindow.backup-needs-folder", "Choose a backup folder first.");
+            return;
+        }
+
+        var oldBox = new PasswordBox
+        {
+            PlaceholderText = Loc.T("settingswindow.current-passphrase", "Current passphrase"),
+        };
+        var newBox = new PasswordBox
+        {
+            PlaceholderText = Loc.T("settingswindow.new-passphrase", "New passphrase"),
+        };
+        var confirmBox = new PasswordBox
+        {
+            PlaceholderText = Loc.T("settingswindow.backup-passphrase-confirm", "Confirm passphrase"),
+        };
+
+        var panel = new StackPanel { Spacing = 10 };
+        panel.Children.Add(new TextBlock
+        {
+            Text = Loc.T(
+                "settingswindow.change-passphrase-hint",
+                "This re-encrypts the shared backup file. Other devices must enter the new passphrase."),
+            TextWrapping = TextWrapping.Wrap,
+        });
+        panel.Children.Add(new TextBlock
+        {
+            Text = Loc.T("settingswindow.current-passphrase", "Current passphrase"),
+        });
+        panel.Children.Add(oldBox);
+        panel.Children.Add(new TextBlock
+        {
+            Text = Loc.T("settingswindow.new-passphrase", "New passphrase"),
+        });
+        panel.Children.Add(newBox);
+        panel.Children.Add(new TextBlock
+        {
+            Text = Loc.T("settingswindow.backup-passphrase-confirm", "Confirm passphrase"),
+        });
+        panel.Children.Add(confirmBox);
+        panel.Children.Add(new TextBlock
+        {
+            Text = Loc.T(
+                "settingswindow.backup-passphrase-hint",
+                "At least 8 characters. You need it to restore; Gungun cannot recover it."),
+            TextWrapping = TextWrapping.Wrap,
+        });
+
+        var dialog = new ContentDialog
+        {
+            XamlRoot = Content.XamlRoot,
+            Title = Loc.T("settingswindow.change-passphrase", "Change passphrase"),
+            Content = panel,
+            PrimaryButtonText = Loc.T("settingswindow.change-passphrase", "Change passphrase"),
+            CloseButtonText = Loc.T("common.cancel", "Cancel"),
+            DefaultButton = ContentDialogButton.Close,
+        };
+
+        if (await dialog.ShowAsync() != ContentDialogResult.Primary)
+        {
+            return;
+        }
+
+        var oldPassphrase = oldBox.Password;
+        if (string.IsNullOrWhiteSpace(oldPassphrase))
+        {
+            SyncStatus.Text = Loc.T("settingswindow.change-passphrase-needs-old", "Type the current passphrase.");
+            return;
+        }
+
+        var newPassphrase = newBox.Password;
+        switch (BackupAutomation.CheckPassphrase(newPassphrase, confirmBox.Password))
+        {
+            case PassphraseCheck.Missing:
+                SyncStatus.Text = Loc.T("settingswindow.backup-needs-passphrase", "Type a passphrase of at least 8 characters.");
+                return;
+            case PassphraseCheck.Mismatch:
+                SyncStatus.Text = Loc.T("settingswindow.backup-passphrase-mismatch", "The passphrases do not match.");
+                return;
+        }
+
+        try
+        {
+            var result = await Task.Run(() => CloudBackup.ChangePassphrase(folder, oldPassphrase, newPassphrase));
+            if (!result.Success)
+            {
+                SyncStatus.Text = Loc.T(
+                    "settingswindow.change-passphrase-failed",
+                    "Could not change the passphrase: {reason}",
+                    new { reason = result.Error });
+                return;
+            }
+
+            if (SyncRememberPassphrase.IsChecked == true || SyncPassphraseStore.HasPassphrase)
+            {
+                if (!SyncPassphraseStore.Save(newPassphrase))
+                {
+                    SyncStatus.Text = Loc.T(
+                        "settingswindow.change-passphrase-save-failed",
+                        "The shared backup was re-encrypted, but the saved passphrase could not be updated. Type the new passphrase and run Sync now.");
+                    return;
+                }
+            }
+
+            SyncPassphrase.Password = string.Empty;
+            SyncPassphraseConfirm.Password = string.Empty;
+            SyncStatus.Text = Loc.T(
+                "settingswindow.change-passphrase-done",
+                "Passphrase changed. Other devices must enter the new passphrase.");
+        }
+        catch (Exception ex)
+        {
+            AppLogger.Log("The passphrase could not be changed", ex);
+            SyncStatus.Text = Loc.T(
+                "settingswindow.change-passphrase-failed",
+                "Could not change the passphrase: {reason}",
                 new { reason = ex.Message });
         }
     }

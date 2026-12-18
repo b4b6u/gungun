@@ -1,7 +1,7 @@
 # Localization quality review
 
 Review of all 32 bundled locales (`locales/*.json`) against `locales/en-US.json`.
-Date: 2026-12-18.
+Date: 2026-12-18. Rechecked: 2026-12-18.
 
 ## Method
 
@@ -18,22 +18,51 @@ Additional heuristic checks were run over every file:
 
 ## Summary
 
-- All 32 files pass `scripts/validate-locales.ps1`: 558 keys each, no missing or extra keys,
-  no empty values, no placeholder mismatches, no duplicate keys.
-- 27 translatable keys are identical to English in **all 31** translated locales.
-  `scripts/locale-source-hashes.json` records them as translated, so the sync check does not
-  flag them. These are the main quality defect.
+- At review time, all 32 files passed `scripts/validate-locales.ps1`: 558 keys each, no missing
+  or extra keys, no empty values, no placeholder mismatches, no duplicate keys.
+- At review time, 27 translatable keys were identical to English in **all 31** translated locales.
+  `scripts/locale-source-hashes.json` recorded them as translated, so the sync check did not
+  flag them. These were the main quality defect.
 - 26 locale-specific values are identical to English in one or more locales (mostly short
   terms such as `System`, `General`, `Manual`, `Touchpad`, `10-min`).
-- French uses an ASCII space before `; : ? !` in 32 values instead of a non-breaking space.
-- 51 short labels overflow the 26-character guideline (report only, not a failure).
+- At review time, French used an ASCII space before `; : ? !` in 32 values instead of a
+  non-breaking space.
+- At review time, 51 short labels overflowed the 26-character guideline (report only, not a
+  failure).
 - Non-Latin script coverage is about 94%, consistent with the untranslated English strings.
 
-## Finding 1 (High) — 27 keys never translated in any locale
+## Recheck 2026-12-18
 
-These keys appear in English in every translated file. Each one's hash is marked as current in
-`scripts/locale-source-hashes.json`, so `locale-sync.py --check` passes. They need a real
-translation (or a deliberate do-not-translate decision) in all 31 locales.
+- `python scripts/locale-sync.py --check`: 670 keys, 31 translated files, all level: no missing,
+  no stale, no extra, placeholders match.
+- `scripts/validate-locales.ps1`: 32/32 locales passing, 670 keys each. Overflow report: 55 short
+  labels.
+- `dotnet test tests/Gungun.Tests/Gungun.Tests.csproj -c Release --filter
+  "FullyQualifiedName~LocalizationGuardTests|FullyQualifiedName~LocalizationTests"`: 41 passed,
+  0 failed.
+- Finding 1: all 27 keys now have translations in all 31 locales. 0 of those keys remain identical
+  to English in every locale.
+- Finding 3: `fr-FR.json` has 0 plain ASCII spaces before `;`, `:`, `?` or `!`.
+- Cloud Sync keys: the 12 keys added after the review are now translated in all 31 locales. 0 of
+  these keys remain identical to English in every locale:
+  `settingswindow.change-passphrase`, `settingswindow.change-passphrase-done`,
+  `settingswindow.change-passphrase-failed`, `settingswindow.change-passphrase-hint`,
+  `settingswindow.change-passphrase-needs-old`, `settingswindow.change-passphrase-save-failed`,
+  `settingswindow.current-passphrase`, `settingswindow.new-passphrase`,
+  `settingswindow.last-sync`, `settingswindow.last-sync-failed`, `settingswindow.no-sync-yet`,
+  `settingswindow.sync-more-hint`.
+- The 16 conflict column labels (`settingswindow.sync-column-*`) and the singular conflict notice
+  (`settingswindow.sync-conflicts-found-one`) are translated in all 31 locales.
+- 7 keys remain identical to English in all 31 locales: 5 intentional tokens
+  (`mainwindow.source-url`, `mainwindow.wordmark`, `settingswindow.google`,
+  `settingswindow.microsoft`, `updatespage.version-value`) and 2 short labels
+  (`mainwindow.hover`, `settingswindow.version-short`).
+
+## Finding 1 (High) — 27 keys never translated in any locale — Fixed
+
+At review time, these keys appeared in English in every translated file. Each one's hash was marked
+as current in `scripts/locale-source-hashes.json`, so `locale-sync.py --check` passed. They needed
+a real translation (or a deliberate do-not-translate decision) in all 31 locales.
 
 | Key | English |
 | --- | --- |
@@ -74,47 +103,63 @@ Fix: translate the 27 keys into all 31 locales through
 is complete in every locale. Keep the existing terminology for "card", "notch", "shell" and
 "glass" per language.
 
-## Finding 2 (Medium) — locale-specific English values
+Status: fixed on 2026-12-18. All 27 keys are translated in all 31 locales; none remain identical to
+English in every locale.
 
-These are identical to English only in some locales. Several may be intentional (product names or
-terms commonly kept in English), but they should be reviewed per language:
+## Finding 2 (Medium) — locale-specific English values — Reviewed
 
-- `appearancepage.system` — de-DE, pl-PL, sv-SE, nb-NO, da-DK ("System")
-- `settings.group.system` — de-DE, pl-PL, sv-SE, nb-NO, da-DK
-- `settingswindow.version` — de-DE, fr-FR, sv-SE, da-DK ("Version")
-- `settings.section.touchpad.title` — de-DE, it-IT, pt-BR, nl-NL ("Touchpad")
-- `settings.section.updates.title` — de-DE, nl-NL ("Updates")
-- `settingswindow.database` — it-IT, nl-NL, nb-NO, da-DK ("Database")
-- `settingswindow.tenant-common` — de-DE, it-IT, nl-NL, cs-CZ ("Tenant (common)")
-- `mainwindow.10-min` / `mainwindow.15-min` — fr-FR, es-419, it-IT, pt-BR, pl-PL
-- `mainwindow.15-minutes`, `25-minutes`, `45-minutes`, `50-minutes` — fr-FR
-- `settingswindow.notifications` — fr-FR
-- `settings.section.general.title`, `settingswindow.general` — es-419, ro-RO
-- `updatespage.manual` — es-419, pt-BR, id-ID, ro-RO
-- `shellpage.minimal` — de-DE, fr-FR, id-ID
-- `settingswindow.startup` — id-ID
-- `focus.state-in-focus` — nl-NL
-- `mainwindow.check-okay` — de-DE
-- `settings.section.clips.title` — de-DE
+Reviewed on 2026-12-18. The values below are identical to English only in the listed locales.
+They are intentional cognates or established terms in those languages, except
+`settingswindow.tenant-common`, where `(common)` was still English.
 
-## Finding 3 (Medium) — French punctuation spacing
+Intentional:
 
-32 values in `fr-FR.json` place a plain ASCII space (U+0020) before `;`, `:`, `?` or `!`.
-French typography needs a non-breaking space (U+00A0 or U+202F) so the mark stays on the same
-line as the preceding word. A line wrap can currently leave ` ;` at the start of a line.
+- `appearancepage.system` — de-DE, pl-PL, sv-SE, nb-NO, da-DK ("System" is the same word)
+- `settings.group.system` — de-DE, pl-PL, sv-SE, nb-NO, da-DK ("System" is the same word)
+- `settingswindow.version` — de-DE, fr-FR, sv-SE, da-DK ("Version" is the same word)
+- `settings.section.touchpad.title` — de-DE, it-IT, pt-BR, nl-NL ("Touchpad" is the standard term)
+- `settings.section.updates.title` — de-DE, nl-NL ("Updates" is the term used in those locales)
+- `settingswindow.database` — it-IT, nl-NL, nb-NO, da-DK ("Database" is the same word)
+- `mainwindow.10-min` / `mainwindow.15-min` — fr-FR, es-419, it-IT, pt-BR, pl-PL (numeric time labels)
+- `mainwindow.15-minutes`, `25-minutes`, `45-minutes`, `50-minutes` — fr-FR ("minutes" is the same word)
+- `settingswindow.notifications` — fr-FR ("Notifications" is the same word)
+- `settings.section.general.title`, `settingswindow.general` — es-419, ro-RO ("General" is the same word)
+- `updatespage.manual` — es-419, pt-BR, id-ID, ro-RO ("Manual" is the same word)
+- `shellpage.minimal` — de-DE, fr-FR, id-ID ("Minimal" is the same word)
+- `settingswindow.startup` — id-ID ("Startup" is the term used in Indonesian Windows text)
+- `focus.state-in-focus` — nl-NL ("IN FOCUS" is natural Dutch)
+- `mainwindow.check-okay` — de-DE ("Okay" is standard German)
+- `settings.section.clips.title` — de-DE ("Clips & Screenshots" is the term used in the German locale)
+
+Fixed on 2026-12-18:
+
+- `settingswindow.tenant-common` — `(common)` was English in all 31 locales. It is now translated in
+  all 31 locales (for example, `Tenant (allgemein)` in de-DE, `Tenant (comune)` in it-IT,
+  `Tenant (algemeen)` in nl-NL, `Tenant (společný)` in cs-CZ). None of the 31 values remain
+  identical to English.
+
+## Finding 3 (Medium) — French punctuation spacing — Fixed
+
+At review time, 32 values in `fr-FR.json` placed a plain ASCII space (U+0020) before `;`, `:`,
+`?` or `!`. French typography needs a non-breaking space (U+00A0 or U+202F) so the mark stays on
+the same line as the preceding word. A line wrap could leave ` ;` at the start of a line.
 
 Fix: replace the space before those marks with U+00A0 in `locales/fr-FR.json`.
 
+Status: fixed on 2026-12-18. `locales/fr-FR.json` has 0 plain ASCII spaces before `;`, `:`, `?`
+or `!`.
+
 ## Finding 4 (Low) — label overflow report
 
-`scripts/validate-locales.ps1` lists 51 short labels (English <= 15 chars) whose translation is
-longer than 26 chars. Examples:
+`scripts/validate-locales.ps1` lists short labels (English <= 15 chars) whose translation is
+longer than 26 chars. On 2026-12-18, the 10 worst labels (over 30 characters) were shortened.
+The current report lists 55 short labels. Examples of remaining labels:
 
-- `fr-FR` `appearancepage.use-system-font`: 29 chars
 - `es-419` `appearancepage.use-system-font`: 30 chars
-- `ta-IN` `settingswindow.no-photo-chosen`: 42 chars
-- `ml-IN` `mainwindow.play-or-pause`: 38 chars
-- `pl-PL` `settingswindow.drag-to-reorder`: 34 chars
+- `it-IT` `settings.group.sync-and-devices`: 30 chars
+- `hi-IN` `insightsview.export-json`: 30 chars
+- `nb-NO` `settingswindow.wrap-up-time`: 30 chars
+- `fr-FR` `appearancepage.use-system-font`: 29 chars
 
 Run `powershell -File scripts/validate-locales.ps1` for the full list. These are not failures;
 shorten the worst ones where the layout allows.
@@ -127,7 +172,8 @@ correct; confirm against the shortcut capture wording for those languages only.
 
 ## Recommended order
 
-1. Translate the 27 common keys (Finding 1) — highest user impact.
-2. Review the locale-specific identical terms (Finding 2) — mostly a quick decision per language.
-3. Fix French non-breaking spaces (Finding 3).
-4. Shorten the worst overflowing labels (Finding 4).
+1. Translate the 12 new keys listed in the 2026-12-18 recheck — done on 2026-12-18.
+2. Review the locale-specific identical terms (Finding 2) — done on 2026-12-18.
+3. Shorten the worst overflowing labels (Finding 4) — the 10 worst were shortened on 2026-12-18.
+
+Finding 1 (27 common keys) and Finding 3 (French punctuation spacing) are fixed.

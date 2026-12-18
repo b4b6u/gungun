@@ -5,6 +5,7 @@ using System.Windows.Input;
 using Gungun.Data;
 using Gungun.Data.Entities;
 using Gungun.Services.Tasks;
+using Gungun.Services.Backup;
 using Gungun.Pro.Categories;
 using Gungun.Hooks;
 using Gungun.Services;
@@ -34,6 +35,7 @@ public sealed class WorkspaceViewModel : ObservableObject
     private readonly DispatcherQueueTimer _joinTimer;
 
     private string _noteText = string.Empty;
+    private bool _noteDirty;
     private string _lastLogged = string.Empty;
     private string _noteStatus = "Saved";
     private string _banner = string.Empty;
@@ -685,7 +687,16 @@ public sealed class WorkspaceViewModel : ObservableObject
                 Tasks.Add(Attach(new TaskRow(task)));
             }
 
-            NoteText = await _repository.LoadNoteAsync();
+            // Do not clobber text the user typed while a background sync was running: keep
+            // and re-save it instead of replacing it with the database copy.
+            if (BackupAutomation.ShouldOverwriteNoteOnInitialize(_noteDirty))
+            {
+                NoteText = await _repository.LoadNoteAsync();
+            }
+            else
+            {
+                await SaveNoteNowAsync();
+            }
 
             Categories.Clear();
             foreach (var category in await _repository.LoadCategoriesAsync())
@@ -915,6 +926,7 @@ public sealed class WorkspaceViewModel : ObservableObject
     public void OnNoteChanged(string text)
     {
         NoteText = text;
+        _noteDirty = true;
         NoteStatus = "Saving…";
         OnPropertyChanged(nameof(NoteWordCount));
         _noteSaveTimer.Stop();
@@ -927,6 +939,7 @@ public sealed class WorkspaceViewModel : ObservableObject
         try
         {
             await _repository.SaveNoteAsync(NoteText);
+            _noteDirty = false;
             NoteStatus = Loc.T("notes.saved", "Saved");
         }
         catch (WorkspaceDataException ex)
@@ -944,7 +957,9 @@ public sealed class WorkspaceViewModel : ObservableObject
     {
         _noteSaveTimer.Stop();
         _repository.SaveNoteBlocking(NoteText);
+        _noteDirty = false;
     }
+
 
     /// <summary>
     /// The database half of the same last moment: the updater is about to replace the program
@@ -2262,12 +2277,25 @@ public sealed class WorkspaceViewModel : ObservableObject
     public bool HeroAnimations => _settings.HeroAnimations;
 
     /// <summary>Writes the shared settings object back to settings.json and the synced preference row.</summary>
-    internal void SaveSettings()
+    internal void SaveSettings() => SaveSettings(bumpPreferencesUpdatedAt: true);
+
+    /// <summary>
+    /// Writes the shared settings object back to settings.json and the synced preference row. When
+    /// <paramref name="bumpPreferencesUpdatedAt"/> is false, the preference timestamp is left alone
+    /// so a sync-status-only save cannot make a newer synced preference row look stale.
+    /// </summary>
+    internal void SaveSettings(bool bumpPreferencesUpdatedAt)
     {
-        _settings.PreferencesUpdatedAt = DateTime.UtcNow.Ticks;
+        if (bumpPreferencesUpdatedAt)
+        {
+            _settings.PreferencesUpdatedAt = DateTime.UtcNow.Ticks;
+        }
         _settingsStore.TrySave(_settings);
         _repository.SavePreferencesBlocking(_settings);
     }
+
+    /// <summary>Persists sync status (last sync time and error) without changing the preference timestamp.</summary>
+    internal void SaveSyncStatus() => SaveSettings(bumpPreferencesUpdatedAt: false);
 
     /// <summary>
     /// Applies a newer preference row that shared-folder sync merged into the database. The

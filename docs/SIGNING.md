@@ -218,7 +218,7 @@ built from this repository.
 
 Run the workflow by hand:
 
-    gh workflow run release-signpath.yml -f tag=v1.0.1
+    gh workflow run release-signpath.yml -f tag=v1.1.0
 
 It builds the installer unsigned, uploads it as a GitHub artifact, submits it to SignPath, waits for
 approval, downloads the signed file, writes SHA-256 sidecars, and attaches the signed installer to

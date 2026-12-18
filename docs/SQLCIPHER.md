@@ -63,25 +63,47 @@ own sync client moves the file. The local DPAPI key is never included: the snaps
 with a key derived from the user's passphrase (PBKDF2-HMAC-SHA256, random salt, 210,000 iterations),
 and the SQLCipher support already in the app does the export (`Gungun/Services/Backup/CloudBackup.cs`).
 
-File layout: `GUNGBK1\n`, 4-byte little-endian iteration count, 16-byte salt, then the SQLCipher
-database. Restore reads the passphrase, checks the copy opens and passes `PRAGMA quick_check`, then
-re-encrypts it with the local machine key and swaps it in place; the previous database is kept as
-`gungun.db.before-restore`. Gungun closes after a restore so the next launch opens the restored file.
+File layout: `GUNGBK2\n`, 4-byte little-endian iteration count, 16-byte salt, 8-byte little-endian
+generation, then the SQLCipher database. Older `GUNGBK1\n` files have no generation and are read as
+generation 0. Restore reads the passphrase, checks the copy opens and passes `PRAGMA quick_check`,
+then re-encrypts it with the local machine key and swaps it in place; the previous database is kept
+as `gungun.db.before-restore`. Gungun closes after a restore so the next launch opens the restored
+file.
 
-Settings › Cloud Sync › Sync now is the shared-folder step. If the shared snapshot exists it is
-decrypted, its rows are merged into the local database in one transaction, and the merged database
-is written back to the folder (otherwise the click is a first backup). The merge covers tasks,
+Settings › Cloud Sync › Sync now is the shared-folder step and uses `gungun-backup.gcbackup`. The
+automatic backup on exit uses `gungun-exit-backup.gcbackup`, so it cannot replace the shared copy.
+If the shared snapshot exists it is decrypted, its rows are merged into the local database in one
+transaction, and the merged database is written back to the folder (otherwise the click is a first
+backup). Before writing, sync checks the shared file's generation again; if another device wrote
+first, it merges again. Cloud conflict copies such as `gungun-backup (conflicted copy).gcbackup`
+are merged and removed. The merge covers tasks,
 categories, focus sessions, journal entries, notes, card layouts and the synced app preferences
 row in `Preferences`. Every write in `WorkspaceRepository` stamps a row in the `SyncLog` table,
 and deletes leave tombstones there; the log travels inside the encrypted snapshot.
 
+While the auto-sync switch is on, Gungun syncs when it starts and again every five minutes while
+it stays open. Cloud Sync shows the last successful sync time and the last error. A background
+sync saves the debounced note before it runs, and a successful sync reloads the workspace so new
+rows from the other device appear without a restart.
+
+Settings › Cloud Sync › Change passphrase decrypts the shared file and any cloud conflict copies
+with the old phrase, checks each copy opens, re-encrypts it with the new phrase, and updates
+`sync.key` when a passphrase is remembered. The shared file is written last, and a retry accepts
+files that already use the new phrase. Other devices must enter the new phrase before their next
+sync.
+
 Conflicts do not use device clocks. After each successful snapshot write, `SyncBase` records a
-hash of every synced row as it was last shared. On the next sync, a row changed on only one side
-is taken from that side. A row changed on both sides is left as the local copy and recorded in
-`SyncConflicts`; the snapshot is not written while a conflict is open, so the other device's copy
-is not overwritten. Settings › Cloud Sync lists each conflict with **Keep this PC** and **Use other
-device**. Resolving a conflict updates `SyncBase` and `SyncLog`, and the next Sync now shares the
-chosen copy. Only columns present in both files are copied, so older snapshots still merge.
+hash of every synced row as it was last shared, and `SyncBaseRows` records the row itself. Tasks,
+notes and journal days merge column by column: a field changed on only one side is taken from that
+side, while two different edits to the same field keep the local value and record a conflict. A
+row changed on both sides in a table without column merge, or a delete that meets an edit, also
+waits in `SyncConflicts`; the snapshot is not written while a conflict is open, so the other
+device's copy is not overwritten. Settings › Cloud Sync lists each conflict with **Keep this PC**
+and **Use other device**. Resolving a conflict updates `SyncBase`, `SyncBaseRows` and `SyncLog`,
+and the next Sync now shares the chosen copy. Only columns present in both files are copied, so
+older snapshots still merge. After a successful sync, `SyncLog` drops delete tombstones older than
+30 days. A device that has not synced for longer than that can bring a very old deleted row back;
+the log otherwise stays small.
 
 ## Operational consequences
 

@@ -125,6 +125,8 @@ public sealed class BackupAutomationTests : IDisposable
         Assert.True(File.Exists(Path.Combine(_sharedFolder, CloudBackup.FileName)));
         Assert.NotNull(settings.LastBackupUtc);
         Assert.True(settings.LastBackupUtc >= before);
+        Assert.NotNull(settings.LastSyncUtc);
+        Assert.Equal(string.Empty, settings.LastSyncError);
     }
 
     [Fact]
@@ -168,6 +170,8 @@ public sealed class BackupAutomationTests : IDisposable
         Assert.False(result!.Success);
         Assert.NotNull(result.Error);
         Assert.Equal(new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc), settings.LastBackupUtc);
+        Assert.Null(settings.LastSyncUtc);
+        Assert.False(string.IsNullOrWhiteSpace(settings.LastSyncError));
     }
 
     [Fact]
@@ -200,6 +204,59 @@ public sealed class BackupAutomationTests : IDisposable
     }
 
     [Fact]
+    public void SyncInBackground_UpdatesLastSyncAndClearsAnOlderError()
+    {
+        var device = CreateDevice("a");
+        InsertTask(device.Path, device.Key, "a1", "From A");
+        var settings = new WorkspaceSettings
+        {
+            AutoSyncOnStart = true,
+            BackupFolder = _sharedFolder,
+            LastSyncError = "old failure",
+        };
+        var before = DateTime.UtcNow;
+
+        var result = BackupAutomation.SyncInBackground(settings, Passphrase, device.Key, device.Path);
+
+        Assert.NotNull(result);
+        Assert.True(result!.Success, result.Error);
+        Assert.NotNull(settings.LastSyncUtc);
+        Assert.True(settings.LastSyncUtc >= before);
+        Assert.Equal(string.Empty, settings.LastSyncError);
+    }
+
+    [Fact]
+    public void RecordSyncResult_ConflictClearsTheErrorAndKeepsTheTimes()
+    {
+        var syncTime = new DateTime(2026, 1, 2, 0, 0, 0, DateTimeKind.Utc);
+        var backupTime = new DateTime(2026, 1, 3, 0, 0, 0, DateTimeKind.Utc);
+        var settings = new WorkspaceSettings
+        {
+            LastSyncUtc = syncTime,
+            LastBackupUtc = backupTime,
+            LastSyncError = "old failure",
+        };
+
+        BackupAutomation.RecordSyncResult(settings, BackupResult.ConflictsFound(2));
+
+        Assert.Equal(syncTime, settings.LastSyncUtc);
+        Assert.Equal(backupTime, settings.LastBackupUtc);
+        Assert.Equal(string.Empty, settings.LastSyncError);
+    }
+
+    [Fact]
+    public void RecordSyncResult_FailureStoresTheReasonAndKeepsTheLastSuccessTime()
+    {
+        var syncTime = new DateTime(2026, 1, 2, 0, 0, 0, DateTimeKind.Utc);
+        var settings = new WorkspaceSettings { LastSyncUtc = syncTime };
+
+        BackupAutomation.RecordSyncResult(settings, BackupResult.Fail("disk full"));
+
+        Assert.Equal(syncTime, settings.LastSyncUtc);
+        Assert.Equal("disk full", settings.LastSyncError);
+    }
+
+    [Fact]
     public void CanBackUpOnExit_NeedsAFolderAndAPassphrase()
     {
         var settings = new WorkspaceSettings { BackupFolder = _sharedFolder };
@@ -222,6 +279,28 @@ public sealed class BackupAutomationTests : IDisposable
             settings,
             (_, english, _) => english.Replace("{reason}", settings.BackupExitError));
         Assert.Contains("disk full", message);
+    }
+
+    [Fact]
+    public void ExitNotice_IsShownOnceOnNextLaunch()
+    {
+        var settings = new WorkspaceSettings { BackupExitNotice = WorkspaceSettings.BackupExitNoPassphrase };
+
+        var first = BackupAutomation.ConsumeExitNotice(settings, (_, english, _) => english);
+        Assert.False(string.IsNullOrWhiteSpace(first));
+        Assert.Equal(string.Empty, settings.BackupExitNotice);
+        Assert.Equal(string.Empty, settings.BackupExitError);
+
+        var second = BackupAutomation.ConsumeExitNotice(settings, (_, english, _) => english);
+        Assert.Equal(string.Empty, second);
+    }
+
+    [Fact]
+    public void ExitNotice_WithNoNotice_ReturnsEmpty()
+    {
+        var settings = new WorkspaceSettings();
+
+        Assert.Equal(string.Empty, BackupAutomation.ConsumeExitNotice(settings, (_, english, _) => english));
     }
 
     [Fact]
@@ -260,7 +339,7 @@ public sealed class BackupAutomationTests : IDisposable
         Assert.Null(result);
         Assert.Equal(string.Empty, settings.BackupExitNotice);
         Assert.Null(settings.LastBackupUtc);
-        Assert.False(File.Exists(Path.Combine(_sharedFolder, CloudBackup.FileName)));
+        Assert.False(File.Exists(Path.Combine(_sharedFolder, CloudBackup.ExitBackupFileName)));
     }
 
     [Fact]
@@ -291,7 +370,7 @@ public sealed class BackupAutomationTests : IDisposable
         settings.BackupExitNotice = string.Empty;
         Assert.Null(BackupAutomation.BackUpOnExit(settings, string.Empty, device.Key, device.Path));
         Assert.Equal(WorkspaceSettings.BackupExitNoPassphrase, settings.BackupExitNotice);
-        Assert.False(File.Exists(Path.Combine(_sharedFolder, CloudBackup.FileName)));
+        Assert.False(File.Exists(Path.Combine(_sharedFolder, CloudBackup.ExitBackupFileName)));
     }
 
     [Fact]
@@ -306,7 +385,7 @@ public sealed class BackupAutomationTests : IDisposable
         Assert.Null(result);
         Assert.Equal(WorkspaceSettings.BackupExitNoKey, settings.BackupExitNotice);
         Assert.Null(settings.LastBackupUtc);
-        Assert.False(File.Exists(Path.Combine(_sharedFolder, CloudBackup.FileName)));
+        Assert.False(File.Exists(Path.Combine(_sharedFolder, CloudBackup.ExitBackupFileName)));
     }
 
     [Fact]
@@ -327,11 +406,32 @@ public sealed class BackupAutomationTests : IDisposable
 
         Assert.NotNull(result);
         Assert.True(result!.Success, result.Error);
-        Assert.True(File.Exists(Path.Combine(_sharedFolder, CloudBackup.FileName)));
+        Assert.True(File.Exists(Path.Combine(_sharedFolder, CloudBackup.ExitBackupFileName)));
         Assert.Equal(string.Empty, settings.BackupExitNotice);
         Assert.Equal(string.Empty, settings.BackupExitError);
         Assert.NotNull(settings.LastBackupUtc);
         Assert.True(settings.LastBackupUtc >= before);
+    }
+
+    [Fact]
+    public void BackUpOnExit_DoesNotOverwriteTheSharedSyncFile()
+    {
+        var a = CreateDevice("a");
+        InsertTask(a.Path, a.Key, "a1", "From A");
+        Assert.True(CloudBackup.Sync(a.Path, a.Key, _sharedFolder, Passphrase).Success);
+        var sharedPath = Path.Combine(_sharedFolder, CloudBackup.FileName);
+        var before = File.ReadAllBytes(sharedPath);
+
+        var b = CreateDevice("b");
+        InsertTask(b.Path, b.Key, "b1", "From B");
+        var settings = new WorkspaceSettings { AutoBackupOnExit = true, BackupFolder = _sharedFolder };
+
+        var result = BackupAutomation.BackUpOnExit(settings, Passphrase, b.Key, b.Path);
+
+        Assert.NotNull(result);
+        Assert.True(result!.Success, result.Error);
+        Assert.True(File.Exists(Path.Combine(_sharedFolder, CloudBackup.ExitBackupFileName)));
+        Assert.Equal(before, File.ReadAllBytes(sharedPath));
     }
 
     [Fact]
@@ -348,6 +448,71 @@ public sealed class BackupAutomationTests : IDisposable
         Assert.Equal(WorkspaceSettings.BackupExitFailed, settings.BackupExitNotice);
         Assert.False(string.IsNullOrWhiteSpace(settings.BackupExitError));
         Assert.Null(settings.LastBackupUtc);
+    }
+
+    [Theory]
+    [InlineData(WorkspaceSettings.BackupExitNoFolder)]
+    [InlineData(WorkspaceSettings.BackupExitNoPassphrase)]
+    [InlineData(WorkspaceSettings.BackupExitNoKey)]
+    public void BackUpOnExit_SkippedBackup_SavesAReason(string expectedNotice)
+    {
+        var device = CreateDevice("a");
+        InsertTask(device.Path, device.Key, "a1", "From A");
+        var settings = new WorkspaceSettings
+        {
+            AutoBackupOnExit = true,
+            BackupFolder = expectedNotice == WorkspaceSettings.BackupExitNoFolder ? string.Empty : _sharedFolder,
+        };
+        var passphrase = expectedNotice == WorkspaceSettings.BackupExitNoPassphrase ? null : Passphrase;
+        var key = expectedNotice == WorkspaceSettings.BackupExitNoKey ? null : device.Key;
+
+        var result = BackupAutomation.BackUpOnExit(settings, passphrase, key, device.Path);
+
+        Assert.Null(result);
+        Assert.Equal(expectedNotice, settings.BackupExitNotice);
+        var message = BackupAutomation.ExitNoticeMessage(settings, (_, english, _) => english);
+        Assert.False(string.IsNullOrWhiteSpace(message));
+    }
+
+    [Fact]
+    public void BackUpOnExit_FailedBackup_SavesTheErrorAsTheReason()
+    {
+        var device = CreateDevice("a");
+        var missingDatabase = Path.Combine(_root, "missing.db");
+        var settings = new WorkspaceSettings { AutoBackupOnExit = true, BackupFolder = _sharedFolder };
+
+        var result = BackupAutomation.BackUpOnExit(settings, Passphrase, device.Key, missingDatabase);
+
+        Assert.NotNull(result);
+        Assert.False(result!.Success);
+        Assert.Equal(WorkspaceSettings.BackupExitFailed, settings.BackupExitNotice);
+        Assert.False(string.IsNullOrWhiteSpace(settings.BackupExitError));
+        var message = BackupAutomation.ExitNoticeMessage(
+            settings,
+            (_, english, _) => english.Replace("{reason}", settings.BackupExitError));
+        Assert.Contains(settings.BackupExitError, message);
+    }
+
+    [Fact]
+    public void BackUpOnExit_Success_ClearsTheNoticeAndReason()
+    {
+        var device = CreateDevice("a");
+        InsertTask(device.Path, device.Key, "a1", "From A");
+        var settings = new WorkspaceSettings
+        {
+            AutoBackupOnExit = true,
+            BackupFolder = _sharedFolder,
+            BackupExitNotice = WorkspaceSettings.BackupExitFailed,
+            BackupExitError = "old failure",
+        };
+
+        var result = BackupAutomation.BackUpOnExit(settings, Passphrase, device.Key, device.Path);
+
+        Assert.NotNull(result);
+        Assert.True(result!.Success, result.Error);
+        Assert.Equal(string.Empty, settings.BackupExitNotice);
+        Assert.Equal(string.Empty, settings.BackupExitError);
+        Assert.Equal(string.Empty, BackupAutomation.ExitNoticeMessage(settings, (_, english, _) => english));
     }
 
     private sealed record Device(string Path, byte[] Key);

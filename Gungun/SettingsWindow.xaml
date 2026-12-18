@@ -574,6 +574,7 @@
                                         loc:Loc.Content="settingswindow.remember-passphrase"
                                         Unchecked="OnSyncRememberUnchecked" />
                                     <TextBlock Style="{StaticResource SettingsHintText}" loc:Loc.Text="settingswindow.sync-on-start-hint" />
+                                    <TextBlock Style="{StaticResource SettingsHintText}" loc:Loc.Text="settingswindow.sync-more-hint" />
                                     <TextBlock Style="{StaticResource SettingsHintText}" loc:Loc.Text="settingswindow.backup-on-exit-hint" />
                                     <TextBlock Style="{StaticResource SettingsHintText}" loc:Loc.Text="settingswindow.shared-folder-sync-hint" />
 
@@ -599,8 +600,18 @@
                                             CornerRadius="8"
                                             FontSize="{StaticResource FontSizeAuxLabel}"
                                             Foreground="{ThemeResource SettingsInkBrush}" />
+                                        <Button
+                                            Padding="10,5"
+                                            loc:Loc.Name="settingswindow.change-passphrase"
+                                            Background="{ThemeResource SettingsRowBrush}"
+                                            BorderThickness="0"
+                                            Click="OnChangePassphraseClick"
+                                            loc:Loc.Content="settingswindow.change-passphrase"
+                                            CornerRadius="8"
+                                            FontSize="{StaticResource FontSizeAuxLabel}"
+                                            Foreground="{ThemeResource SettingsInkBrush}" />
                                     </StackPanel>
-                                    <TextBlock x:Name="SyncStatus" Style="{StaticResource SettingsHintText}" />
+                                    <TextBlock x:Name="SyncStatus" Style="{StaticResource SettingsHintText}" TextWrapping="Wrap" />
 
                                     <StackPanel x:Name="SyncConflictsPanel" Spacing="8" Visibility="Collapsed">
                                         <TextBlock Style="{StaticResource SettingsLabelText}" loc:Loc.Text="settingswindow.sync-conflicts-title" />

@@ -198,6 +198,7 @@ internal sealed class WorkspaceRepository
             await db.Database.ExecuteSqlRawAsync(SyncLog.CreateTableSql, cancellationToken).ConfigureAwait(false);
             await db.Database.ExecuteSqlRawAsync(SyncLog.CreatePreferencesTableSql, cancellationToken).ConfigureAwait(false);
             await db.Database.ExecuteSqlRawAsync(SyncLog.CreateSyncBaseTableSql, cancellationToken).ConfigureAwait(false);
+            await db.Database.ExecuteSqlRawAsync(SyncLog.CreateSyncBaseRowsTableSql, cancellationToken).ConfigureAwait(false);
             await db.Database.ExecuteSqlRawAsync(SyncLog.CreateSyncConflictsTableSql, cancellationToken).ConfigureAwait(false);
 
             var noteExists = await db.Notes

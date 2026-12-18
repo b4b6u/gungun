@@ -4,6 +4,7 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using Gungun.Data;
+using Gungun.Localization;
 using Microsoft.Data.Sqlite;
 
 namespace Gungun.Services.Backup;
@@ -37,52 +38,104 @@ internal static partial class CloudBackup
             return BackupResult.Fail("The database file does not exist yet.");
         }
 
+        var target = System.IO.Path.Combine(folder, FileName);
         var remotePath = System.IO.Path.Combine(System.IO.Path.GetTempPath(), $"gungun-sync-{Guid.NewGuid():n}.db");
 
         try
         {
-            var target = System.IO.Path.Combine(folder, FileName);
-            if (File.Exists(target))
+            for (var attempt = 0; attempt < 3; attempt++)
             {
-                var payload = File.ReadAllBytes(target);
-                if (payload.Length <= HeaderBytes || !payload.AsSpan(0, Magic.Length).SequenceEqual(Magic))
+                var hadRemote = File.Exists(target);
+                long remoteGeneration = 0;
+                var conflicts = 0;
+
+                if (hadRemote)
                 {
-                    return BackupResult.Fail("That file is not a Gungun encrypted backup.");
+                    var payload = File.ReadAllBytes(target);
+                    if (!TryReadHeader(payload, out var header))
+                    {
+                        return BackupResult.Fail("That file is not a Gungun encrypted backup.");
+                    }
+
+                    remoteGeneration = header.Generation;
+                    var derived = DeriveKey(passphrase, header.Salt, header.Iterations);
+                    var derivedPassphrase = DatabaseEncryption.Passphrase(derived);
+                    File.WriteAllBytes(remotePath, payload.AsSpan(header.HeaderBytes).ToArray());
+
+                    if (!OpensAsWorkspace(remotePath, derivedPassphrase))
+                    {
+                        return BackupResult.Fail("The passphrase is wrong, or the backup file is damaged.");
+                    }
+
+                    conflicts += Merge(remotePath, derivedPassphrase, databasePath, localKey);
+                    DeleteSidecars(remotePath);
+                    AppLogger.Log("Shared-folder sync merged the shared snapshot.");
                 }
 
-                var iterations = BinaryPrimitives.ReadInt32LittleEndian(payload.AsSpan(Magic.Length, 4));
-                if (iterations < MinIterations || iterations > MaxIterations)
+                // Cloud clients leave conflict copies beside the shared file. Merge each one into
+                // the local database and remove it so it cannot be merged twice.
+                var conflictCopies = FindConflictCopies(folder).ToList();
+                foreach (var copy in conflictCopies)
                 {
-                    return BackupResult.Fail("The backup header is not valid.");
+                    var copyResult = MergeConflictCopy(copy, passphrase, databasePath, localKey, remotePath);
+                    if (!copyResult.Success)
+                    {
+                        return copyResult;
+                    }
+
+                    conflicts += copyResult.Conflicts;
+                    TryDelete(copy);
                 }
 
-                var salt = payload.AsSpan(Magic.Length + 4, SaltBytes).ToArray();
-                var derived = DeriveKey(passphrase, salt, iterations);
-                var derivedPassphrase = DatabaseEncryption.Passphrase(derived);
-
-                File.WriteAllBytes(remotePath, payload.AsSpan(HeaderBytes).ToArray());
-
-                if (!OpensAsWorkspace(remotePath, derivedPassphrase))
-                {
-                    return BackupResult.Fail("The passphrase is wrong, or the backup file is damaged.");
-                }
-
-                var conflicts = Merge(remotePath, derivedPassphrase, databasePath, localKey);
-                AppLogger.Log("Shared-folder sync merged the shared snapshot.");
                 if (conflicts > 0)
                 {
                     AppLogger.Log($"Shared-folder sync found {conflicts} conflict(s); waiting for the user to choose.");
                     return BackupResult.ConflictsFound(conflicts);
                 }
+
+                // Check the shared file did not change while this device was merging. A newer
+                // generation means another device wrote first, so merge again before writing.
+                if (File.Exists(target))
+                {
+                    if (!hadRemote)
+                    {
+                        continue;
+                    }
+
+                    var currentPayload = File.ReadAllBytes(target);
+                    if (!TryReadHeader(currentPayload, out var currentHeader))
+                    {
+                        continue;
+                    }
+
+                    if (currentHeader.Generation != remoteGeneration)
+                    {
+                        AppLogger.Log("The shared snapshot changed during sync; retrying.");
+                        continue;
+                    }
+                }
+                else if (hadRemote)
+                {
+                    continue;
+                }
+
+                var written = WriteSnapshot(
+                    databasePath,
+                    localKey,
+                    folder,
+                    passphrase,
+                    FileName,
+                    remoteGeneration + 1);
+                if (written.Success)
+                {
+                    SeedBaseFromLocal(databasePath, localKey);
+                    PruneSyncLog(databasePath, localKey);
+                }
+
+                return written;
             }
 
-            var written = WriteSnapshot(databasePath, localKey, folder, passphrase);
-            if (written.Success)
-            {
-                SeedBaseFromLocal(databasePath, localKey);
-            }
-
-            return written;
+            return BackupResult.Fail("The shared backup changed during sync. Run Sync now again.");
         }
         catch (Exception ex)
         {
@@ -95,6 +148,116 @@ internal static partial class CloudBackup
         }
     }
 
+    /// <summary>Tombstones older than this many days are dropped from SyncLog after a successful sync.</summary>
+    internal const int TombstoneRetentionDays = 30;
+
+    /// <summary>
+    /// Removes old delete tombstones from the local change log. Called after a successful snapshot
+    /// write, so the shared file still carried the tombstones one more time. A device that has not
+    /// synced for longer than the retention period can bring a very old deleted row back; the
+    /// working set stays small and the log no longer grows without bound.
+    /// </summary>
+    internal static int PruneSyncLog(string databasePath, byte[] localKey)
+    {
+        try
+        {
+            using var local = new SqliteConnection(DatabaseEncryption.ConnectionString(
+                databasePath, localKey, SqliteOpenMode.ReadWriteCreate, pooling: false));
+            local.Open();
+            EnsureSyncTables(local);
+
+            var cutoff = DateTime.UtcNow.AddDays(-TombstoneRetentionDays).Ticks;
+            using var command = local.CreateCommand();
+            command.CommandText = "DELETE FROM SyncLog WHERE Deleted = 1 AND UpdatedAt < $cutoff;";
+            command.Parameters.AddWithValue("$cutoff", cutoff);
+            var removed = command.ExecuteNonQuery();
+            if (removed > 0)
+            {
+                AppLogger.Log($"Pruned {removed} old sync tombstone(s).");
+            }
+
+            return removed;
+        }
+        catch (Exception ex)
+        {
+            AppLogger.Log("Could not prune old sync tombstones", ex);
+            return 0;
+        }
+    }
+
+    /// <summary>Finds cloud conflict copies beside the shared snapshot, such as "gungun-backup (conflicted copy).gcbackup".</summary>
+    private static IEnumerable<string> FindConflictCopies(string folder)
+    {
+        if (!System.IO.Directory.Exists(folder))
+        {
+            yield break;
+        }
+
+        foreach (var path in System.IO.Directory.EnumerateFiles(folder, "gungun-backup*.gcbackup"))
+        {
+            var name = System.IO.Path.GetFileName(path);
+            if (string.Equals(name, FileName, StringComparison.OrdinalIgnoreCase)
+                || string.Equals(name, ExitBackupFileName, StringComparison.OrdinalIgnoreCase))
+            {
+                continue;
+            }
+
+            // Only cloud conflict copies carry a parenthesised suffix, such as
+            // "gungun-backup (conflicted copy).gcbackup". Other files that merely
+            // start with "gungun-backup" (for example a user's own backup) are left
+            // alone.
+            if (name.IndexOf('(') < 0 || name.IndexOf(')') < 0)
+            {
+                continue;
+            }
+
+            yield return path;
+        }
+    }
+
+    /// <summary>Decrypts one conflict copy, merges its rows, and leaves the file in place on failure.</summary>
+    private static BackupResult MergeConflictCopy(
+        string copyPath,
+        string passphrase,
+        string databasePath,
+        byte[] localKey,
+        string tempPath)
+    {
+        try
+        {
+            var payload = File.ReadAllBytes(copyPath);
+            if (!TryReadHeader(payload, out var header))
+            {
+                return BackupResult.Fail(
+                    $"The conflict copy {System.IO.Path.GetFileName(copyPath)} is not a Gungun encrypted backup.");
+            }
+
+            var derived = DeriveKey(passphrase, header.Salt, header.Iterations);
+            var derivedPassphrase = DatabaseEncryption.Passphrase(derived);
+            File.WriteAllBytes(tempPath, payload.AsSpan(header.HeaderBytes).ToArray());
+            if (!OpensAsWorkspace(tempPath, derivedPassphrase))
+            {
+                return BackupResult.Fail(
+                    $"The conflict copy {System.IO.Path.GetFileName(copyPath)} could not be opened.");
+            }
+
+            var conflicts = Merge(tempPath, derivedPassphrase, databasePath, localKey);
+            AppLogger.Log($"Shared-folder sync merged conflict copy {System.IO.Path.GetFileName(copyPath)}.");
+            return new BackupResult(true, copyPath, null, conflicts);
+        }
+        catch (Exception ex)
+        {
+            AppLogger.Log(
+                $"Shared-folder sync could not merge conflict copy {System.IO.Path.GetFileName(copyPath)}",
+                ex);
+            return BackupResult.Fail(ex.Message);
+        }
+        finally
+        {
+            DeleteSidecars(tempPath);
+        }
+    }
+
     /// <summary>One table's merge recipe: identity, its columns, and the fallback time columns.</summary>
     private sealed record MergeSpec(
         string Entity,
@@ -103,7 +266,8 @@ internal static partial class CloudBackup
         string[] Columns,
         string[] TimeColumns,
         string[]? HashColumns = null,
-        string? SummaryColumn = null);
+        string? SummaryColumn = null,
+        bool ColumnMerge = false);
 
     private static readonly MergeSpec[] MergeTables =
     {
@@ -117,7 +281,8 @@ internal static partial class CloudBackup
                 "FocusMinutesDone", "ReminderAt", "RRule", "SpawnedTaskId", "CategoryId", "Priority",
             },
             new[] { "CreatedAt", "CompletedAt" },
-            SummaryColumn: "Title"),
+            SummaryColumn: "Title",
+            ColumnMerge: true),
         new(
             SyncLog.Category,
             "Categories",
@@ -138,14 +303,16 @@ internal static partial class CloudBackup
             "Day",
             new[] { "Day", "Text", "SavedAt" },
             new[] { "SavedAt" },
-            SummaryColumn: "Text"),
+            SummaryColumn: "Text",
+            ColumnMerge: true),
         new(
             SyncLog.Note,
             "Notes",
             "Id",
             new[] { "Id", "Content", "LastEdited" },
             new[] { "LastEdited" },
-            SummaryColumn: "Content"),
+            SummaryColumn: "Content",
+            ColumnMerge: true),
         new(
             SyncLog.Layout,
             "CardLayouts",
@@ -203,6 +370,7 @@ internal static partial class CloudBackup
             SyncLog.CreateTableSql + ";" +
             SyncLog.CreatePreferencesTableSql + ";" +
             SyncLog.CreateSyncBaseTableSql + ";" +
+            SyncLog.CreateSyncBaseRowsTableSql + ";" +
             SyncLog.CreateSyncConflictsTableSql + ";";
         ensure.ExecuteNonQuery();
     }
@@ -241,6 +409,21 @@ internal static partial class CloudBackup
         var localLog = ReadLog(local, spec.Entity, transaction);
         var remoteLog = ReadLog(remote, spec.Entity, null);
         var baseHashes = ReadBase(local, spec.Entity, transaction);
+        if (spec.ColumnMerge)
+        {
+            return MergeColumnTable(
+                local,
+                transaction,
+                spec,
+                columns,
+                hashColumns,
+                localRows,
+                remoteRows,
+                localLog,
+                remoteLog,
+                baseHashes,
+                ReadBaseRows(local, spec.Entity, transaction));
+        }
 
         var ids = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         ids.UnionWith(localRows.Keys);
@@ -299,6 +482,274 @@ internal static partial class CloudBackup
         }
 
         return conflicts;
+    }
+
+    /// <summary>
+    /// Merges a row one column at a time for tables where two devices often edit different fields.
+    /// A column changed on only one side is taken from that side. A column changed on both sides
+    /// keeps the local value and records a conflict for the row. Deletes still use the row-level
+    /// rules so a delete and an edit wait for the user.
+    /// </summary>
+    private static int MergeColumnTable(
+        SqliteConnection local,
+        SqliteTransaction transaction,
+        MergeSpec spec,
+        List<string> columns,
+        List<string> hashColumns,
+        Dictionary<string, object?[]> localRows,
+        Dictionary<string, object?[]> remoteRows,
+        Dictionary<string, (long UpdatedAt, bool Deleted)> localLog,
+        Dictionary<string, (long UpdatedAt, bool Deleted)> remoteLog,
+        Dictionary<string, string> baseHashes,
+        Dictionary<string, string> baseRows)
+    {
+        var ids = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        ids.UnionWith(localRows.Keys);
+        ids.UnionWith(remoteRows.Keys);
+        ids.UnionWith(localLog.Keys);
+        ids.UnionWith(remoteLog.Keys);
+        ids.UnionWith(baseHashes.Keys);
+        ids.UnionWith(baseRows.Keys);
+
+        var conflicts = 0;
+        foreach (var id in ids.OrderBy(value => value, StringComparer.Ordinal))
+        {
+            var localState = StateFor(spec, columns, hashColumns, localRows, localLog, baseHashes, id);
+            var remoteState = StateFor(spec, columns, hashColumns, remoteRows, remoteLog, baseHashes, id);
+
+            if (localState.Absent && remoteState.Absent)
+            {
+                continue;
+            }
+
+            if (string.Equals(localState.Hash, remoteState.Hash, StringComparison.Ordinal))
+            {
+                continue;
+            }
+
+            if (localState.Absent)
+            {
+                ApplyRemote(local, transaction, spec, columns, id, remoteState, remoteLog);
+                continue;
+            }
+
+            if (remoteState.Absent)
+            {
+                continue;
+            }
+
+            if (localState.Deleted || remoteState.Deleted)
+            {
+                var hasBase = baseHashes.TryGetValue(id, out var baseHash);
+                if (hasBase && string.Equals(localState.Hash, baseHash, StringComparison.Ordinal))
+                {
+                    ApplyRemote(local, transaction, spec, columns, id, remoteState, remoteLog);
+                    continue;
+                }
+
+                if (hasBase && string.Equals(remoteState.Hash, baseHash, StringComparison.Ordinal))
+                {
+                    continue;
+                }
+
+                RecordConflict(local, transaction, spec, columns, id, localState, remoteState);
+                conflicts++;
+                continue;
+            }
+
+            // Without a stored base row (an older database), fall back to the whole-row rules so
+            // the first sync after an upgrade cannot invent a conflict.
+            if (!baseRows.TryGetValue(id, out var baseJson))
+            {
+                var hasBase = baseHashes.TryGetValue(id, out var baseHash);
+                if (hasBase && string.Equals(localState.Hash, baseHash, StringComparison.Ordinal))
+                {
+                    ApplyRemote(local, transaction, spec, columns, id, remoteState, remoteLog);
+                    continue;
+                }
+
+                if (hasBase && string.Equals(remoteState.Hash, baseHash, StringComparison.Ordinal))
+                {
+                    continue;
+                }
+
+                RecordConflict(local, transaction, spec, columns, id, localState, remoteState);
+                conflicts++;
+                continue;
+            }
+
+            var localRow = localState.Row!;
+            var remoteRow = remoteState.Row!;
+            var baseRow = DeserializeRow(columns, baseJson);
+            var merged = (object?[])localRow.Clone();
+            var changed = false;
+            var columnConflicts = new List<string>();
+
+            for (var i = 1; i < columns.Count; i++)
+            {
+                var localValue = localRow[i];
+                var remoteValue = remoteRow[i];
+                if (ValuesEqual(localValue, remoteValue))
+                {
+                    continue;
+                }
+
+                var baseValue = i < baseRow.Length ? baseRow[i] : null;
+                if (ValuesEqual(localValue, baseValue))
+                {
+                    merged[i] = remoteValue;
+                    changed = true;
+                }
+                else if (ValuesEqual(remoteValue, baseValue))
+                {
+                    // Only the local side changed this column.
+                }
+                else
+                {
+                    columnConflicts.Add(columns[i]);
+                }
+            }
+
+            if (columnConflicts.Count > 0)
+            {
+                if (changed)
+                {
+                    UpdateRow(local, transaction, spec.Table, columns, spec.KeyColumn, localRow[0], merged);
+                    UpsertLog(local, transaction, spec.Entity, id, DateTime.UtcNow.Ticks, deleted: false);
+                }
+
+                var mergedState = new RowState(
+                    false,
+                    false,
+                    HashRow(spec, columns, hashColumns, merged),
+                    merged,
+                    SummaryFor(spec, columns, merged));
+                RecordConflict(
+                    local,
+                    transaction,
+                    spec,
+                    columns,
+                    id,
+                    mergedState,
+                    remoteState,
+                    ColumnSummary(columns, merged, columnConflicts),
+                    ColumnSummary(columns, remoteRow, columnConflicts));
+                conflicts++;
+                continue;
+            }
+
+            if (changed)
+            {
+                UpdateRow(local, transaction, spec.Table, columns, spec.KeyColumn, localRow[0], merged);
+                UpsertLog(local, transaction, spec.Entity, id, DateTime.UtcNow.Ticks, deleted: false);
+            }
+        }
+
+        return conflicts;
+    }
+
+    private static bool ValuesEqual(object? left, object? right)
+    {
+        if (left is null && right is null)
+        {
+            return true;
+        }
+
+        if (left is null || right is null)
+        {
+            return false;
+        }
+
+        if (left is byte[] leftBytes && right is byte[] rightBytes)
+        {
+            return leftBytes.AsSpan().SequenceEqual(rightBytes);
+        }
+
+        if (IsNumber(left) && IsNumber(right))
+        {
+            return Convert.ToDouble(left, CultureInfo.InvariantCulture)
+                == Convert.ToDouble(right, CultureInfo.InvariantCulture);
+        }
+
+        return string.Equals(
+            Convert.ToString(left, CultureInfo.InvariantCulture),
+            Convert.ToString(right, CultureInfo.InvariantCulture),
+            StringComparison.Ordinal);
+    }
+
+    private static bool IsNumber(object value) =>
+        value is byte or sbyte or short or ushort or int or uint or long or ulong or float or double or decimal;
+
+    private static readonly Dictionary<string, (string Key, string English)> ColumnLabels = new(StringComparer.Ordinal)
+    {
+        ["Title"] = ("settingswindow.sync-column-title", "Title"),
+        ["IsCompleted"] = ("settingswindow.sync-column-is-completed", "Completed"),
+        ["CreatedAt"] = ("settingswindow.sync-column-created-at", "Created"),
+        ["CompletedAt"] = ("settingswindow.sync-column-completed-at", "Completed at"),
+        ["Deadline"] = ("settingswindow.sync-column-deadline", "Deadline"),
+        ["FocusMinutes"] = ("settingswindow.sync-column-focus-minutes", "Focus minutes"),
+        ["FocusMinutesDone"] = ("settingswindow.sync-column-focus-minutes-done", "Focus minutes done"),
+        ["ReminderAt"] = ("settingswindow.sync-column-reminder-at", "Reminder"),
+        ["RRule"] = ("settingswindow.sync-column-rrule", "Repeat"),
+        ["SpawnedTaskId"] = ("settingswindow.sync-column-spawned-task-id", "Spawned task"),
+        ["CategoryId"] = ("settingswindow.sync-column-category-id", "Category"),
+        ["Priority"] = ("settingswindow.sync-column-priority", "Priority"),
+        ["Text"] = ("settingswindow.sync-column-text", "Text"),
+        ["SavedAt"] = ("settingswindow.sync-column-saved-at", "Saved"),
+        ["Content"] = ("settingswindow.sync-column-content", "Content"),
+        ["LastEdited"] = ("settingswindow.sync-column-last-edited", "Last edited"),
+    };
+
+    /// <summary>
+    /// Replaces the raw column names in a stored conflict summary with the active language's
+    /// labels. The stored summary stays language-neutral so an older conflict also follows a
+    /// language change.
+    /// </summary>
+    internal static string LocalizeColumnSummary(string summary)
+    {
+        if (string.IsNullOrEmpty(summary))
+        {
+            return summary;
+        }
+
+        var parts = summary.Split(" · ");
+        for (var i = 0; i < parts.Length; i++)
+        {
+            var separator = parts[i].IndexOf(": ", StringComparison.Ordinal);
+            if (separator <= 0)
+            {
+                continue;
+            }
+
+            var column = parts[i][..separator];
+            if (ColumnLabels.TryGetValue(column, out var label))
+            {
+                parts[i] = $"{Strings.Get(label.Key, label.English)}{parts[i][separator..]}";
+            }
+        }
+
+        return string.Join(" · ", parts);
+    }
+
+    private static string ColumnSummary(List<string> columns, object?[] row, List<string> conflictColumns)
+    {
+        var parts = new List<string>();
+        foreach (var column in conflictColumns)
+        {
+            var index = columns.IndexOf(column);
+            var value = index >= 0 && index < row.Length ? row[index] : null;
+            var text = value is null ? "—" : Convert.ToString(value, CultureInfo.InvariantCulture) ?? "—";
+            text = text.Replace('\r', ' ').Replace('\n', ' ').Trim();
+            if (text.Length > 40)
+            {
+                text = text[..39] + "…";
+            }
+
+            parts.Add($"{column}: {text}");
+        }
+
+        var summary = string.Join(" · ", parts);
+        return summary.Length <= 120 ? summary : summary[..119] + "…";
     }
 
     private sealed record RowState(
@@ -385,7 +836,9 @@ internal static partial class CloudBackup
         List<string> columns,
         string id,
         RowState localState,
-        RowState remoteState)
+        RowState remoteState,
+        string? localSummary = null,
+        string? remoteSummary = null)
     {
         var localJson = localState.Deleted ? "{\"deleted\":true}" : SerializeRow(columns, localState.Row);
         var remoteJson = remoteState.Deleted ? "{\"deleted\":true}" : SerializeRow(columns, remoteState.Row);
@@ -404,8 +857,8 @@ internal static partial class CloudBackup
             "RemoteHash = excluded.RemoteHash, CreatedAt = excluded.CreatedAt;";
         command.Parameters.AddWithValue("$entity", spec.Entity);
         command.Parameters.AddWithValue("$id", id.ToLowerInvariant());
-        command.Parameters.AddWithValue("$localSummary", localState.Summary);
-        command.Parameters.AddWithValue("$remoteSummary", remoteState.Summary);
+        command.Parameters.AddWithValue("$localSummary", localSummary ?? localState.Summary);
+        command.Parameters.AddWithValue("$remoteSummary", remoteSummary ?? remoteState.Summary);
         command.Parameters.AddWithValue("$localDeleted", localState.Deleted ? 1 : 0);
         command.Parameters.AddWithValue("$remoteDeleted", remoteState.Deleted ? 1 : 0);
         command.Parameters.AddWithValue("$localJson", localJson);
@@ -526,6 +979,15 @@ internal static partial class CloudBackup
             if (keepLocal)
             {
                 UpsertBase(local, transaction, entity, entityId, remoteHash);
+                if (remoteDeleted)
+                {
+                    DeleteBaseRow(local, transaction, entity, entityId);
+                }
+                else
+                {
+                    UpsertBaseRow(local, transaction, entity, entityId, remoteJson);
+                }
+
                 UpsertLog(local, transaction, entity, entityId, DateTime.UtcNow.Ticks, localDeleted);
             }
             else
@@ -537,8 +999,19 @@ internal static partial class CloudBackup
                 }
                 else
                 {
-                    var row = DeserializeRow(columns, remoteJson);
+                    var remoteRow = DeserializeRow(columns, remoteJson);
                     var existing = ReadRowByKey(local, transaction, spec.Table, columns, spec.KeyColumn, entityId);
+                    var row = remoteRow;
+                    if (existing is not null && spec.ColumnMerge && !localDeleted)
+                    {
+                        var baseRows = ReadBaseRows(local, entity, transaction);
+                        if (baseRows.TryGetValue(entityId, out var baseJson))
+                        {
+                            var baseRow = DeserializeRow(columns, baseJson);
+                            row = MergeColumnResolution(columns, existing, remoteRow, baseRow);
+                        }
+                    }
+
                     if (existing is null)
                     {
                         InsertRow(local, transaction, spec.Table, columns, row);
@@ -552,6 +1025,14 @@ internal static partial class CloudBackup
                 }
 
                 UpsertBase(local, transaction, entity, entityId, remoteHash);
+                if (remoteDeleted)
+                {
+                    DeleteBaseRow(local, transaction, entity, entityId);
+                }
+                else
+                {
+                    UpsertBaseRow(local, transaction, entity, entityId, remoteJson);
+                }
             }
 
             using (var delete = local.CreateCommand())
@@ -570,6 +1051,41 @@ internal static partial class CloudBackup
             AppLogger.Log("Sync conflict could not be resolved", ex);
             return false;
         }
+    }
+
+    /// <summary>
+    /// Builds the local row after the user chooses the other device for a column conflict.
+    /// Conflicting columns take the remote value. Columns only this PC changed keep the local
+    /// value, so a choice on one field does not discard unrelated local edits.
+    /// </summary>
+    private static object?[] MergeColumnResolution(
+        List<string> columns,
+        object?[] localRow,
+        object?[] remoteRow,
+        object?[] baseRow)
+    {
+        var merged = (object?[])localRow.Clone();
+        for (var i = 1; i < columns.Count; i++)
+        {
+            var localValue = localRow[i];
+            var remoteValue = remoteRow[i];
+            if (ValuesEqual(localValue, remoteValue))
+            {
+                continue;
+            }
+
+            var baseValue = i < baseRow.Length ? baseRow[i] : null;
+            if (ValuesEqual(remoteValue, baseValue))
+            {
+                // Only this PC changed this column. Keep the local value.
+                continue;
+            }
+
+            // The other device changed this column, alone or on both sides.
+            merged[i] = remoteValue;
+        }
+
+        return merged;
     }
 
     private static object?[] DeserializeRow(List<string> columns, string json)
@@ -683,7 +1199,7 @@ internal static partial class CloudBackup
         using (var clear = local.CreateCommand())
         {
             clear.Transaction = transaction;
-            clear.CommandText = "DELETE FROM SyncBase;";
+            clear.CommandText = "DELETE FROM SyncBase; DELETE FROM SyncBaseRows;";
             clear.ExecuteNonQuery();
         }
 
@@ -714,6 +1230,7 @@ internal static partial class CloudBackup
             foreach (var pair in rows)
             {
                 UpsertBase(local, transaction, spec.Entity, pair.Key, HashRow(spec, columns, hashColumns, pair.Value));
+                UpsertBaseRow(local, transaction, spec.Entity, pair.Key, SerializeRow(columns, pair.Value));
             }
 
             foreach (var pair in log)
@@ -847,6 +1364,66 @@ internal static partial class CloudBackup
         }
 
         return entries;
+    }
+
+    private static Dictionary<string, string> ReadBaseRows(
+        SqliteConnection connection,
+        string entity,
+        SqliteTransaction? transaction)
+    {
+        var entries = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        if (!TableExists(connection, "SyncBaseRows", transaction))
+        {
+            return entries;
+        }
+
+        using var command = connection.CreateCommand();
+        command.Transaction = transaction;
+        command.CommandText = "SELECT EntityId, Json FROM SyncBaseRows WHERE Entity = $entity;";
+        command.Parameters.AddWithValue("$entity", entity);
+
+        using var reader = command.ExecuteReader();
+        while (reader.Read())
+        {
+            if (!reader.IsDBNull(0) && !reader.IsDBNull(1))
+            {
+                entries[reader.GetString(0).ToLowerInvariant()] = reader.GetString(1);
+            }
+        }
+
+        return entries;
+    }
+
+    private static void UpsertBaseRow(
+        SqliteConnection connection,
+        SqliteTransaction transaction,
+        string entity,
+        string id,
+        string json)
+    {
+        using var command = connection.CreateCommand();
+        command.Transaction = transaction;
+        command.CommandText =
+            "INSERT INTO SyncBaseRows (Entity, EntityId, Json) VALUES ($entity, $id, $json) " +
+            "ON CONFLICT(Entity, EntityId) DO UPDATE SET Json = excluded.Json;";
+        command.Parameters.AddWithValue("$entity", entity);
+        command.Parameters.AddWithValue("$id", id.ToLowerInvariant());
+        command.Parameters.AddWithValue("$json", json);
+        command.ExecuteNonQuery();
+    }
+
+    private static void DeleteBaseRow(
+        SqliteConnection connection,
+        SqliteTransaction transaction,
+        string entity,
+        string id)
+    {
+        using var command = connection.CreateCommand();
+        command.Transaction = transaction;
+        command.CommandText = "DELETE FROM SyncBaseRows WHERE Entity = $entity AND EntityId = $id;";
+        command.Parameters.AddWithValue("$entity", entity);
+        command.Parameters.AddWithValue("$id", id.ToLowerInvariant());
+        command.ExecuteNonQuery();
     }
 
     private static void UpsertBase(

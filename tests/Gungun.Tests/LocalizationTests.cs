@@ -4,6 +4,7 @@ using System.IO;
 using System.Linq;
 using System.Text.Json;
 using Gungun.Localization;
+using Gungun.Services.Backup;
 using Xunit;
 
 namespace Gungun.Tests;
@@ -252,6 +253,61 @@ public sealed class LocalizationTests
             .EnumerateFiles(Path.Combine(directory.FullName, "Gungun"), pattern, SearchOption.AllDirectories)
             .Where(path => !path.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}", StringComparison.OrdinalIgnoreCase)
                 && !path.Contains($"{Path.DirectorySeparatorChar}bin{Path.DirectorySeparatorChar}", StringComparison.OrdinalIgnoreCase));
+    }
+
+    [Fact]
+    public void Conflict_column_names_use_the_active_language()
+    {
+        var previous = Strings.Lookup;
+        try
+        {
+            Strings.Lookup = key => key switch
+            {
+                "settingswindow.sync-column-title" => "Titre",
+                "settingswindow.sync-column-priority" => "Priorité",
+                _ => null,
+            };
+
+            Assert.Equal("Titre: B title", CloudBackup.LocalizeColumnSummary("Title: B title"));
+            Assert.Equal(
+                "Titre: B title · Priorité: 2",
+                CloudBackup.LocalizeColumnSummary("Title: B title · Priority: 2"));
+            Assert.Equal(
+                "Titre: B title · unknown: 1",
+                CloudBackup.LocalizeColumnSummary("Title: B title · unknown: 1"));
+        }
+        finally
+        {
+            Strings.Lookup = previous;
+        }
+    }
+
+    [Fact]
+    public void Conflict_notice_uses_the_singular_line_for_one_conflict()
+    {
+        var previous = Strings.Lookup;
+        try
+        {
+            Strings.Lookup = key => key switch
+            {
+                "settingswindow.sync-conflicts-found-one" =>
+                    "La synchronisation a trouvé 1 conflit. Ouvrez Cloud Sync pour le résoudre.",
+                "settingswindow.sync-conflicts-found" =>
+                    "La synchronisation a trouvé {count} conflits. Ouvrez Cloud Sync pour les résoudre.",
+                _ => null,
+            };
+
+            Assert.Equal(
+                "La synchronisation a trouvé 1 conflit. Ouvrez Cloud Sync pour le résoudre.",
+                BackupAutomation.ConflictNotice(1));
+            Assert.Equal(
+                "La synchronisation a trouvé 2 conflits. Ouvrez Cloud Sync pour les résoudre.",
+                BackupAutomation.ConflictNotice(2));
+        }
+        finally
+        {
+            Strings.Lookup = previous;
+        }
     }
 
     [Fact]

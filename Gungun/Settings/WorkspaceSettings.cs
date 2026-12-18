@@ -168,6 +168,12 @@ public sealed class WorkspaceSettings
     /// <summary>When the last encrypted backup was written, in UTC; null when none has been.</summary>
     public DateTime? LastBackupUtc { get; set; }
 
+    /// <summary>When the last shared-folder sync finished, in UTC; null when none has been.</summary>
+    public DateTime? LastSyncUtc { get; set; }
+
+    /// <summary>The error from the last failed shared-folder sync, or empty after a success.</summary>
+    public string LastSyncError { get; set; } = string.Empty;
+
     /// <summary>
     /// Whether Gungun syncs the shared folder on start. Off by default: the shared folder must be
     /// up to date first, or a stale copy can win. The passphrase must also be remembered on this PC.
@@ -542,6 +548,19 @@ public sealed class WorkspaceSettings
             LastBackupUtc = backupStamp.Kind == DateTimeKind.Local
                 ? backupStamp.ToUniversalTime()
                 : DateTime.SpecifyKind(backupStamp, DateTimeKind.Utc);
+        }
+
+        if (LastSyncUtc is { Kind: not DateTimeKind.Utc } syncStamp)
+        {
+            LastSyncUtc = syncStamp.Kind == DateTimeKind.Local
+                ? syncStamp.ToUniversalTime()
+                : DateTime.SpecifyKind(syncStamp, DateTimeKind.Utc);
+        }
+
+        LastSyncError = (LastSyncError ?? string.Empty).Trim();
+        if (LastSyncError.Length > 300)
+        {
+            LastSyncError = LastSyncError[..300];
         }
 
         CalendarClientId = (CalendarClientId ?? string.Empty).Trim();

@@ -15,20 +15,29 @@ internal static class SyncPassphraseStore
 
     internal static bool HasPassphrase => File.Exists(Path);
 
-    internal static void Save(string passphrase)
+    internal static bool Save(string passphrase)
     {
         if (string.IsNullOrWhiteSpace(passphrase))
         {
-            return;
+            return false;
         }
 
         var sealedBytes = DataProtection.Protect(Encoding.UTF8.GetBytes(passphrase), "Gungun sync passphrase");
         if (sealedBytes is null)
         {
-            return;
+            return false;
         }
 
-        AtomicFile.WriteAllBytes(Path, sealedBytes);
+        try
+        {
+            AtomicFile.WriteAllBytes(Path, sealedBytes);
+            return true;
+        }
+        catch (Exception ex)
+        {
+            AppLogger.Log("Could not save the remembered sync passphrase", ex);
+            return false;
+        }
     }
 
     internal static string? Load()

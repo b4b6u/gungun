@@ -1,3 +1,5 @@
+using System.Globalization;
+using Gungun.Localization;
 using Gungun.Settings;
 
 namespace Gungun.Services.Backup;
@@ -17,6 +19,31 @@ internal enum PassphraseCheck
 /// </summary>
 internal static class BackupAutomation
 {
+    /// <summary>
+    /// Shared by the background timer sync and a manual "Sync now" so the two cannot run at
+    /// the same time against the same database.
+    /// </summary>
+    internal static readonly System.Threading.SemaphoreSlim SyncLock = new(1, 1);
+
+    /// <summary>
+    /// Whether a reload may replace the in-memory note with the database copy. While the user is
+    /// typing (a dirty note) the typed text wins and is re-saved instead.
+    /// </summary>
+    internal static bool ShouldOverwriteNoteOnInitialize(bool noteDirty) => !noteDirty;
+
+    /// <summary>Whether saving only sync status may change the synced-preference timestamp.</summary>
+    internal static bool ShouldBumpPreferencesUpdatedAt(bool preferencesChanged) => preferencesChanged;
+    /// <summary>The notice shown when a sync leaves conflicts for the user to resolve.</summary>
+    internal static string ConflictNotice(int count) =>
+        count == 1
+            ? Strings.Get(
+                "settingswindow.sync-conflicts-found-one",
+                "Sync found 1 conflict. Open Cloud Sync to resolve it.")
+            : Strings.Get(
+                "settingswindow.sync-conflicts-found",
+                "Sync found {count} conflicts. Open Cloud Sync to resolve them.",
+                ("count", count.ToString(CultureInfo.InvariantCulture)));
+
     /// <summary>Checks the typed passphrase before a sync runs.</summary>
     internal static PassphraseCheck CheckPassphrase(string? passphrase, string? confirmation)
     {
@@ -33,9 +60,23 @@ internal static class BackupAutomation
     /// <summary>
     /// Shared-folder sync on start. Does nothing unless the switch is on, a passphrase is saved on
     /// this PC, a backup folder is set and the local database key could be read. A successful sync
-    /// updates <see cref="WorkspaceSettings.LastBackupUtc"/>; a failed one leaves it alone.
+    /// updates <see cref="WorkspaceSettings.LastSyncUtc"/> and
+    /// <see cref="WorkspaceSettings.LastBackupUtc"/>; a failed one leaves both times alone and
+    /// records <see cref="WorkspaceSettings.LastSyncError"/>.
     /// </summary>
     internal static BackupResult? SyncOnStart(
+        WorkspaceSettings settings,
+        string? rememberedPassphrase,
+        byte[]? key,
+        string databasePath) =>
+        SyncInBackground(settings, rememberedPassphrase, key, databasePath);
+
+    /// <summary>
+    /// Shared-folder sync while Gungun stays open. It uses the same switch and remembered
+    /// passphrase as the startup sync, so it does nothing when auto-sync is off or setup is
+    /// incomplete.
+    /// </summary>
+    internal static BackupResult? SyncInBackground(
         WorkspaceSettings settings,
         string? rememberedPassphrase,
         byte[]? key,
@@ -50,12 +91,39 @@ internal static class BackupAutomation
         }
 
         var result = CloudBackup.Sync(databasePath, key, settings.BackupFolder, rememberedPassphrase);
+        RecordSyncResult(settings, result);
+        return result;
+    }
+
+    /// <summary>
+    /// Stores the visible result of a sync. A success moves the last-sync time and clears the
+    /// error. A conflict leaves the time alone and clears the error because the conflict list is
+    /// where the user acts. A failure keeps the last good time and stores the reason.
+    /// </summary>
+    internal static void RecordSyncResult(WorkspaceSettings settings, BackupResult result, DateTime? now = null)
+    {
         if (result.Success)
         {
-            settings.LastBackupUtc = DateTime.UtcNow;
+            var stamp = now ?? DateTime.UtcNow;
+            settings.LastSyncUtc = stamp;
+            settings.LastSyncError = string.Empty;
+            settings.LastBackupUtc = stamp;
+            return;
         }
 
-        return result;
+        if (result.HasConflicts)
+        {
+            settings.LastSyncError = string.Empty;
+            return;
+        }
+
+        settings.LastSyncError = string.IsNullOrWhiteSpace(result.Error)
+            ? "The shared folder could not be synced."
+            : result.Error;
+        if (settings.LastSyncError.Length > 300)
+        {
+            settings.LastSyncError = settings.LastSyncError[..300];
+        }
     }
 
     /// <summary>
@@ -148,6 +216,25 @@ internal static class BackupAutomation
                 "The automatic backup on exit did not run.",
                 null),
         };
+    }
+
+    /// <summary>
+    /// Reads the stored exit-backup notice for the next launch and clears it, so the note is shown
+    /// once. Returns an empty string when there is nothing to show.
+    /// </summary>
+    internal static string ConsumeExitNotice(
+        WorkspaceSettings settings,
+        Func<string, string, object?, string> localize)
+    {
+        var message = ExitNoticeMessage(settings, localize);
+        if (string.IsNullOrEmpty(message))
+        {
+            return string.Empty;
+        }
+
+        settings.BackupExitNotice = string.Empty;
+        settings.BackupExitError = string.Empty;
+        return message;
     }
 
     private static void MarkExitProblem(WorkspaceSettings settings, string notice, string error = "")

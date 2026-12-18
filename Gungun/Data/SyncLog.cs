@@ -43,6 +43,13 @@ internal static class SyncLog
         "Hash TEXT NOT NULL, " +
         "PRIMARY KEY (Entity, EntityId))";
 
+    internal const string CreateSyncBaseRowsTableSql =
+        "CREATE TABLE IF NOT EXISTS SyncBaseRows (" +
+        "Entity TEXT NOT NULL, " +
+        "EntityId TEXT NOT NULL, " +
+        "Json TEXT NOT NULL, " +
+        "PRIMARY KEY (Entity, EntityId))";
+
     internal const string CreateSyncConflictsTableSql =
         "CREATE TABLE IF NOT EXISTS SyncConflicts (" +
         "Id INTEGER PRIMARY KEY AUTOINCREMENT, " +
