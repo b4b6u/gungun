@@ -84,28 +84,28 @@ const FEATURES = [
     title: "Tasks",
     copy: "Type a line, press Enter. The ring on the left completes it, completed rows sink to the bottom, and every check-off feeds the weekly chart.",
     points: ["One-line capture", "Strikethrough, then re-sort", "Cleared tasks keep their date"],
-    fill: "#9CC3A6",
+    fill: "#b8cd49",
     rotate: "-1.2deg"
   },
   {
     title: "Focus timer",
     copy: "A 25-minute countdown derived from a deadline, not from ticks — a busy machine cannot make it drift. Sleeping the PC pauses it.",
     points: ["5 / 10 / 15 min extend chips", "Pauses on suspend", "Bird call at 00:00"],
-    fill: "#B8A9E0",
+    fill: "#c9c2ea",
     rotate: "0.9deg"
   },
   {
     title: "Notepad",
     copy: "A scratch page with no title, no file and no save button. It writes itself 700 ms after you stop typing.",
     points: ["Word count and save state", "Ctrl + Enter lifts a line into Tasks", "Saves on quit"],
-    fill: "#DFDC7A",
+    fill: "#ffcf4a",
     rotate: "-0.7deg"
   },
   {
     title: "Calendar",
     copy: "Today's events, one row each, each with a bell. Link Google or Microsoft — one at a time, from your own OAuth client.",
     points: ["Today only, on purpose", "Reminders at the start or before", "Snooze 5 min, or Okay"],
-    fill: "#9CC1DF",
+    fill: "#f5b6bf",
     rotate: "1.1deg"
   }
 ] as const;
