@@ -270,6 +270,18 @@ export default function DownloadStepsPage() {
             Teaching someone to click past a warning only makes sense if they can also check who
             signed the file. Three things are worth a glance:
           </p>
+          <p className="mt-4 max-w-2xl text-[13.5px] leading-relaxed text-muted">
+            Which files are signed, by whom, and how builds are submitted is in Gungun&rsquo;s{" "}
+            <a
+              className="font-semibold underline decoration-orange decoration-2 underline-offset-4"
+              href="https://github.com/b4b6u/gungun/blob/main/docs/CODE_SIGNING.md"
+              rel="noreferrer"
+              target="_blank"
+            >
+              code signing policy
+            </a>
+            .
+          </p>
 
           <ul className="mt-8 grid list-none grid-cols-1 gap-5 p-0 sm:grid-cols-3">
             {CHECKS.map((check) => (

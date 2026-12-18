@@ -26,11 +26,12 @@ network connections are the ones you start yourself by linking a calendar — Go
 Microsoft Graph, over their OAuth endpoints — plus the single GitHub Releases check the updater
 makes when you ask for it or when Automatic mode's six-hour timer is due.
 
-Releases are built and run locally; no cloud signing account is involved. The published download is
-a per-user **Gungun-Setup.exe** installer (not code signed) with a portable zip; the MSIX remains an
-optional packaged build, signed with **your own** certificate on your own machine. Local packaging,
-signing and verification are in [`docs/SIGNING.md`](docs/SIGNING.md); the offline release checklist
-is in [`docs/RELEASE-DRY-RUN.md`](docs/RELEASE-DRY-RUN.md).
+The published download is a per-user **Gungun-Setup.exe** installer with a portable zip. The
+installer is code signed through the free SignPath Foundation programme once its application is
+approved; the full policy is in [`docs/CODE_SIGNING.md`](docs/CODE_SIGNING.md). The portable zip is
+not signed and relies on its SHA-256 sidecar. The MSIX remains an optional packaged build, signed
+with **your own** certificate on your own machine (local steps in [`docs/SIGNING.md`](docs/SIGNING.md)).
+The offline release checklist is in [`docs/RELEASE-DRY-RUN.md`](docs/RELEASE-DRY-RUN.md).
 
 ## Website
 
@@ -94,8 +95,9 @@ version-less portable alias `dist\Gungun-Portable.zip` (the site links to
 `releases/latest/download/Gungun-Portable.zip`) and SHA-256 sidecars for both the setup and the
 zip. The portable zip unpacks and runs `Gungun.exe` with no installer. The setup installs per user
 to `%LOCALAPPDATA%\Programs\Gungun`, with desktop and Start-menu shortcuts and an uninstaller — no
-administrator rights and **no certificate to trust**, which is why it is the download offered to
-people. `makensis.exe` is expected in `build\nsis\` (the portable NSIS zip) or on `PATH`; the
+administrator rights. The setup is code signed through the SignPath Foundation policy
+([`docs/CODE_SIGNING.md`](docs/CODE_SIGNING.md)); the portable zip is not signed and relies on its
+SHA-256 sidecar. `makensis.exe` is expected in `build\nsis\` (the portable NSIS zip) or on `PATH`; the
 script accepts `-MakensisPath`.
 
 The setup is silent-capable: `/S` installs with no UI, and `/S /RELAUNCH` closes a running copy
@@ -103,9 +105,10 @@ politely, waits, force-kills only if it has not exited, replaces the folder and 
 again. The app's data in `%LOCALAPPDATA%\Gungun` is
 never part of `$INSTDIR` and is never touched by either the installer or the uninstaller.
 
-The MSIX above remains the packaged build, but it only installs where its certificate is trusted
-(`docs/SIGNING.md`), so it is not the default download. The App Installer feed the site used to
-serve is gone with the static export.
+The MSIX above remains the local packaged build, but it only installs where its own certificate is
+trusted ([`docs/SIGNING.md`](docs/SIGNING.md)), so it is not the default download. Published
+Windows setup installers follow the [code signing policy](docs/CODE_SIGNING.md). The App Installer
+feed the site used to serve is gone with the static export.
 
 ## Distribution and updates
 

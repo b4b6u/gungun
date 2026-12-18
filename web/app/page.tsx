@@ -670,6 +670,19 @@ export default function Home() {
                 </a>{" "}
                 and run it from any folder.
               </p>
+
+              <p className="mt-5 text-[13px] leading-relaxed text-paper/70">
+                Windows installer signing follows Gungun&rsquo;s{" "}
+                <a
+                  className="font-semibold text-inkAccent underline decoration-inkAccent/45 decoration-2 underline-offset-4 transition-colors hover:decoration-inkAccent"
+                  href="https://github.com/b4b6u/gungun/blob/main/docs/CODE_SIGNING.md"
+                  rel="noreferrer"
+                  target="_blank"
+                >
+                  code signing policy
+                </a>
+                .
+              </p>
             </div>
 
             <div className="rounded-sticker border-2 border-paper/30 bg-inkSoft p-6">
