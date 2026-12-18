@@ -2,14 +2,14 @@ VERIFICATION
 This package installs the official Gungun setup from GitHub Releases.
 
 1. Download the installer:
-   https://github.com/b4b6u/gungun/releases/download/v1.0.1/Gungun-Setup-1.0.1.exe
+   https://github.com/b4b6u/gungun/releases/download/v1.1.0/Gungun-Setup-1.1.0.exe
 
 2. Verify the SHA-256 checksum:
-   Get-FileHash .\Gungun-Setup-1.0.1.exe -Algorithm SHA256
-   Expected: FFB0CAD529E74E1D498A3781E024F037F7EA06CF24100FB1D49E466068EB550E
+   Get-FileHash .\Gungun-Setup-1.1.0.exe -Algorithm SHA256
+   Expected: 926052427C24CBA1146328BF37EB8B789AC0966CD52263DB5A98DB8CAF991660
 
-3. The release also publishes the same hash in Gungun-Setup-1.0.1.exe.sha256:
-   https://github.com/b4b6u/gungun/releases/download/v1.0.1/Gungun-Setup-1.0.1.exe.sha256
+3. The release also publishes the same hash in Gungun-Setup-1.1.0.exe.sha256:
+   https://github.com/b4b6u/gungun/releases/download/v1.1.0/Gungun-Setup-1.1.0.exe.sha256
 
 The installer is built by the public repository:
 https://github.com/b4b6u/gungun

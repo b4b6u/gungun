@@ -1,15 +1,20 @@
-# Changelog
-
-All notable changes to Gungun are documented in this file.
-
-## [Unreleased]
+## [1.0.1] - 2026-12-18
 
 ### Changed
 - **Update checksum required:** the updater now refuses a release that has no SHA-256 sidecar, logs the reason, and shows it in Settings. It no longer installs an update it cannot verify.
 - **Cloud Sync conflicts wait for you:** shared-folder sync now compares each row with the last synced copy instead of trusting device clocks. When both devices changed the same item, the local copy stays and Settings › Cloud Sync shows a conflict list with **Keep this PC** and **Use other device**. The shared snapshot is not overwritten until the conflict is resolved.
 - **Cloud Sync carries app preferences:** theme, accent, card layout, focus length, sounds, language and the other synced preferences now travel with the encrypted snapshot.
-- **Exit backup feedback:** turning on automatic backup on exit without a backup folder or remembered passphrase now warns in Settings. A backup that cannot run on exit is shown on the next launch and as a Windows notification.
+- **Exit backup feedback:** turning on automatic backup on exit without a backup folder or remembered passphrase now warns in Settings. The backup runs when the window closes and when Windows shuts down or logs off. A backup that cannot run is shown on the next launch and as a Windows notification.
+- **Exit backup no longer overwrites shared sync:** automatic backup on exit now writes `gungun-exit-backup.gcbackup`, while shared-folder sync keeps `gungun-backup.gcbackup`.
+- **Safer shared-folder sync:** snapshots carry a generation number. Sync checks it before writing and merges again if another device wrote first. Cloud conflict copies such as `gungun-backup (conflicted copy).gcbackup` are now merged and removed.
+- **Change passphrase:** Cloud Sync now has a Change passphrase action. It decrypts the shared file and any conflict copies with the old phrase, re-encrypts them with the new phrase, and updates the remembered passphrase.
+- **Field-level merge:** tasks, notes and journal days now merge column by column. Edits to different fields on two devices both survive; two different edits to the same field still wait in the conflict list.
+- **Background sync during the day:** when auto-sync is on, Gungun syncs on start and every five minutes while it is open. Cloud Sync shows the last sync time and the last error.
+- **Change log cleanup:** after a successful sync, delete tombstones older than 30 days are removed from `SyncLog`.
 - **Windows releases are unsigned for now:** the SignPath Foundation application is still pending, so current Windows files are not code-signed. See `docs/CODE_SIGNING.md`.
+- The Tasks card date controls work independently from the Week board's week arrows.
+- The Tasks card title reads **Tasks** on other dates and **Today's tasks** on today.
+- Website `dev` and `start` scripts bind to `127.0.0.1` on port 3000.
 
 ### Added
 - **Focus timer presets and custom durations:** the timer's Set time menu now keeps the 15, 25, 45 and 50 minute presets plus a Custom option. A chosen length is remembered as the default and restored on the next launch; custom values must be a whole number from 1 to 180, and the dialog keeps open with a hint when the value is invalid.
@@ -18,17 +23,8 @@ All notable changes to Gungun are documented in this file.
 - **Insights export:** the Insights tab now has an Export menu that saves the last seven days as CSV (one row per day) or JSON (summary plus the daily rows), through a normal Windows save picker.
 - **First-run onboarding tour:** a small five-step welcome window for brand-new profiles (workspace, tasks, Focus timer and Notepad, Events and settings, privacy), with Back, Next, Skip and a progress line. Closing it marks the tour done and leaves the folded pill on screen; existing profiles and upgrades are not shown it.
 - **Portable build:** a version-less `Gungun-Portable.zip` alias (with SHA-256 sidecar) published beside the installer, linked from the download page. Unzip and run `Gungun.exe` — no installer, no shortcuts; data stays in `%LOCALAPPDATA%\Gungun`.
-
-## [1.0.1] - 2026-12-18
-
-### Added
 - **Per-day Tasks card:** The Tasks card date arrows choose a day, and the **To do** and **Completed** chips show that day's open and finished tasks with their counts. New tasks from the card and lines promoted from Notepad belong to the chosen day, unless the text names a date.
 - **Week board sync:** Open dated tasks appear in their day column on the Week board, while old tasks without a date stay in the Week Inbox.
-
-### Changed
-- The Tasks card date controls work independently from the Week board's week arrows.
-- The Tasks card title reads **Tasks** on other dates and **Today's tasks** on today.
-- Website `dev` and `start` scripts bind to `127.0.0.1` on port 3000.
 
 ### Fixed
 - Ticking a task moves it from **To do** to that day's **Completed** view, and unticking moves it back.
