@@ -33,6 +33,13 @@ not signed and relies on its SHA-256 sidecar. The MSIX remains an optional packa
 with **your own** certificate on your own machine (local steps in [`docs/SIGNING.md`](docs/SIGNING.md)).
 The offline release checklist is in [`docs/RELEASE-DRY-RUN.md`](docs/RELEASE-DRY-RUN.md).
 
+## Optional encrypted Cloud Sync and backup
+
+Gungun stays local-first. Cloud Sync is optional and writes an encrypted snapshot to a folder you
+choose, such as OneDrive, Dropbox or a USB drive. There is no Gungun-operated sync service or
+server. Automatic backup on exit can write a separate encrypted backup to the same folder. Nothing
+is uploaded unless you choose the folder and passphrase.
+
 ## Website
 
 The landing page, the install guide and the legal pages are one Next.js app in `web/` — nothing
@@ -173,7 +180,7 @@ certificate, checks the signature and prints the SHA-256. The result is
 dist\Gungun-<version>-x64.msix.
 
 ```powershell
-Add-AppxPackage -Path .\dist\Gungun-1.0.3-x64.msix
+Add-AppxPackage -Path .\dist\Gungun-1.0.1-x64.msix
 ```
 
 Windows lists Gungun in the Start menu, and the first launch drops **Gungun.lnk** on the desktop

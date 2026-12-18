@@ -249,8 +249,8 @@ jobs:
             Write-Host "$leaf  $hash"
           }
 
-      # No name/body here on purpose: this is the only release workflow, and leaving them out keeps
-      # a re-run from overwriting notes edited by hand.
+      # release-signpath.yml also builds and publishes setup assets for signed releases; this job
+      # keeps its release notes untouched so a re-run does not overwrite edits made by hand.
       - name: Attach the package, the feed and the hashes
         uses: softprops/action-gh-release@v2
         with:

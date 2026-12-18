@@ -90,8 +90,10 @@ export default function PrivacyPage() {
           </tbody>
         </table>
         <p>
-          There is no cloud sync and no hidden copy elsewhere. Pinning Gungun to another machine
-          means copying the folder yourself.
+          Cloud Sync is optional and user-driven: it writes an encrypted snapshot to a folder you
+          choose, such as OneDrive or Dropbox. There is no Gungun-operated sync service or server,
+          and no hidden copy elsewhere. Pinning Gungun to another machine means copying the folder
+          yourself or using that shared folder.
         </p>
       </section>
 

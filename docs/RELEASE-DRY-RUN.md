@@ -43,7 +43,7 @@ Import-Certificate -FilePath .\Gungun.cer -CertStoreLocation Cert:\LocalMachine\
 ## 3. Install it like a user would
 
 ```powershell
-Add-AppxPackage -Path .\dist\Gungun-1.0.3-x64.msix
+Add-AppxPackage -Path .\dist\Gungun-1.0.1-x64.msix
 Start-Process explorer.exe "shell:AppsFolder\$((Get-AppxPackage Gungun.Desktop).PackageFamilyName)!Gungun"
 ```
 

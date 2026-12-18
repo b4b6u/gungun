@@ -5,8 +5,7 @@ Free code signing provided by [SignPath.io](https://about.signpath.io/), certifi
 
 > **Status:** the SignPath Foundation application is pending, so the current Windows releases are
 > not code-signed yet. Each release says in its notes whether its Windows files are signed. Every
-> release file already has a SHA-256 sidecar and a build provenance attestation (see "Verifying a
-> download").
+> release file already has a SHA-256 sidecar (see "Verifying a download").
 
 ## What is signed
 
@@ -37,8 +36,9 @@ All team members use multi-factor authentication on GitHub and on SignPath.
 Gungun is local-first and collects no data. See the [privacy page](https://getgungun.pages.dev/privacy)
 for the full statement. Summary:
 
-- No account, no sign-up, no profile, no sync service. The calendar uses your own OAuth client,
-  not ours.
+- No account, no sign-up, no profile, and no Gungun-operated sync service. Optional Cloud Sync
+  writes an encrypted snapshot to a folder you choose; Gungun runs no sync server. The calendar
+  uses your own OAuth client, not ours.
 - All data (tasks, note, focus sessions) lives in `%LOCALAPPDATA%\Gungun\gungun.db`, a local
   SQLite file. Nothing is uploaded.
 - Calendar tokens are encrypted with DPAPI for your Windows user and never leave the machine.
