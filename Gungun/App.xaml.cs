@@ -62,6 +62,7 @@ public partial class App : Application
             // The typeface is part of style parsing, so it is chosen before the first window
             // exists; every other appearance setting is applied once the window is built.
             var startup = new SettingsStore().Load();
+            var showOnboarding = false;
             AppearanceService.ApplyStartupFont(startup);
 
             // The language is settled before the window is built too, so the first frame is already
@@ -86,7 +87,7 @@ public partial class App : Application
                 // A brand-new profile opens on a welcome rather than four empty cards. Written
                 // before the window exists for the same reason the demo is: rows arriving while the
                 // shell binds its list are a crash, and first launch is the worst place to test that.
-                SeedFirstRunWorkspace(startup);
+                showOnboarding = SeedFirstRunWorkspace(startup);
             }
 
                         _window = new MainWindow();
@@ -103,9 +104,13 @@ public partial class App : Application
             _window.Activate();
             _window.HideToBackground();
 
-            // "Always" is a choice about what is on screen before anything happens, so the pill is
-            // painted now rather than after the first hover.
-            if (_window.ViewModel.Settings.PillAlways && _window.ViewModel.Settings.ShowPill)
+            // A brand-new profile gets the tour before anything else; the pill appears when the
+            // tour closes. Other launches paint the pill only when "Always" asked for it.
+            if (showOnboarding)
+            {
+                _window.ShowOnboarding();
+            }
+            else if (_window.ViewModel.Settings.PillAlways && _window.ViewModel.Settings.ShowPill)
             {
                 _window.ShowPillNow();
             }
@@ -131,10 +136,11 @@ public partial class App : Application
     /// the decision was made so it is not made again. Nothing here may throw: a seed that fails is
     /// a log line, and the workspace simply opens empty as it used to.
     /// </summary>
-    private static void SeedFirstRunWorkspace(WorkspaceSettings settings)
+    private static bool SeedFirstRunWorkspace(WorkspaceSettings settings)
     {
         try
         {
+            var wasSeeded = settings.FirstRunSeeded;
             var result = FirstRunSeed
                 .ApplyAsync(new WorkspaceFirstRunStore(new WorkspaceRepository()), settings.FirstRunSeeded)
                 .GetAwaiter()
@@ -145,20 +151,34 @@ public partial class App : Application
                 AppLogger.Log("Seeded the first-run workspace: two starter tasks and the starter note.");
             }
 
-            if (!result.MarkSeeded)
+            var changed = false;
+            if (result.MarkSeeded)
             {
-                return;
+                settings.FirstRunSeeded = true;
+                changed = true;
             }
 
-            settings.FirstRunSeeded = true;
-            if (!new SettingsStore().TrySave(settings))
+            // The tour belongs to a profile born on this launch. A settings file that predates the
+            // tour (null) is an upgrade, and so is one that already had tasks: both are marked done
+            // so an existing user is not greeted as a new install. If the database could not be
+            // opened, both flags stay as they were and the next launch tries again.
+            if (settings.OnboardingDone is null && (wasSeeded || result.MarkSeeded))
+            {
+                settings.OnboardingDone = !result.Seeded;
+                changed = true;
+            }
+
+            if (changed && !new SettingsStore().TrySave(settings))
             {
                 AppLogger.Log("The first-run seed could not be recorded in settings.json.");
             }
+
+            return settings.OnboardingDone == false;
         }
         catch (Exception ex)
         {
             AppLogger.Log("The first-run workspace could not be seeded", ex);
+            return false;
         }
     }
 

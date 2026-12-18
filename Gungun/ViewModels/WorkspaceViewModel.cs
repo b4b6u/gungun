@@ -2249,6 +2249,18 @@ public sealed class WorkspaceViewModel : ObservableObject
     /// <summary>Writes the shared settings object back to settings.json.</summary>
     internal void SaveSettings() => _settingsStore.TrySave(_settings);
 
+    /// <summary>Records that the first-run tour was finished or skipped, so it never reopens.</summary>
+    internal void MarkOnboardingDone()
+    {
+        if (_settings.OnboardingDone == true)
+        {
+            return;
+        }
+
+        _settings.OnboardingDone = true;
+        _settingsStore.TrySave(_settings);
+    }
+
     /// <summary>Applies the saved look at startup, before the first window paints.</summary>
     public void ApplySavedTheme()
     {

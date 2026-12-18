@@ -5,6 +5,7 @@ All notable changes to Gungun are documented in this file.
 ## [Unreleased]
 
 ### Added
+- **First-run onboarding tour:** a small five-step welcome window for brand-new profiles (workspace, tasks, Focus timer and Notepad, Events and settings, privacy), with Back, Next, Skip and a progress line. Closing it marks the tour done and leaves the folded pill on screen; existing profiles and upgrades are not shown it.
 - **Portable build:** a version-less `Gungun-Portable.zip` alias (with SHA-256 sidecar) published beside the installer, linked from the download page. Unzip and run `Gungun.exe` — no installer, no shortcuts; data stays in `%LOCALAPPDATA%\Gungun`.
 
 ## [1.0.1] - 2026-12-18

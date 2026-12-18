@@ -108,6 +108,13 @@ public sealed class WorkspaceSettings
     /// </summary>
     public bool FirstRunSeeded { get; set; }
 
+    /// <summary>
+    /// Whether the first-run tour has been finished or skipped. Null in a settings file written
+    /// before the tour existed: a new profile sets it to false so the tour opens once, and a
+    /// profile that predates the tour sets it to true so an upgrade is not greeted as a new install.
+    /// </summary>
+    public bool? OnboardingDone { get; set; }
+
     /// <summary>Whether the collapsed notch pill is shown. Off keeps Gungun entirely hidden.</summary>
     public bool ShowPill { get; set; } = true;
 

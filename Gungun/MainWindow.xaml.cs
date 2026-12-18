@@ -155,6 +155,7 @@ public sealed partial class MainWindow : Window, IDisposable
     private readonly DispatcherQueue _dispatcher;
 
     private SettingsWindow? _settingsWindow;
+    private OnboardingWindow? _onboardingWindow;
     private readonly TaskNotificationService _notifications = new();
     private TaskReminderService? _taskReminders;
     private WeekView? _weekView;
@@ -1718,6 +1719,30 @@ public sealed partial class MainWindow : Window, IDisposable
     private void OnSettingsWindowClosed(object sender, WindowEventArgs args) => _settingsWindow = null;
 
     /// <summary>
+    /// Opens the first-run tour. Called once by App on a brand-new profile; closing the tour marks
+    /// it done and leaves the folded pill on screen so the workspace is one click away.
+    /// </summary>
+    internal void ShowOnboarding()
+    {
+        if (_onboardingWindow is not null)
+        {
+            _onboardingWindow.Activate();
+            return;
+        }
+
+        _onboardingWindow = new OnboardingWindow();
+        _onboardingWindow.Closed += OnOnboardingClosed;
+        _onboardingWindow.Activate();
+    }
+
+    private void OnOnboardingClosed(object sender, WindowEventArgs args)
+    {
+        _onboardingWindow = null;
+        ViewModel.MarkOnboardingDone();
+        ShowPillNow();
+    }
+
+    /// <summary>
     /// The tag on a task row: file it under a category, unfiled it, or make a new one if the tier
     /// still has room. A free install stops at two and the menu says so rather than hiding the entry.
     /// </summary>
@@ -3166,6 +3191,13 @@ public sealed partial class MainWindow : Window, IDisposable
             _settingsWindow.Closed -= OnSettingsWindowClosed;
             _settingsWindow.Close();
             _settingsWindow = null;
+        }
+
+        if (_onboardingWindow is not null)
+        {
+            _onboardingWindow.Closed -= OnOnboardingClosed;
+            _onboardingWindow.Close();
+            _onboardingWindow = null;
         }
 
         _wrapPromptTimer.Stop();
