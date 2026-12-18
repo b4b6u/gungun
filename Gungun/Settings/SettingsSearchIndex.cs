@@ -71,7 +71,6 @@ public static class SettingsSearchIndex
         new SettingsEntry("shell", "Glass outlines", "The 1 px decorative edge around the glass.", "border edge outline stroke"),
         new SettingsEntry("appearance", "Theme", "System, light or dark for Gungun's controls.", "dark mode light mode system theme appearance"),
         new SettingsEntry("shell", "App style", "Gungun Glass, Solid Dark or Minimal.", "material finish style solid minimal"),
-        new SettingsEntry("shell", "Window mode", "How the notch sits on screen.", "notch windowed floating top anchored"),
         new SettingsEntry("appearance", "Use system font", "Use the device's default typeface.", "font typeface typography"),
         new SettingsEntry("appearance", "Custom font", "Import a TTF or OTF file.", "font typeface ttf otf import typography"),
         new SettingsEntry("appearance", "Hero animations", "Animate the notch opening and folding.", "animation motion reduce transitions"),
@@ -95,7 +94,8 @@ public static class SettingsSearchIndex
         new SettingsEntry("workspace", "Card colours", "The palette the four cards wear.", "colour color palette cards theme"),
 
         // Sync
-        new SettingsEntry("sync", "Cloud sync", "Everything stays on this PC; there is no account.", "cloud sync account server online backup"),
+        new SettingsEntry("sync", "Encrypted backup", "Merge and write an encrypted copy in a folder you choose; your sync client uploads it. App preferences travel too, and conflicts wait for your choice.", "cloud sync backup restore merge shared folder onedrive google drive folder passphrase encrypt preferences conflicts"),
+        new SettingsEntry("sync", "Sync conflicts", "Choose this PC's copy or the other device's copy when both changed the same item.", "cloud sync conflict resolve keep this pc other device merge"),
 
         // Phone
         new SettingsEntry("phone", "Phone companion", "Gungun's phone version is not built yet.", "phone mobile android ios companion"),
@@ -133,6 +133,7 @@ public static class SettingsSearchIndex
         new SettingsEntry("general", "Day rollover", "The hour a late session still counts as the evening before.", "rollover midnight day boundary 3am late night evening"),
         new SettingsEntry("general", "Wrap up now", "Open the end-of-day sheet without waiting for it.", "wrap up journal evening now immediately"),
         new SettingsEntry("general", "Start with Windows", "Gungun waits in the tray.", "startup boot login launch windows"),
+        new SettingsEntry("general", "Show the tour again", "Replay the welcome tour.", "tour onboarding welcome replay show again walkthrough guide"),
 
         // Shortcuts
         new SettingsEntry("shortcuts", "Open the notch", "The global shortcut that opens and closes it.", "hotkey shortcut keyboard alt n open close"),

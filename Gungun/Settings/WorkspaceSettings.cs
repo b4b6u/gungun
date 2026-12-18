@@ -151,6 +151,53 @@ public sealed class WorkspaceSettings
     /// </summary>
     public DateTime? LastUpdateCheckUtc { get; set; }
 
+    /// <summary>
+    /// The version of Gungun that last ran on this profile, such as "1.0.1". Empty on a settings
+    /// file written before the app recorded it. A launch whose running build is newer shows the
+    /// short "What's new" note once and then stores the new version here.
+    /// </summary>
+    public string LastRunVersion { get; set; } = string.Empty;
+
+    /// <summary>
+    /// The folder the user picked for encrypted backups. Gungun writes one snapshot there; a sync
+    /// client the user already runs (OneDrive, Google Drive for desktop, ...) moves it off the PC.
+    /// Empty until the user chooses a folder.
+    /// </summary>
+    public string BackupFolder { get; set; } = string.Empty;
+
+    /// <summary>When the last encrypted backup was written, in UTC; null when none has been.</summary>
+    public DateTime? LastBackupUtc { get; set; }
+
+    /// <summary>
+    /// Whether Gungun syncs the shared folder on start. Off by default: the shared folder must be
+    /// up to date first, or a stale copy can win. The passphrase must also be remembered on this PC.
+    /// </summary>
+    public bool AutoSyncOnStart { get; set; }
+
+    /// <summary>
+    /// Whether Gungun writes an encrypted backup when the window closes. Off by default. It needs a
+    /// backup folder and a passphrase remembered on this PC, so it does not run without both.
+    /// </summary>
+    public bool AutoBackupOnExit { get; set; }
+
+    /// <summary>Code set on exit when the automatic backup did not run; shown once on the next launch.</summary>
+    public string BackupExitNotice { get; set; } = string.Empty;
+
+    /// <summary>The error text for a failed exit backup, kept with <see cref="BackupExitNotice"/>.</summary>
+    public string BackupExitError { get; set; } = string.Empty;
+
+    /// <summary>
+    /// Local UTC ticks of the last preferences write. Shared-folder sync compares this with the
+    /// timestamp on the database's Preferences row so a synced copy is applied once, not on every
+    /// launch. It is not part of the synced preferences themselves.
+    /// </summary>
+    public long PreferencesUpdatedAt { get; set; }
+
+    public const string BackupExitNoFolder = "no-folder";
+    public const string BackupExitNoPassphrase = "no-passphrase";
+    public const string BackupExitNoKey = "no-key";
+    public const string BackupExitFailed = "failed";
+
     /// <summary>Public OAuth client id for the linked calendar (never a secret).</summary>
     public string CalendarClientId { get; set; } = string.Empty;
 
@@ -201,9 +248,6 @@ public sealed class WorkspaceSettings
     /// <summary>liquidglass, glass, solid or minimal: the shipped finish is liquid glass.</summary>
     public string AppStyle { get; set; } = AppearanceIds.DefaultStyle;
 
-    /// <summary>notch, windowed or floating; only the notch is built so far.</summary>
-    public string WindowMode { get; set; } = AppearanceIds.DefaultWindowMode;
-
     /// <summary>The name on the settings profile row; empty means the Windows account name.</summary>
     public string DisplayName { get; set; } = string.Empty;
 
@@ -238,6 +282,85 @@ public sealed class WorkspaceSettings
             new CardPreference { Id = EventsCard, Visible = true },
         };
 
+    /// <summary>The preferences that travel with shared-folder sync. Device-only settings stay local.</summary>
+    public SyncedPreferences CreateSyncedPreferences() =>
+        new()
+        {
+            Cards = Cards.Select(card => new CardPreference { Id = card.Id, Visible = card.Visible }).ToList(),
+            DefaultFocusMinutes = DefaultFocusMinutes,
+            CompletionSound = CompletionSound,
+            ReminderSound = ReminderSound,
+            ChimeVolume = ChimeVolume,
+            ExpiryTray = ExpiryTray,
+            ExtendMinutes = ExtendMinutes,
+            HotKeyModifiers = HotKeyModifiers,
+            HotKeyKey = HotKeyKey,
+            DayEndHour = DayEndHour,
+            RolloverHour = RolloverHour,
+            HoverToOpen = HoverToOpen,
+            TouchpadEdge = TouchpadEdge,
+            TouchpadZoneWidth = TouchpadZoneWidth,
+            TouchpadSensitivity = TouchpadSensitivity,
+            TouchpadInvert = TouchpadInvert,
+            TouchpadSwapSides = TouchpadSwapSides,
+            TouchpadHud = TouchpadHud,
+            ShowPill = ShowPill,
+            PillAlways = PillAlways,
+            UpdateMode = UpdateMode,
+            Theme = Theme,
+            GlassClarity = GlassClarity,
+            GlassOutlines = GlassOutlines,
+            CardGlass = CardGlass,
+            CardClarity = CardClarity,
+            Accent = Accent,
+            AccentCustom = AccentCustom,
+            AppStyle = AppStyle,
+            AppTheme = AppTheme,
+            UseSystemFont = UseSystemFont,
+            HeroAnimations = HeroAnimations,
+            Language = Language,
+        };
+
+    /// <summary>Copies a synced preference set onto this profile and repairs anything out of range.</summary>
+    public void ApplySyncedPreferences(SyncedPreferences preferences)
+    {
+        Cards = preferences.Cards?.Select(card => new CardPreference { Id = card.Id, Visible = card.Visible }).ToList()
+            ?? CreateDefaultCards();
+        DefaultFocusMinutes = preferences.DefaultFocusMinutes;
+        CompletionSound = preferences.CompletionSound;
+        ReminderSound = preferences.ReminderSound;
+        ChimeVolume = preferences.ChimeVolume;
+        ExpiryTray = preferences.ExpiryTray;
+        ExtendMinutes = preferences.ExtendMinutes;
+        HotKeyModifiers = preferences.HotKeyModifiers;
+        HotKeyKey = preferences.HotKeyKey;
+        DayEndHour = preferences.DayEndHour;
+        RolloverHour = preferences.RolloverHour;
+        HoverToOpen = preferences.HoverToOpen;
+        TouchpadEdge = preferences.TouchpadEdge;
+        TouchpadZoneWidth = preferences.TouchpadZoneWidth;
+        TouchpadSensitivity = preferences.TouchpadSensitivity;
+        TouchpadInvert = preferences.TouchpadInvert;
+        TouchpadSwapSides = preferences.TouchpadSwapSides;
+        TouchpadHud = preferences.TouchpadHud;
+        ShowPill = preferences.ShowPill;
+        PillAlways = preferences.PillAlways;
+        UpdateMode = preferences.UpdateMode;
+        Theme = preferences.Theme;
+        GlassClarity = preferences.GlassClarity;
+        GlassOutlines = preferences.GlassOutlines;
+        CardGlass = preferences.CardGlass;
+        CardClarity = preferences.CardClarity;
+        Accent = preferences.Accent;
+        AccentCustom = preferences.AccentCustom;
+        AppStyle = preferences.AppStyle;
+        AppTheme = preferences.AppTheme;
+        UseSystemFont = preferences.UseSystemFont;
+        HeroAnimations = preferences.HeroAnimations;
+        Language = preferences.Language;
+        Normalize();
+    }
+
     /// <summary>
     /// Resets the workspace customisation only. The open shortcut and the linked calendar are
     /// deliberately kept: they describe the app's plumbing, not how the cards look.
@@ -262,7 +385,6 @@ public sealed class WorkspaceSettings
         AccentCustom = string.Empty;
         AppTheme = AppearanceIds.DefaultMode;
         AppStyle = AppearanceIds.DefaultStyle;
-        WindowMode = AppearanceIds.DefaultWindowMode;
         UseSystemFont = true;
         HeroAnimations = true;
         CustomFontPath = string.Empty;
@@ -294,6 +416,11 @@ public sealed class WorkspaceSettings
         AppTheme = AppearanceIds.NormalizeMode(AppTheme);
         AppStyle = AppearanceIds.NormalizeStyle(AppStyle);
         UpdateMode = UpdateModes.Normalize(UpdateMode);
+        LastRunVersion = (LastRunVersion ?? string.Empty).Trim();
+        if (LastRunVersion.Length > 32)
+        {
+            LastRunVersion = LastRunVersion[..32];
+        }
         if (LastUpdateCheckUtc is { Kind: not DateTimeKind.Utc } stamp)
         {
             // Older files (and a hand edit) may hold a local stamp; the cooldown is UTC arithmetic.
@@ -301,7 +428,6 @@ public sealed class WorkspaceSettings
             ? stamp.ToUniversalTime()
             : DateTime.SpecifyKind(stamp, DateTimeKind.Utc);
         }
-        WindowMode = AppearanceIds.NormalizeWindowMode(WindowMode);
         DisplayName = (DisplayName ?? string.Empty).Trim();
         if (DisplayName.Length > 40)
         {
@@ -393,6 +519,31 @@ public sealed class WorkspaceSettings
             McpToken = McpToken[..256];
         }
 
+        BackupFolder = (BackupFolder ?? string.Empty).Trim();
+        if (BackupFolder.Length > 512)
+        {
+            BackupFolder = BackupFolder[..512];
+        }
+
+        BackupExitNotice = (BackupExitNotice ?? string.Empty).Trim();
+        if (BackupExitNotice.Length > 32)
+        {
+            BackupExitNotice = BackupExitNotice[..32];
+        }
+
+        BackupExitError = (BackupExitError ?? string.Empty).Trim();
+        if (BackupExitError.Length > 300)
+        {
+            BackupExitError = BackupExitError[..300];
+        }
+
+        if (LastBackupUtc is { Kind: not DateTimeKind.Utc } backupStamp)
+        {
+            LastBackupUtc = backupStamp.Kind == DateTimeKind.Local
+                ? backupStamp.ToUniversalTime()
+                : DateTime.SpecifyKind(backupStamp, DateTimeKind.Utc);
+        }
+
         CalendarClientId = (CalendarClientId ?? string.Empty).Trim();
         if (CalendarClientId.Length > 512)
         {
@@ -405,6 +556,76 @@ public sealed class WorkspaceSettings
             CalendarTenant = CalendarTenant[..253];
         }
     }
+}
+
+/// <summary>The app preferences that shared-folder sync carries between devices.</summary>
+public sealed class SyncedPreferences
+{
+    public List<CardPreference> Cards { get; set; } = WorkspaceSettings.CreateDefaultCards();
+
+    public int DefaultFocusMinutes { get; set; } = 25;
+
+    public bool CompletionSound { get; set; } = true;
+
+    public bool ReminderSound { get; set; } = true;
+
+    public int ChimeVolume { get; set; } = 80;
+
+    public bool ExpiryTray { get; set; } = true;
+
+    public int ExtendMinutes { get; set; } = 5;
+
+    public int HotKeyModifiers { get; set; } = WorkspaceSettings.DefaultHotKeyModifiers;
+
+    public int HotKeyKey { get; set; } = WorkspaceSettings.DefaultHotKeyKey;
+
+    public int DayEndHour { get; set; } = DayBoundary.DefaultDayEndHour;
+
+    public int RolloverHour { get; set; } = DayBoundary.DefaultRolloverHour;
+
+    public bool HoverToOpen { get; set; } = true;
+
+    public bool TouchpadEdge { get; set; }
+
+    public int TouchpadZoneWidth { get; set; } = 10;
+
+    public int TouchpadSensitivity { get; set; } = 2;
+
+    public bool TouchpadInvert { get; set; }
+
+    public bool TouchpadSwapSides { get; set; }
+
+    public bool TouchpadHud { get; set; } = true;
+
+    public bool ShowPill { get; set; } = true;
+
+    public bool PillAlways { get; set; }
+
+    public string UpdateMode { get; set; } = UpdateModes.Manual;
+
+    public string Theme { get; set; } = ThemeIds.Default;
+
+    public int GlassClarity { get; set; }
+
+    public bool GlassOutlines { get; set; } = true;
+
+    public bool CardGlass { get; set; } = true;
+
+    public int CardClarity { get; set; }
+
+    public string Accent { get; set; } = AppearanceIds.DefaultAccent;
+
+    public string AccentCustom { get; set; } = string.Empty;
+
+    public string AppStyle { get; set; } = AppearanceIds.DefaultStyle;
+
+    public string AppTheme { get; set; } = AppearanceIds.DefaultMode;
+
+    public bool UseSystemFont { get; set; } = true;
+
+    public bool HeroAnimations { get; set; } = true;
+
+    public string Language { get; set; } = Localization.LocaleRegistry.AutoCode;
 }
 
 /// <summary>Loads and saves <see cref="WorkspaceSettings"/>. Failures fall back to defaults.</summary>

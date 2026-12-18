@@ -10,9 +10,11 @@ using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Media.Imaging;
 using Microsoft.UI.Xaml.Shapes;
 using Gungun.Controls;
+using Gungun.Data;
 using Gungun.Hooks;
 using Gungun.Interop;
 using Gungun.Services;
+using Gungun.Services.Backup;
 using Gungun.Services.Calendar;
 using Gungun.Services.Entitlement;
 using Gungun.Services.Updates;
@@ -44,6 +46,7 @@ public sealed partial class SettingsWindow : Window
 
     private readonly Func<Task<string>> _readMicrophone;
     private readonly Func<uint, uint, string?> _trySetShortcut;
+    private readonly Action _showTour;
     private readonly KeyboardCaptureService _capture;
     private readonly Dictionary<string, RadioButton> _themeChoices = new();
     private readonly Dictionary<string, FrameworkElement> _panels = new();
@@ -66,7 +69,8 @@ public sealed partial class SettingsWindow : Window
     public SettingsWindow(
         WorkspaceViewModel viewModel,
         Func<Task<string>> readMicrophone,
-        Func<uint, uint, string?> trySetShortcut)
+        Func<uint, uint, string?> trySetShortcut,
+        Action showTour)
     {
         InitializeComponent();
 
@@ -85,6 +89,7 @@ public sealed partial class SettingsWindow : Window
         ViewModel = viewModel;
         _readMicrophone = readMicrophone;
         _trySetShortcut = trySetShortcut;
+        _showTour = showTour;
 
         // The chord is captured here now; the hook is installed only while the button is armed, and
         // the window keeps the settings shell in front of the user while they press it.
@@ -163,6 +168,7 @@ public sealed partial class SettingsWindow : Window
         BuildThemeChoices();
         RefreshSupportFigures();
         RefreshProfile();
+        RenderSync();
         Navigate("appearance");
 
         // An update that arrived quietly is offered once the window is actually on screen, and
@@ -190,6 +196,8 @@ public sealed partial class SettingsWindow : Window
         Navigate(_section);
         RefreshProfile();
         RenderStartupNotice();
+        SyncStatus.Text = string.Empty;
+        RenderSync();
         Bindings.Update();
     }
 
@@ -1268,6 +1276,483 @@ public sealed partial class SettingsWindow : Window
 
     private void OnOpenClipsClick(object sender, RoutedEventArgs e) => App.Shared?.ShowClipsFromSettings();
 
+    // ======================================================================================
+    // Cloud Sync (encrypted backup into a folder the user picks)
+    // ======================================================================================
+
+    /// <summary>Draws the chosen folder, the detected sync folders, and the last backup state.</summary>
+    private bool _renderingSync;
+
+    private void RenderSync()
+    {
+        _renderingSync = true;
+        var folder = ViewModel.Settings.BackupFolder;
+        SyncFolderText.Text = string.IsNullOrWhiteSpace(folder)
+            ? Loc.T("settingswindow.no-folder-chosen", "No folder chosen")
+            : folder;
+
+        SyncSuggestions.Children.Clear();
+        foreach (var (provider, path) in CloudBackup.SuggestedFolders())
+        {
+            if (string.Equals(path, folder, StringComparison.OrdinalIgnoreCase))
+            {
+                continue;
+            }
+
+            var button = new Button
+            {
+                Content = Loc.T("settingswindow.use-detected-folder", "Use {provider}", new { provider }),
+                Tag = path,
+                HorizontalAlignment = HorizontalAlignment.Left,
+                Padding = new Thickness(10, 5, 10, 5),
+                CornerRadius = new CornerRadius(8),
+                BorderThickness = new Thickness(0),
+                Background = ThemeBrushes.Themed(Root, "SettingsRowBrush"),
+                Foreground = ThemeBrushes.Themed(Root, "SettingsInkBrush"),
+                FontSize = Token("FontSizeAuxLabel"),
+            };
+            ToolTipService.SetToolTip(button, path);
+            button.Click += OnUseDetectedBackupFolderClick;
+            SyncSuggestions.Children.Add(button);
+        }
+
+        if (string.IsNullOrEmpty(SyncStatus.Text))
+        {
+            var exitMessage = BackupAutomation.ExitNoticeMessage(
+                ViewModel.Settings,
+                (key, english, values) => Loc.T(key, english, values));
+            if (!string.IsNullOrEmpty(exitMessage))
+            {
+                SyncStatus.Text = exitMessage;
+            }
+            else
+            {
+                var last = ViewModel.Settings.LastBackupUtc;
+                SyncStatus.Text = last is { } stamp
+                    ? Loc.T(
+                        "settingswindow.last-backup",
+                        "Last backup: {time}",
+                        new { time = Dates.When(DateShape.Time, stamp.ToLocalTime()) })
+                    : Loc.T("settingswindow.no-backup-yet", "No backup yet.");
+            }
+        }
+
+        SyncOnStartToggle.IsOn = ViewModel.Settings.AutoSyncOnStart;
+        BackupOnExitToggle.IsOn = ViewModel.Settings.AutoBackupOnExit;
+        SyncRememberPassphrase.IsChecked = SyncPassphraseStore.HasPassphrase;
+        RenderSyncConflicts();
+        _renderingSync = false;
+    }
+
+    /// <summary>Draws the unresolved conflicts from the last sync, each with a choice of copy.</summary>
+    private void RenderSyncConflicts()
+    {
+        SyncConflictsList.Children.Clear();
+        var key = DatabaseEncryption.TryLoadKey();
+        if (key is null)
+        {
+            SyncConflictsPanel.Visibility = Visibility.Collapsed;
+            return;
+        }
+
+        var databasePath = System.IO.Path.Combine(ViewModel.DataFolderPath, CloudBackup.DatabaseFileName);
+        var conflicts = CloudBackup.GetConflicts(databasePath, key);
+        if (conflicts.Count == 0)
+        {
+            SyncConflictsPanel.Visibility = Visibility.Collapsed;
+            return;
+        }
+
+        SyncConflictsPanel.Visibility = Visibility.Visible;
+        foreach (var conflict in conflicts)
+        {
+            var localText = conflict.LocalDeleted
+                ? Loc.T("settingswindow.sync-conflict-deleted", "Deleted")
+                : string.IsNullOrWhiteSpace(conflict.LocalSummary)
+                    ? Loc.T("settingswindow.sync-conflict-changed", "Changed")
+                    : conflict.LocalSummary;
+            var remoteText = conflict.RemoteDeleted
+                ? Loc.T("settingswindow.sync-conflict-deleted", "Deleted")
+                : string.IsNullOrWhiteSpace(conflict.RemoteSummary)
+                    ? Loc.T("settingswindow.sync-conflict-changed", "Changed")
+                    : conflict.RemoteSummary;
+
+            var panel = new StackPanel { Spacing = 4 };
+            panel.Children.Add(new TextBlock
+            {
+                // l10n-ignore: punctuation joining a localized label and an id
+                Text = $"{EntityLabel(conflict.Entity)} · {conflict.EntityId}",
+                FontWeight = Microsoft.UI.Text.FontWeights.SemiBold,
+                TextWrapping = TextWrapping.Wrap,
+            });
+            panel.Children.Add(new TextBlock
+            {
+                // l10n-ignore: punctuation joining localized halves
+                Text = $"{Loc.T("settingswindow.sync-conflict-this-pc", "This PC")}: {localText}",
+                TextWrapping = TextWrapping.Wrap,
+            });
+            panel.Children.Add(new TextBlock
+            {
+                // l10n-ignore: punctuation joining localized halves
+                Text = $"{Loc.T("settingswindow.sync-conflict-other-device", "Other device")}: {remoteText}",
+                TextWrapping = TextWrapping.Wrap,
+            });
+
+            var buttons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6 };
+            var keep = new Button
+            {
+                Content = Loc.T("settingswindow.sync-conflict-keep-this-pc", "Keep this PC"),
+                Tag = conflict.Id,
+                Padding = new Thickness(10, 5, 10, 5),
+                CornerRadius = new CornerRadius(8),
+                BorderThickness = new Thickness(0),
+                Background = ThemeBrushes.Themed(Root, "SettingsAccentBrush"),
+                Foreground = new SolidColorBrush(Microsoft.UI.Colors.White),
+                FontSize = Token("FontSizeAuxLabel"),
+            };
+            keep.Click += OnKeepLocalConflictClick;
+            var use = new Button
+            {
+                Content = Loc.T("settingswindow.sync-conflict-use-other", "Use other device"),
+                Tag = conflict.Id,
+                Padding = new Thickness(10, 5, 10, 5),
+                CornerRadius = new CornerRadius(8),
+                BorderThickness = new Thickness(0),
+                Background = ThemeBrushes.Themed(Root, "SettingsRowBrush"),
+                Foreground = ThemeBrushes.Themed(Root, "SettingsInkBrush"),
+                FontSize = Token("FontSizeAuxLabel"),
+            };
+            use.Click += OnUseRemoteConflictClick;
+            buttons.Children.Add(keep);
+            buttons.Children.Add(use);
+            panel.Children.Add(buttons);
+
+            SyncConflictsList.Children.Add(new Border
+            {
+                Background = ThemeBrushes.Themed(Root, "SettingsRowBrush"),
+                CornerRadius = new CornerRadius(8),
+                Padding = new Thickness(10),
+                Child = panel,
+            });
+        }
+    }
+
+    private static string EntityLabel(string entity) => entity switch
+    {
+        SyncLog.Task => Loc.T("mainwindow.tasks", "Tasks"),
+        SyncLog.Category => Loc.T("settingswindow.categories", "Categories"),
+        SyncLog.Focus => Loc.T("workspace.focus-session", "Focus session"),
+        SyncLog.Journal => Loc.T("settingswindow.sync-conflict-journal", "Journal"),
+        SyncLog.Note => Loc.T("settingswindow.sync-conflict-note", "Note"),
+        SyncLog.Layout => Loc.T("settingswindow.sync-conflict-layout", "Card layout"),
+        SyncLog.Preference => Loc.T("settingswindow.sync-conflict-preferences", "App preferences"),
+        _ => entity,
+    };
+
+    private async void OnKeepLocalConflictClick(object sender, RoutedEventArgs e) =>
+        await ResolveConflictAsync(sender, keepLocal: true);
+
+    private async void OnUseRemoteConflictClick(object sender, RoutedEventArgs e) =>
+        await ResolveConflictAsync(sender, keepLocal: false);
+
+    private async Task ResolveConflictAsync(object sender, bool keepLocal)
+    {
+        if (sender is not Button { Tag: long conflictId })
+        {
+            return;
+        }
+
+        var key = DatabaseEncryption.TryLoadKey();
+        if (key is null)
+        {
+            SyncStatus.Text = Loc.T("settingswindow.backup-key-missing", "Gungun could not read its local database key.");
+            return;
+        }
+
+        var databasePath = System.IO.Path.Combine(ViewModel.DataFolderPath, CloudBackup.DatabaseFileName);
+        var resolved = await Task.Run(() => CloudBackup.ResolveConflict(databasePath, key, conflictId, keepLocal));
+        if (!resolved)
+        {
+            SyncStatus.Text = Loc.T(
+                "settingswindow.sync-conflict-resolve-failed",
+                "The conflict could not be resolved.");
+            return;
+        }
+
+        await ViewModel.InitializeAsync();
+        SyncStatus.Text = Loc.T(
+            "settingswindow.sync-conflict-resolved",
+            "Conflict resolved. Run Sync now to share the result.");
+        RenderSyncConflicts();
+    }
+
+    private void SetBackupFolder(string folder)
+    {
+        ViewModel.Settings.BackupFolder = folder.Trim();
+        ViewModel.SaveSettings();
+        SyncStatus.Text = string.Empty;
+        RenderSync();
+    }
+
+    private void OnUseDetectedBackupFolderClick(object sender, RoutedEventArgs e)
+    {
+        if (sender is Button { Tag: string path })
+        {
+            SetBackupFolder(path);
+        }
+    }
+
+    private async void OnChooseBackupFolderClick(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            var picker = new FolderPicker { SuggestedStartLocation = PickerLocationId.DocumentsLibrary };
+            picker.FileTypeFilter.Add("*");
+            InitializeWithWindow.Initialize(picker, WindowNative.GetWindowHandle(this));
+            var folder = await picker.PickSingleFolderAsync();
+            if (folder is not null)
+            {
+                SetBackupFolder(folder.Path);
+            }
+        }
+        catch (Exception ex)
+        {
+            AppLogger.Log("The backup folder could not be chosen", ex);
+            SyncStatus.Text = Loc.T(
+                "settingswindow.choose-folder-failed",
+                "The folder could not be chosen: {reason}",
+                new { reason = ex.Message });
+        }
+    }
+
+    private async void OnSyncNowClick(object sender, RoutedEventArgs e)
+    {
+        var folder = ViewModel.Settings.BackupFolder;
+        if (string.IsNullOrWhiteSpace(folder))
+        {
+            SyncStatus.Text = Loc.T("settingswindow.backup-needs-folder", "Choose a backup folder first.");
+            return;
+        }
+
+        var passphrase = SyncPassphrase.Password;
+        switch (BackupAutomation.CheckPassphrase(passphrase, SyncPassphraseConfirm.Password))
+        {
+            case PassphraseCheck.Missing:
+                SyncStatus.Text = Loc.T("settingswindow.backup-needs-passphrase", "Type a passphrase of at least 8 characters.");
+                return;
+            case PassphraseCheck.Mismatch:
+                SyncStatus.Text = Loc.T("settingswindow.backup-passphrase-mismatch", "The passphrases do not match.");
+                return;
+        }
+
+        var key = DatabaseEncryption.TryLoadKey();
+        if (key is null)
+        {
+            SyncStatus.Text = Loc.T("settingswindow.backup-key-missing", "Gungun could not read its local database key.");
+            return;
+        }
+
+        try
+        {
+            var databasePath = System.IO.Path.Combine(ViewModel.DataFolderPath, CloudBackup.DatabaseFileName);
+            var result = await Task.Run(() => CloudBackup.Sync(databasePath, key, folder, passphrase));
+            if (result.HasConflicts)
+            {
+                RenderSyncConflicts();
+                SyncStatus.Text = Loc.T(
+                    "settingswindow.sync-conflicts-found",
+                    "Sync found {count} conflicts. Open Cloud Sync to resolve them.",
+                    new { count = result.Conflicts });
+                return;
+            }
+
+            if (!result.Success)
+            {
+                SyncStatus.Text = Loc.T(
+                    "settingswindow.sync-failed",
+                    "Could not sync: {reason}",
+                    new { reason = result.Error });
+                return;
+            }
+
+            // The merge may have added rows from the other device; reload the workspace so
+            // the lists behind Settings show them.
+            await ViewModel.InitializeAsync();
+            RenderSyncConflicts();
+
+            var now = DateTime.UtcNow;
+            if (SyncRememberPassphrase.IsChecked == true)
+            {
+                SyncPassphraseStore.Save(passphrase);
+            }
+            else
+            {
+                SyncPassphraseStore.Clear();
+            }
+
+            ViewModel.Settings.LastBackupUtc = now;
+            ViewModel.SaveSettings();
+            SyncPassphrase.Password = string.Empty;
+            SyncPassphraseConfirm.Password = string.Empty;
+            SyncStatus.Text = Loc.T(
+                "settingswindow.sync-done",
+                "Synced {time}.",
+                new { time = Dates.When(DateShape.Time, now.ToLocalTime()) });
+        }
+        catch (Exception ex)
+        {
+            AppLogger.Log("Shared-folder sync failed", ex);
+            SyncStatus.Text = Loc.T(
+                "settingswindow.sync-failed",
+                "Could not sync: {reason}",
+                new { reason = ex.Message });
+        }
+    }
+
+    private void OnSyncOnStartToggled(object sender, RoutedEventArgs e)
+    {
+        if (_renderingSync)
+        {
+            return;
+        }
+
+        ViewModel.Settings.AutoSyncOnStart = SyncOnStartToggle.IsOn;
+        ViewModel.SaveSettings();
+    }
+
+    private void OnBackupOnExitToggled(object sender, RoutedEventArgs e)
+    {
+        if (_renderingSync)
+        {
+            return;
+        }
+
+        ViewModel.Settings.AutoBackupOnExit = BackupOnExitToggle.IsOn;
+        ViewModel.SaveSettings();
+        if (BackupOnExitToggle.IsOn
+            && !BackupAutomation.CanBackUpOnExit(ViewModel.Settings, SyncPassphraseStore.Load()))
+        {
+            SyncStatus.Text = Loc.T(
+                "settingswindow.backup-exit-needs-setup",
+                "Automatic backup on exit needs a backup folder and a remembered passphrase.");
+        }
+    }
+
+    private void OnSyncRememberUnchecked(object sender, RoutedEventArgs e)
+    {
+        SyncPassphraseStore.Clear();
+        if (ViewModel.Settings.AutoBackupOnExit)
+        {
+            SyncStatus.Text = Loc.T(
+                "settingswindow.backup-exit-needs-setup",
+                "Automatic backup on exit needs a backup folder and a remembered passphrase.");
+        }
+    }
+
+    private async void OnRestoreBackupClick(object sender, RoutedEventArgs e)
+    {
+        string? backupPath;
+        try
+        {
+            var picker = new FileOpenPicker();
+            InitializeWithWindow.Initialize(picker, WindowNative.GetWindowHandle(this));
+            picker.FileTypeFilter.Add(".gcbackup");
+            var file = await picker.PickSingleFileAsync();
+            backupPath = file?.Path;
+        }
+        catch (Exception ex)
+        {
+            AppLogger.Log("The backup file could not be chosen", ex);
+            return;
+        }
+
+        if (string.IsNullOrEmpty(backupPath))
+        {
+            return;
+        }
+
+        var passBox = new PasswordBox
+        {
+            PlaceholderText = Loc.T("settingswindow.backup-passphrase", "Passphrase"),
+        };
+        var panel = new StackPanel { Spacing = 10 };
+        panel.Children.Add(new TextBlock
+        {
+            Text = Loc.T(
+                "settingswindow.restore-confirm",
+                "This replaces all Gungun data with the backup. Gungun closes after the restore."),
+            TextWrapping = TextWrapping.Wrap,
+        });
+        panel.Children.Add(passBox);
+
+        var dialog = new ContentDialog
+        {
+            XamlRoot = Content.XamlRoot,
+            Title = Loc.T("settingswindow.restore-title", "Restore from backup?"),
+            Content = panel,
+            PrimaryButtonText = Loc.T("settingswindow.restore-from-backup", "Restore from backup"),
+            CloseButtonText = Loc.T("common.cancel", "Cancel"),
+            DefaultButton = ContentDialogButton.Close,
+        };
+
+        if (await dialog.ShowAsync() != ContentDialogResult.Primary)
+        {
+            return;
+        }
+
+        var passphrase = passBox.Password;
+        if (string.IsNullOrWhiteSpace(passphrase))
+        {
+            SyncStatus.Text = Loc.T("settingswindow.restore-needs-passphrase", "Type the passphrase for this backup.");
+            return;
+        }
+
+        var key = DatabaseEncryption.TryLoadKey();
+        if (key is null)
+        {
+            SyncStatus.Text = Loc.T("settingswindow.backup-key-missing", "Gungun could not read its local database key.");
+            return;
+        }
+
+        try
+        {
+            ViewModel.FlushNoteOnExit();
+            ViewModel.CheckpointDatabase();
+            var databasePath = System.IO.Path.Combine(ViewModel.DataFolderPath, CloudBackup.DatabaseFileName);
+            var result = await Task.Run(() => CloudBackup.Restore(backupPath, passphrase, databasePath, key));
+            if (!result.Success)
+            {
+                SyncStatus.Text = Loc.T(
+                    "settingswindow.restore-failed",
+                    "The backup could not be restored: {reason}",
+                    new { reason = result.Error });
+                return;
+            }
+        }
+        catch (Exception ex)
+        {
+            AppLogger.Log("Backup restore failed", ex);
+            SyncStatus.Text = Loc.T(
+                "settingswindow.restore-failed",
+                "The backup could not be restored: {reason}",
+                new { reason = ex.Message });
+            return;
+        }
+
+        var done = new ContentDialog
+        {
+            XamlRoot = Content.XamlRoot,
+            Title = Loc.T("settingswindow.restore-title", "Restore from backup?"),
+            Content = Loc.T(
+                "settingswindow.restore-done",
+                "Backup restored. Gungun will close now. Open it again to use the restored data."),
+            CloseButtonText = Loc.T("common.close", "Close"),
+            DefaultButton = ContentDialogButton.Close,
+        };
+        await done.ShowAsync();
+        App.Shared?.ExitAfterRestore();
+    }
+
     private void OnClosed(object sender, WindowEventArgs args) => ViewModel.PropertyChanged -= OnViewModelPropertyChanged;
 
     private void OnOpenCalendarLinkClick(object sender, RoutedEventArgs e) => ViewModel.OpenCalendarLinkPanel();
@@ -1333,6 +1818,13 @@ public sealed partial class SettingsWindow : Window
     }
 
     private void OnOpenReleasesClick(object sender, RoutedEventArgs e) => OpenShellTarget(ReleasesUrl);
+
+    /// <summary>Replays the welcome tour; the tour window opens over the workspace after Settings closes.</summary>
+    private void OnShowTourClick(object sender, RoutedEventArgs e)
+    {
+        _showTour();
+        Close();
+    }
 
     /// <summary>
     /// The About card's Ko-fi link. It reads the same constant as the Support page, so the two

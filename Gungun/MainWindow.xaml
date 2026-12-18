@@ -1381,6 +1381,8 @@
                                         <MenuFlyoutItem Click="OnSetDurationClick" Tag="25" loc:Loc.Text="mainwindow.25-minutes" />
                                         <MenuFlyoutItem Click="OnSetDurationClick" Tag="45" loc:Loc.Text="mainwindow.45-minutes" />
                                         <MenuFlyoutItem Click="OnSetDurationClick" Tag="50" loc:Loc.Text="mainwindow.50-minutes" />
+                                        <MenuFlyoutSeparator />
+                                        <MenuFlyoutItem Click="OnSetDurationClick" Tag="custom" loc:Loc.Text="mainwindow.custom-duration" />
                                     </MenuFlyout>
                                 </Button.Flyout>
                             </Button>

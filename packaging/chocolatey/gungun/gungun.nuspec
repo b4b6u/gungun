@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<package xmlns="http://schemas.microsoft.com/packaging/2015/06/nuspec.xsd">
+  <metadata>
+    <id>gungun</id>
+    <version>1.0.1</version>
+    <title>Gungun</title>
+    <authors>b4b6u</authors>
+    <owners>b4b6u</owners>
+    <requireLicenseAcceptance>false</requireLicenseAcceptance>
+    <licenseUrl>https://github.com/b4b6u/gungun/blob/main/LICENSE</licenseUrl>
+    <projectUrl>https://github.com/b4b6u/gungun</projectUrl>
+    <packageSourceUrl>https://github.com/b4b6u/gungun/tree/main/packaging/chocolatey/gungun</packageSourceUrl>
+    <docsUrl>https://github.com/b4b6u/gungun/blob/main/README.md</docsUrl>
+    <bugTrackerUrl>https://github.com/b4b6u/gungun/issues</bugTrackerUrl>
+    <projectSourceUrl>https://github.com/b4b6u/gungun</projectSourceUrl>
+    <iconUrl>https://raw.githubusercontent.com/b4b6u/gungun/main/Gungun/Assets/gungun.ico</iconUrl>
+    <copyright>Copyright (c) b4b6u</copyright>
+    <tags>gungun productivity tasks todo focus timer notepad calendar overlay winui windows</tags>
+    <summary>A top-edge Windows productivity overlay with tasks, a focus timer, a notepad and today's calendar.</summary>
+    <description>
+Gungun lives at the top edge of the screen and stays out of the way until you need it. Press Alt + N or hover the top-centre notch to open tasks, a deadline-based focus timer, a self-saving notepad and today's calendar. It keeps everything in a local encrypted SQLite file, needs no account, and collects no telemetry.
+
+The package installs the per-user setup silently to %LOCALAPPDATA%\Programs\Gungun. No administrator rights are needed.
+    </description>
+    <releaseNotes>https://github.com/b4b6u/gungun/releases/tag/v1.0.1</releaseNotes>
+  </metadata>
+  <files>
+    <file src="tools\**" target="tools" />
+  </files>
+</package>

@@ -26,8 +26,14 @@
 
   <ItemGroup>
     <Compile Include="..\..\Gungun\Data\DatabaseEncryption.cs" Link="Source\DatabaseEncryption.cs" />
+    <Compile Include="..\..\Gungun\Data\SyncLog.cs" Link="Source\SyncLog.cs" />
     <Compile Include="..\..\Gungun\Interop\DataProtection.cs" Link="Source\DataProtection.cs" />
     <Compile Include="..\..\Gungun\Services\AtomicFile.cs" Link="Source\AtomicFile.cs" />
+    <Compile Include="..\..\Gungun\Services\FocusDurations.cs" Link="Source\FocusDurations.cs" />
+    <Compile Include="..\..\Gungun\Services\Backup\BackupAutomation.cs" Link="Source\BackupAutomation.cs" />
+    <Compile Include="..\..\Gungun\Services\Backup\CloudBackup.cs" Link="Source\CloudBackup.cs" />
+    <Compile Include="..\..\Gungun\Services\Backup\PreUpdateBackup.cs" Link="Source\PreUpdateBackup.cs" />
+    <Compile Include="..\..\Gungun\Services\Backup\CloudBackup.Sync.cs" Link="Source\CloudBackup.Sync.cs" />
     <Compile Include="..\..\Gungun\Services\Fonts\TrueTypeNameReader.cs" Link="Source\TrueTypeNameReader.cs" />
     <Compile Include="..\..\Gungun\Services\NetworkGuard.cs" Link="Source\NetworkGuard.cs" />
     <Compile Include="..\..\Gungun\Services\Dictation\DictationFallback.cs" Link="Source\DictationFallback.cs" />
@@ -97,6 +103,7 @@
     <Compile Include="..\..\Gungun\Services\Updates\UpdateVersion.cs" Link="Source\UpdateVersion.cs" />
     <Compile Include="..\..\Gungun\Services\Updates\UpdateInfo.cs" Link="Source\UpdateInfo.cs" />
     <Compile Include="..\..\Gungun\Services\Updates\UpdateChecksum.cs" Link="Source\UpdateChecksum.cs" />
+    <Compile Include="..\..\Gungun\Services\Updates\UpdateNotice.cs" Link="Source\UpdateNotice.cs" />
     <Compile Include="..\..\Gungun\Services\Updates\UpdateService.cs" Link="Source\UpdateService.cs" />
     <Compile Include="..\..\Gungun\Settings\UpdateModes.cs" Link="Source\UpdateModes.cs" />
   </ItemGroup>

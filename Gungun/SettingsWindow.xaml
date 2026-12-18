@@ -518,9 +518,95 @@
                         <StackPanel x:Name="SectionSync" Spacing="12" Padding="0,0,14,24" Visibility="Collapsed">
                             <Border Style="{ThemeResource SettingsCard}">
                                 <StackPanel Spacing="10">
-                                    <TextBlock Style="{ThemeResource SettingsCardTitleText}" loc:Loc.Text="settingswindow.local-first-today-sync-in-development" />
-                                    <TextBlock Style="{StaticResource SettingsHintText}" loc:Loc.Text="settingswindow.everything-is-encrypted-on-this-pc" />
-                                    <TextBlock Style="{StaticResource SettingsHintText}" loc:Loc.Text="settingswindow.encrypted-sync-is-in-development" />
+                                    <TextBlock Style="{ThemeResource SettingsCardTitleText}" loc:Loc.Text="settingswindow.encrypted-backup" />
+                                    <TextBlock Style="{StaticResource SettingsHintText}" loc:Loc.Text="settingswindow.encrypted-backup-hint" />
+
+                                    <TextBlock Style="{StaticResource SettingsLabelText}" loc:Loc.Text="settingswindow.backup-folder" />
+                                    <TextBlock x:Name="SyncFolderText" Style="{StaticResource SettingsHintText}" />
+                                    <StackPanel Orientation="Horizontal" Spacing="6">
+                                        <Button
+                                            Padding="10,5"
+                                            loc:Loc.Name="settingswindow.choose-folder"
+                                            Background="{ThemeResource SettingsRowBrush}"
+                                            BorderThickness="0"
+                                            Click="OnChooseBackupFolderClick"
+                                            loc:Loc.Content="settingswindow.choose-folder"
+                                            CornerRadius="8"
+                                            FontSize="{StaticResource FontSizeAuxLabel}"
+                                            Foreground="{ThemeResource SettingsInkBrush}" />
+                                    </StackPanel>
+                                    <StackPanel x:Name="SyncSuggestions" Spacing="6" />
+
+                                    <TextBlock Style="{StaticResource SettingsLabelText}" loc:Loc.Text="settingswindow.backup-passphrase" />
+                                    <PasswordBox
+                                        x:Name="SyncPassphrase"
+                                        Background="{ThemeResource SettingsRowBrush}"
+                                        BorderThickness="0"
+                                        CornerRadius="8"
+                                        FontSize="{StaticResource FontSizeAuxLabel}"
+                                        Foreground="{ThemeResource SettingsInkBrush}"
+                                        loc:Loc.Name="settingswindow.backup-passphrase"
+                                        loc:Loc.Placeholder="settingswindow.backup-passphrase" />
+                                    <TextBlock Style="{StaticResource SettingsLabelText}" loc:Loc.Text="settingswindow.backup-passphrase-confirm" />
+                                    <PasswordBox
+                                        x:Name="SyncPassphraseConfirm"
+                                        Background="{ThemeResource SettingsRowBrush}"
+                                        BorderThickness="0"
+                                        CornerRadius="8"
+                                        FontSize="{StaticResource FontSizeAuxLabel}"
+                                        Foreground="{ThemeResource SettingsInkBrush}"
+                                        loc:Loc.Name="settingswindow.backup-passphrase-confirm"
+                                        loc:Loc.Placeholder="settingswindow.backup-passphrase-confirm" />
+                                    <TextBlock Style="{StaticResource SettingsHintText}" loc:Loc.Text="settingswindow.backup-passphrase-hint" />
+
+                                    <ToggleSwitch
+                                        x:Name="SyncOnStartToggle"
+                                        loc:Loc.Header="settingswindow.sync-on-start"
+                                        loc:Loc.Name="settingswindow.sync-on-start"
+                                        Toggled="OnSyncOnStartToggled" />
+                                    <ToggleSwitch
+                                        x:Name="BackupOnExitToggle"
+                                        loc:Loc.Header="settingswindow.backup-on-exit"
+                                        loc:Loc.Name="settingswindow.backup-on-exit"
+                                        Toggled="OnBackupOnExitToggled" />
+                                    <CheckBox
+                                        x:Name="SyncRememberPassphrase"
+                                        loc:Loc.Content="settingswindow.remember-passphrase"
+                                        Unchecked="OnSyncRememberUnchecked" />
+                                    <TextBlock Style="{StaticResource SettingsHintText}" loc:Loc.Text="settingswindow.sync-on-start-hint" />
+                                    <TextBlock Style="{StaticResource SettingsHintText}" loc:Loc.Text="settingswindow.backup-on-exit-hint" />
+                                    <TextBlock Style="{StaticResource SettingsHintText}" loc:Loc.Text="settingswindow.shared-folder-sync-hint" />
+
+                                    <StackPanel Orientation="Horizontal" Spacing="6">
+                                        <Button
+                                            Padding="10,5"
+                                            loc:Loc.Name="settingswindow.sync-now"
+                                            Background="{ThemeResource SettingsAccentBrush}"
+                                            BorderThickness="0"
+                                            Click="OnSyncNowClick"
+                                            loc:Loc.Content="settingswindow.sync-now"
+                                            CornerRadius="8"
+                                            FontSize="{StaticResource FontSizeAuxLabel}"
+                                            FontWeight="SemiBold"
+                                            Foreground="White" />
+                                        <Button
+                                            Padding="10,5"
+                                            loc:Loc.Name="settingswindow.restore-from-backup"
+                                            Background="{ThemeResource SettingsRowBrush}"
+                                            BorderThickness="0"
+                                            Click="OnRestoreBackupClick"
+                                            loc:Loc.Content="settingswindow.restore-from-backup"
+                                            CornerRadius="8"
+                                            FontSize="{StaticResource FontSizeAuxLabel}"
+                                            Foreground="{ThemeResource SettingsInkBrush}" />
+                                    </StackPanel>
+                                    <TextBlock x:Name="SyncStatus" Style="{StaticResource SettingsHintText}" />
+
+                                    <StackPanel x:Name="SyncConflictsPanel" Spacing="8" Visibility="Collapsed">
+                                        <TextBlock Style="{StaticResource SettingsLabelText}" loc:Loc.Text="settingswindow.sync-conflicts-title" />
+                                        <TextBlock Style="{StaticResource SettingsHintText}" loc:Loc.Text="settingswindow.sync-conflicts-hint" />
+                                        <StackPanel x:Name="SyncConflictsList" Spacing="6" />
+                                    </StackPanel>
                                 </StackPanel>
                             </Border>
                         </StackPanel>
@@ -980,6 +1066,24 @@
                                         BorderThickness="0"
                                         Click="OnResetClick"
                                         loc:Loc.Content="settingswindow.reset-customisation"
+                                        CornerRadius="8"
+                                        FontSize="{StaticResource FontSizeAuxLabel}"
+                                        Foreground="{ThemeResource SettingsInkBrush}" />
+                                </StackPanel>
+                            </Border>
+
+                            <Border Style="{ThemeResource SettingsCard}">
+                                <StackPanel Spacing="10">
+                                    <TextBlock Style="{ThemeResource SettingsCardTitleText}" loc:Loc.Text="settingswindow.show-the-tour-again" />
+                                    <TextBlock Style="{StaticResource SettingsHintText}" loc:Loc.Text="settingswindow.show-the-tour-again-hint" />
+                                    <Button
+                                        Padding="10,5"
+                                        HorizontalAlignment="Left"
+                                        loc:Loc.Name="settingswindow.show-the-tour-again"
+                                        Background="{ThemeResource SettingsRowBrush}"
+                                        BorderThickness="0"
+                                        Click="OnShowTourClick"
+                                        loc:Loc.Content="settingswindow.show-the-tour-again"
                                         CornerRadius="8"
                                         FontSize="{StaticResource FontSizeAuxLabel}"
                                         Foreground="{ThemeResource SettingsInkBrush}" />

@@ -106,6 +106,34 @@ public sealed class TaskNotificationService
         }
     }
 
+    /// <summary>
+    /// Shows a Windows notification when an automatic backup on exit did not run. The in-app
+    /// banner is shown on the next launch too; this reaches the user even if they miss it.
+    /// </summary>
+    public bool ShowBackupFailure(string message)
+    {
+        if (!TryRegister())
+        {
+            return false;
+        }
+
+        try
+        {
+            var payload = new AppNotificationBuilder()
+                .AddText("Gungun")
+                .AddText(message)
+                .BuildNotification();
+            payload.Tag = "backup-exit";
+            AppNotificationManager.Default.Show(payload);
+            return true;
+        }
+        catch (Exception ex)
+        {
+            AppLogger.Log("Backup failure notification could not be shown", ex);
+            return false;
+        }
+    }
+
     /// <summary>One banner per task: a second reminder replaces the first instead of stacking.</summary>
     private static string TagFor(Guid taskId) => taskId.ToString("N")[..16];
 

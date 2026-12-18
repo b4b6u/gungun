@@ -3,6 +3,7 @@ using Gungun.Data;
 using Gungun.Hooks;
 using Gungun.Interop;
 using Gungun.Services;
+using Gungun.Services.Backup;
 using Gungun.Services.Displays;
 using Gungun.Services.Notifications;
 using Gungun.Services.Updates;
@@ -160,6 +161,7 @@ public sealed partial class MainWindow : Window, IDisposable
 
     private SettingsWindow? _settingsWindow;
     private OnboardingWindow? _onboardingWindow;
+    private WhatsNewWindow? _whatsNewWindow;
     private readonly TaskNotificationService _notifications = new();
     private TaskReminderService? _taskReminders;
     private WeekView? _weekView;
@@ -439,6 +441,35 @@ public sealed partial class MainWindow : Window, IDisposable
                 ViewModel.ReportProblem(probeError);
             }
 
+            ShowPendingBackupExitNotice();
+
+            if (ViewModel.Settings.AutoSyncOnStart)
+            {
+                var rememberedPassphrase = SyncPassphraseStore.Load();
+                var syncKey = DatabaseEncryption.TryLoadKey();
+                var databasePath = System.IO.Path.Combine(ViewModel.DataFolderPath, CloudBackup.DatabaseFileName);
+                var syncResult = await Task.Run(() => BackupAutomation.SyncOnStart(
+                    ViewModel.Settings, rememberedPassphrase, syncKey, databasePath));
+                if (syncResult is { Success: true })
+                {
+                    ViewModel.SaveSettings();
+                }
+                else if (syncResult is { HasConflicts: true })
+                {
+                    ViewModel.ReportProblem(Loc.T(
+                        "settingswindow.sync-conflicts-found",
+                        "Sync found {count} conflicts. Open Cloud Sync to resolve them.",
+                        new { count = syncResult.Conflicts }));
+                }
+                else if (syncResult is { Success: false })
+                {
+                    ViewModel.ReportProblem(Loc.T(
+                        "settingswindow.sync-failed",
+                        "Could not sync: {reason}",
+                        new { reason = syncResult.Error }));
+                }
+            }
+
             await ViewModel.InitializeAsync();
             ApplyCardHeights();
             RefreshDateStrip();
@@ -464,7 +495,69 @@ public sealed partial class MainWindow : Window, IDisposable
             AppLogger.Log("Note flush on exit failed", ex);
         }
 
+        RunAutoBackupOnExit();
         Dispose();
+    }
+
+    private void RunAutoBackupOnExit()
+    {
+        try
+        {
+            if (!ViewModel.Settings.AutoBackupOnExit)
+            {
+                return;
+            }
+
+            var result = BackupAutomation.BackUpOnExit(
+                ViewModel.Settings,
+                SyncPassphraseStore.Load(),
+                DatabaseEncryption.TryLoadKey(),
+                System.IO.Path.Combine(ViewModel.DataFolderPath, CloudBackup.DatabaseFileName));
+            ViewModel.SaveSettings();
+            if (result is { Success: true })
+            {
+                AppLogger.Log("Automatic backup on exit written.");
+            }
+            else
+            {
+                AppLogger.Log($"Automatic backup on exit did not run: {ViewModel.Settings.BackupExitNotice} {ViewModel.Settings.BackupExitError}".Trim());
+            }
+        }
+        catch (Exception ex)
+        {
+            NoteBackupExitProblem(WorkspaceSettings.BackupExitFailed, ex.Message);
+        }
+    }
+
+    private void NoteBackupExitProblem(string notice, string error = "")
+    {
+        ViewModel.Settings.BackupExitNotice = notice;
+        ViewModel.Settings.BackupExitError = error;
+        ViewModel.SaveSettings();
+        AppLogger.Log($"Automatic backup on exit did not run: {notice} {error}".Trim());
+    }
+
+    private void ShowPendingBackupExitNotice()
+    {
+        var notice = ViewModel.Settings.BackupExitNotice;
+        if (string.IsNullOrEmpty(notice))
+        {
+            return;
+        }
+
+        var message = BackupAutomation.ExitNoticeMessage(
+            ViewModel.Settings,
+            (key, english, values) => Loc.T(key, english, values));
+        if (string.IsNullOrEmpty(message))
+        {
+            return;
+        }
+
+        ViewModel.ReportProblem(message);
+        _notifications.ShowBackupFailure(message);
+        ViewModel.Settings.BackupExitNotice = string.Empty;
+        ViewModel.Settings.BackupExitError = string.Empty;
+        ViewModel.SaveSettings();
     }
 
     private void OnQueryEndSession(object? sender, EventArgs e)
@@ -1715,7 +1808,7 @@ public sealed partial class MainWindow : Window, IDisposable
             _pointerProbe.SetWindowBounds(default);
         }
 
-        _settingsWindow = new SettingsWindow(ViewModel, _dictation.DescribeMicrophoneAsync, TrySetShortcut);
+        _settingsWindow = new SettingsWindow(ViewModel, _dictation.DescribeMicrophoneAsync, TrySetShortcut, ShowOnboarding);
         _settingsWindow.Closed += OnSettingsWindowClosed;
         _settingsWindow.Activate();
     }
@@ -1744,6 +1837,32 @@ public sealed partial class MainWindow : Window, IDisposable
         _onboardingWindow = null;
         ViewModel.MarkOnboardingDone();
         ShowPillNow();
+    }
+
+    /// <summary>
+    /// Opens the short "What's new" note after an update. Closing it leaves the folded pill on
+    /// screen when the profile asks for it, the same way the first-run tour does.
+    /// </summary>
+    internal void ShowWhatsNew(string previousVersion, string currentVersion)
+    {
+        if (_whatsNewWindow is not null)
+        {
+            _whatsNewWindow.Activate();
+            return;
+        }
+
+        _whatsNewWindow = new WhatsNewWindow(previousVersion, currentVersion);
+        _whatsNewWindow.Closed += OnWhatsNewClosed;
+        _whatsNewWindow.Activate();
+    }
+
+    private void OnWhatsNewClosed(object sender, WindowEventArgs args)
+    {
+        _whatsNewWindow = null;
+        if (ViewModel.Settings.PillAlways && ViewModel.Settings.ShowPill)
+        {
+            ShowPillNow();
+        }
     }
 
     /// <summary>
@@ -2732,16 +2851,68 @@ public sealed partial class MainWindow : Window, IDisposable
         }
     }
 
-    private void OnSetDurationClick(object sender, RoutedEventArgs e)
+    private async void OnSetDurationClick(object sender, RoutedEventArgs e)
     {
-        if (sender is not MenuFlyoutItem { Tag: string minutes })
+        if (sender is not MenuFlyoutItem { Tag: string tag })
         {
             return;
         }
 
-        if (int.TryParse(minutes, out var value))
+        if (tag == "custom")
         {
-            ViewModel.Timer.SetLength(TimeSpan.FromMinutes(value));
+            var input = new TextBox
+            {
+                PlaceholderText = Loc.T("mainwindow.custom-duration-prompt", "Minutes (1–180)"),
+                Width = 160,
+            };
+            var error = new TextBlock
+            {
+                Text = Loc.T("mainwindow.custom-duration-invalid", "Enter a whole number from 1 to 180."),
+                FontSize = 12,
+                TextWrapping = TextWrapping.Wrap,
+                Visibility = Visibility.Collapsed,
+            };
+            var panel = new StackPanel { Spacing = 8 };
+            panel.Children.Add(input);
+            panel.Children.Add(error);
+
+            var dialog = new ContentDialog
+            {
+                Title = Loc.T("mainwindow.set-time", "Set time"),
+                Content = panel,
+                PrimaryButtonText = Loc.T("common.done", "Done"),
+                CloseButtonText = Loc.T("common.cancel", "Cancel"),
+                DefaultButton = ContentDialogButton.Primary,
+                XamlRoot = Content.XamlRoot,
+            };
+
+            var custom = 0;
+            // Keep the dialog open on a bad value so the person can fix it instead of the
+            // box closing with no effect.
+            dialog.PrimaryButtonClick += (_, args) =>
+            {
+                if (FocusDurations.TryParseCustom(input.Text, out var minutes))
+                {
+                    custom = minutes;
+                    return;
+                }
+
+                args.Cancel = true;
+                error.Visibility = Visibility.Visible;
+            };
+
+            if (await dialog.ShowAsync() != ContentDialogResult.Primary || custom == 0)
+            {
+                return;
+            }
+
+            ViewModel.SetDefaultFocusMinutes(custom);
+            return;
+        }
+
+        if (int.TryParse(tag, out var value))
+        {
+            ViewModel.SetDefaultFocusMinutes(value);
         }
     }
 
@@ -3209,6 +3380,16 @@ public sealed partial class MainWindow : Window, IDisposable
     }
 
     /// <summary>
+    /// Leaves after a restore replaced the database under the running window: the loaded workspace
+    /// no longer matches the file on disk, so the app closes and the person opens it again.
+    /// </summary>
+    internal void ExitAfterRestore()
+    {
+        Dispose();
+        Application.Current.Exit();
+    }
+
+    /// <summary>
     /// Hands the process over to a verified setup: the note is flushed, the write-ahead log is
     /// checkpointed, the silent installer is started and this window goes away. Returns false
     /// when the installer is no longer on disk, so the caller can fall back to a normal exit.
@@ -3223,6 +3404,16 @@ public sealed partial class MainWindow : Window, IDisposable
         catch (Exception ex)
         {
             AppLogger.Log("Preparing for the update failed", ex);
+        }
+
+        // Keep a copy of the workspace before the installer swaps the program files. The next
+        // launch restores it first, so an update that fails or crashes cannot leave a damaged
+        // database or a half-written settings file behind. A failed backup is logged and does
+        // not stop the update.
+        var backup = Gungun.Services.Backup.PreUpdateBackup.Create(ViewModel.DataFolderPath);
+        if (!backup.Success)
+        {
+            AppLogger.Log($"The update will continue without a pre-update backup: {backup.Error}");
         }
 
         if (!UpdateService.Shared.LaunchInstaller())
@@ -3260,6 +3451,13 @@ public sealed partial class MainWindow : Window, IDisposable
             _onboardingWindow.Closed -= OnOnboardingClosed;
             _onboardingWindow.Close();
             _onboardingWindow = null;
+        }
+
+        if (_whatsNewWindow is not null)
+        {
+            _whatsNewWindow.Closed -= OnWhatsNewClosed;
+            _whatsNewWindow.Close();
+            _whatsNewWindow = null;
         }
 
         _wrapPromptTimer.Stop();

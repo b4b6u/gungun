@@ -1,5 +1,6 @@
 using System.Collections.ObjectModel;
 using System.Collections.Specialized;
+using System.Text.Json;
 using System.Windows.Input;
 using Gungun.Data;
 using Gungun.Data.Entities;
@@ -425,7 +426,7 @@ public sealed class WorkspaceViewModel : ObservableObject
             }
 
             _settings.McpEnabled = value;
-            _settingsStore.TrySave(_settings);
+            SaveSettings();
             OnPropertyChanged();
             McpSettingsChanged?.Invoke(this, EventArgs.Empty);
         }
@@ -451,7 +452,7 @@ public sealed class WorkspaceViewModel : ObservableObject
             }
 
             _settings.UpdateMode = mode;
-            _settingsStore.TrySave(_settings);
+            SaveSettings();
             OnPropertyChanged();
         }
     }
@@ -668,6 +669,7 @@ public sealed class WorkspaceViewModel : ObservableObject
     public async Task InitializeAsync()
     {
         var ready = await _repository.InitializeAsync();
+        await ApplySyncedPreferencesAsync();
         if (!ready)
         {
             Banner = _repository.InitializationError
@@ -1462,7 +1464,7 @@ public sealed class WorkspaceViewModel : ObservableObject
             }
 
             _settings.CompletionSound = value;
-            _settingsStore.TrySave(_settings);
+            SaveSettings();
             OnPropertyChanged();
         }
     }
@@ -1483,7 +1485,7 @@ public sealed class WorkspaceViewModel : ObservableObject
             }
 
             _settings.ReminderSound = value;
-            _settingsStore.TrySave(_settings);
+            SaveSettings();
             OnPropertyChanged();
         }
     }
@@ -1502,7 +1504,7 @@ public sealed class WorkspaceViewModel : ObservableObject
         }
 
         _settings.ChimeVolume = next;
-        _settingsStore.TrySave(_settings);
+        SaveSettings();
         OnPropertyChanged(nameof(ChimeVolume));
         OnPropertyChanged(nameof(ChimeVolumeLabel));
     }
@@ -1519,7 +1521,7 @@ public sealed class WorkspaceViewModel : ObservableObject
             }
 
             _settings.ExpiryTray = value;
-            _settingsStore.TrySave(_settings);
+            SaveSettings();
             OnPropertyChanged();
         }
     }
@@ -1556,7 +1558,7 @@ public sealed class WorkspaceViewModel : ObservableObject
     {
         var amount = Math.Clamp(minutes, 1, 180);
         _settings.ExtendMinutes = amount;
-        _settingsStore.TrySave(_settings);
+        SaveSettings();
         RaiseExtendChips();
         Timer.Extend(TimeSpan.FromMinutes(amount));
     }
@@ -1629,7 +1631,7 @@ public sealed class WorkspaceViewModel : ObservableObject
             }
 
             _settings.HoverToOpen = value;
-            _settingsStore.TrySave(_settings);
+            SaveSettings();
             OnPropertyChanged();
             HoverToOpenChanged?.Invoke(this, EventArgs.Empty);
         }
@@ -1650,7 +1652,7 @@ public sealed class WorkspaceViewModel : ObservableObject
             }
 
             _settings.ShowPill = value;
-            _settingsStore.TrySave(_settings);
+            SaveSettings();
             OnPropertyChanged();
             ShowPillChanged?.Invoke(this, EventArgs.Empty);
         }
@@ -1679,7 +1681,7 @@ public sealed class WorkspaceViewModel : ObservableObject
 
             _settings.ShowPill = !string.Equals(next, AppearanceIds.PillNever, StringComparison.Ordinal);
             _settings.PillAlways = string.Equals(next, AppearanceIds.PillAlways, StringComparison.Ordinal);
-            _settingsStore.TrySave(_settings);
+            SaveSettings();
 
             OnPropertyChanged();
             ShowPillChanged?.Invoke(this, EventArgs.Empty);
@@ -1702,7 +1704,7 @@ public sealed class WorkspaceViewModel : ObservableObject
             }
 
             _settings.TouchpadEdge = value;
-            _settingsStore.TrySave(_settings);
+            SaveSettings();
             OnPropertyChanged();
             TouchpadSettingsChanged?.Invoke(this, EventArgs.Empty);
         }
@@ -1720,7 +1722,7 @@ public sealed class WorkspaceViewModel : ObservableObject
             }
 
             _settings.TouchpadInvert = value;
-            _settingsStore.TrySave(_settings);
+            SaveSettings();
             OnPropertyChanged();
             TouchpadSettingsChanged?.Invoke(this, EventArgs.Empty);
         }
@@ -1738,7 +1740,7 @@ public sealed class WorkspaceViewModel : ObservableObject
             }
 
             _settings.TouchpadSwapSides = value;
-            _settingsStore.TrySave(_settings);
+            SaveSettings();
             OnPropertyChanged();
             TouchpadSettingsChanged?.Invoke(this, EventArgs.Empty);
         }
@@ -1756,7 +1758,7 @@ public sealed class WorkspaceViewModel : ObservableObject
             }
 
             _settings.TouchpadHud = value;
-            _settingsStore.TrySave(_settings);
+            SaveSettings();
             OnPropertyChanged();
         }
     }
@@ -1774,7 +1776,7 @@ public sealed class WorkspaceViewModel : ObservableObject
             }
 
             _settings.TouchpadZoneWidth = next;
-            _settingsStore.TrySave(_settings);
+            SaveSettings();
             OnPropertyChanged();
             OnPropertyChanged(nameof(TouchpadZoneWidthLabel));
             TouchpadSettingsChanged?.Invoke(this, EventArgs.Empty);
@@ -1796,7 +1798,7 @@ public sealed class WorkspaceViewModel : ObservableObject
             }
 
             _settings.TouchpadSensitivity = next;
-            _settingsStore.TrySave(_settings);
+            SaveSettings();
             OnPropertyChanged();
             OnPropertyChanged(nameof(TouchpadSensitivityLabel));
             TouchpadSettingsChanged?.Invoke(this, EventArgs.Empty);
@@ -1842,7 +1844,7 @@ public sealed class WorkspaceViewModel : ObservableObject
     {
         _settings.HotKeyModifiers = (int)modifiers;
         _settings.HotKeyKey = (int)key;
-        _settingsStore.TrySave(_settings);
+        SaveSettings();
         OnPropertyChanged(nameof(ShortcutLabel));
         OnPropertyChanged(nameof(ShortcutUpperLabel));
     }
@@ -1890,7 +1892,7 @@ public sealed class WorkspaceViewModel : ObservableObject
             }
 
             _settings.CalendarClientId = trimmed;
-            _settingsStore.TrySave(_settings);
+            SaveSettings();
             OnPropertyChanged();
         }
     }
@@ -1907,7 +1909,7 @@ public sealed class WorkspaceViewModel : ObservableObject
             }
 
             _settings.CalendarTenant = trimmed;
-            _settingsStore.TrySave(_settings);
+            SaveSettings();
             OnPropertyChanged();
         }
     }
@@ -2022,6 +2024,19 @@ public sealed class WorkspaceViewModel : ObservableObject
         row.LeadMinutes = null;
     }
 
+    /// <summary>
+    /// Applies a focus length chosen from the timer's Set time menu - a preset or a custom
+    /// number of minutes - and remembers it as the default for the next session and launch.
+    /// </summary>
+    public void SetDefaultFocusMinutes(int minutes)
+    {
+        var next = FocusDurations.Clamp(minutes);
+        _settings.DefaultFocusMinutes = next;
+        SaveSettings();
+        Timer.SetLength(TimeSpan.FromMinutes(next));
+        OnPropertyChanged(nameof(FocusMinutesLabel));
+    }
+
     /// <summary>Space and Enter both step the default session length in Focus &amp; Timer.</summary>
     public void NudgeDefaultFocus(int delta)
     {
@@ -2035,7 +2050,7 @@ public sealed class WorkspaceViewModel : ObservableObject
         }
 
         _settings.DefaultFocusMinutes = next;
-        _settingsStore.TrySave(_settings);
+        SaveSettings();
 
         if (!Timer.IsRunning)
         {
@@ -2100,7 +2115,7 @@ public sealed class WorkspaceViewModel : ObservableObject
     public void MarkWrapPrompted(DateTime now)
     {
         _settings.LastWrapPromptDay = DayBoundary.DayKey(now, _settings.RolloverHour);
-        _settingsStore.TrySave(_settings);
+        SaveSettings();
         RaiseWrapPromptChanged();
     }
 
@@ -2136,7 +2151,7 @@ public sealed class WorkspaceViewModel : ObservableObject
 
     private void SaveWrapHours()
     {
-        _settingsStore.TrySave(_settings);
+        SaveSettings();
         RaiseWrapPromptChanged();
     }
 
@@ -2175,7 +2190,7 @@ public sealed class WorkspaceViewModel : ObservableObject
             }
 
             _settings.Theme = next;
-            _settingsStore.TrySave(_settings);
+            SaveSettings();
 
             // One call, not the two surfaces this used to paint by hand: everything the look
             // consists of is applied in AppearanceService.Apply, so no setting can repaint half of
@@ -2207,7 +2222,7 @@ public sealed class WorkspaceViewModel : ObservableObject
             _settings.PhotoPath = photoPath;
         }
 
-        _settingsStore.TrySave(_settings);
+        SaveSettings();
         OnPropertyChanged(nameof(DisplayName));
         OnPropertyChanged(nameof(ProfileInitial));
         OnPropertyChanged(nameof(PhotoPath));
@@ -2233,7 +2248,7 @@ public sealed class WorkspaceViewModel : ObservableObject
             }
 
             _settings.Language = next;
-            _settingsStore.TrySave(_settings);
+            SaveSettings();
             Gungun.Localization.LocalizationService.Instance.SetLanguage(next);
             OnPropertyChanged();
         }
@@ -2246,8 +2261,54 @@ public sealed class WorkspaceViewModel : ObservableObject
     /// <summary>Whether the notch animates as it opens and folds.</summary>
     public bool HeroAnimations => _settings.HeroAnimations;
 
-    /// <summary>Writes the shared settings object back to settings.json.</summary>
-    internal void SaveSettings() => _settingsStore.TrySave(_settings);
+    /// <summary>Writes the shared settings object back to settings.json and the synced preference row.</summary>
+    internal void SaveSettings()
+    {
+        _settings.PreferencesUpdatedAt = DateTime.UtcNow.Ticks;
+        _settingsStore.TrySave(_settings);
+        _repository.SavePreferencesBlocking(_settings);
+    }
+
+    /// <summary>
+    /// Applies a newer preference row that shared-folder sync merged into the database. The
+    /// timestamp is the one written with the row, so a synced copy is applied once and then
+    /// treated as this profile's own.
+    /// </summary>
+    internal async Task ApplySyncedPreferencesAsync()
+    {
+        var stored = await _repository.LoadPreferencesAsync();
+        if (stored is null)
+        {
+            return;
+        }
+
+        var (json, updatedAt) = stored.Value;
+        if (updatedAt <= _settings.PreferencesUpdatedAt)
+        {
+            return;
+        }
+
+        try
+        {
+            var preferences = JsonSerializer.Deserialize<SyncedPreferences>(json);
+            if (preferences is null)
+            {
+                return;
+            }
+
+            _settings.ApplySyncedPreferences(preferences);
+            _settings.PreferencesUpdatedAt = updatedAt;
+            _settingsStore.TrySave(_settings);
+            LoadSettings();
+            ApplySavedTheme();
+            ApplySavedLanguage();
+            OnPropertyChanged(string.Empty);
+        }
+        catch (Exception ex)
+        {
+            AppLogger.Log("Synced preferences could not be applied", ex);
+        }
+    }
 
     /// <summary>Records that the first-run tour was finished or skipped, so it never reopens.</summary>
     internal void MarkOnboardingDone()
@@ -2258,7 +2319,7 @@ public sealed class WorkspaceViewModel : ObservableObject
         }
 
         _settings.OnboardingDone = true;
-        _settingsStore.TrySave(_settings);
+        SaveSettings();
     }
 
     /// <summary>Applies the saved look at startup, before the first window paints.</summary>
@@ -2270,7 +2331,7 @@ public sealed class WorkspaceViewModel : ObservableObject
             // Saved while Pro, now expired or downgraded: settle on Paper and record it, so the
             // settings window and the notch agree on what is actually painted.
             _settings.Theme = next;
-            _settingsStore.TrySave(_settings);
+            SaveSettings();
             OnPropertyChanged(nameof(Theme));
             OnPropertyChanged(nameof(ThemeName));
         }
@@ -2292,7 +2353,7 @@ public sealed class WorkspaceViewModel : ObservableObject
     public void ResetCustomization()
     {
         _settings.Reset();
-        _settingsStore.TrySave(_settings);
+        SaveSettings();
 
         CardRows.CollectionChanged -= OnCardOrderChanged;
         CardRows.Clear();
@@ -2341,7 +2402,7 @@ public sealed class WorkspaceViewModel : ObservableObject
         if (adopted || _settings.McpToken.Length > 0)
         {
             _settings.McpToken = string.Empty;
-            _settingsStore.TrySave(_settings);
+            SaveSettings();
         }
 
         // A linked calendar remembers its client id in the encrypted record; reuse it when the
@@ -2405,7 +2466,7 @@ public sealed class WorkspaceViewModel : ObservableObject
             .Select(r => new CardPreference { Id = r.Id, Visible = r.IsVisible })
             .ToList();
 
-        _settingsStore.TrySave(_settings);
+        SaveSettings();
 
         OnPropertyChanged(nameof(VisibleCardCount));
         OnPropertyChanged(nameof(CardsEmptyVisibility));

@@ -23,6 +23,9 @@ Check, in this order:
 
 ## 2. Build and sign the MSIX
 
+Public Windows releases are unsigned while the SignPath Foundation application is pending; see
+[`CODE_SIGNING.md`](CODE_SIGNING.md). The local MSIX build below uses a certificate you hold.
+
 ```powershell
 .\scripts\package-msix.ps1
 ```

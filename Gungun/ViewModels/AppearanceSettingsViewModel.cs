@@ -285,24 +285,6 @@ public sealed class AppearanceSettingsViewModel : ObservableObject
         }
     }
 
-    /// <summary>notch, windowed or floating.</summary>
-    public string WindowMode
-    {
-        get => _settings.WindowMode;
-        set
-        {
-            var next = AppearanceIds.NormalizeWindowMode(value);
-            if (string.Equals(_settings.WindowMode, next, StringComparison.Ordinal))
-            {
-                return;
-            }
-
-            _settings.WindowMode = next;
-            _save();
-            OnPropertyChanged(nameof(WindowMode));
-        }
-    }
-
     public AppThemeMode CurrentTheme
     {
         get => _settings.AppTheme switch

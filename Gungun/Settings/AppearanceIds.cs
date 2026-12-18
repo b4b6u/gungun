@@ -57,17 +57,6 @@ public static class AppearanceIds
             ? id.ToLowerInvariant()
             : PillOnHover;
 
-    /// <summary>The notch shape, kept as an id so the window can be told apart from its behaviour.</summary>
-    public const string Notch = "notch";
-
-    public const string Windowed = "windowed";
-
-    public const string Floating = "floating";
-
-    public const string DefaultWindowMode = Notch;
-
-    public static readonly string[] WindowModes = { Notch, Windowed, Floating };
-
     public static bool IsCustomAccent(string? id) =>
         string.Equals(id, Custom, StringComparison.OrdinalIgnoreCase);
 
@@ -98,9 +87,4 @@ public static class AppearanceIds
         id is not null && Array.Exists(Styles, known => string.Equals(known, id, StringComparison.OrdinalIgnoreCase))
             ? id.ToLowerInvariant()
             : DefaultStyle;
-
-    public static string NormalizeWindowMode(string? id) =>
-        id is not null && Array.Exists(WindowModes, known => string.Equals(known, id, StringComparison.OrdinalIgnoreCase))
-            ? id.ToLowerInvariant()
-            : DefaultWindowMode;
 }

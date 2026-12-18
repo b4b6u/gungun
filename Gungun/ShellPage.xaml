@@ -21,32 +21,9 @@
             VerticalScrollMode="Enabled">
             <StackPanel Spacing="12" Padding="0,0,14,24">
 
-                <!-- ===== Window and finish ===== -->
+                <!-- ===== Finish ===== -->
                 <Border Style="{ThemeResource SettingsCard}">
                     <StackPanel Spacing="14">
-                        <Grid ColumnSpacing="12">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="*" />
-                                <ColumnDefinition Width="220" />
-                            </Grid.ColumnDefinitions>
-                            <StackPanel Spacing="2" VerticalAlignment="Center">
-                                <TextBlock Style="{ThemeResource SettingsCardTitleText}" loc:Loc.Text="shellpage.window-mode" />
-                                <TextBlock Style="{StaticResource SettingsHintText}" loc:Loc.Text="shellpage.where-the-notch-sits-on-your-screen" />
-                            </StackPanel>
-                            <ComboBox
-                                x:Name="WindowModeBox"
-                                Grid.Column="1"
-                                HorizontalAlignment="Stretch"
-                                loc:Loc.Name="shellpage.window-mode"
-                                SelectionChanged="OnWindowModeChanged">
-                                <ComboBoxItem loc:Loc.Content="shellpage.top-anchored-notch" Tag="notch" />
-                                <ComboBoxItem loc:Loc.Content="shellpage.windowed-soon" IsEnabled="False" Tag="windowed" />
-                                <ComboBoxItem loc:Loc.Content="shellpage.floating-soon" IsEnabled="False" Tag="floating" />
-                            </ComboBox>
-                        </Grid>
-
-                        <Rectangle Height="1" Fill="{ThemeResource SettingsDividerBrush}" />
-
                         <Grid ColumnSpacing="12">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="*" />

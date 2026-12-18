@@ -1,0 +1,31 @@
+# yaml-language-server: $schema=https://aka.ms/winget-manifest.defaultLocale.1.6.0.schema.json
+
+PackageIdentifier: b4b6u.Gungun
+PackageVersion: 1.0.1
+PackageLocale: en-US
+Publisher: b4b6u
+PublisherUrl: https://github.com/b4b6u
+PublisherSupportUrl: https://github.com/b4b6u/gungun/issues
+Author: b4b6u
+PackageName: Gungun
+PackageUrl: https://github.com/b4b6u/gungun
+License: MIT
+LicenseUrl: https://github.com/b4b6u/gungun/blob/main/LICENSE
+Copyright: Copyright (c) b4b6u
+ShortDescription: A top-edge Windows productivity overlay with tasks, a focus timer, a notepad and today's calendar.
+Description: Gungun lives at the top edge of the screen and stays out of the way until you need it. Press Alt + N or hover the top-centre notch to open tasks, a deadline-based focus timer, a self-saving notepad and today's calendar. It keeps everything in a local encrypted SQLite file, needs no account, and collects no telemetry.
+Moniker: gungun
+Tags:
+- productivity
+- tasks
+- todo
+- focus
+- timer
+- notepad
+- calendar
+- overlay
+- winui
+- windows
+ReleaseNotesUrl: https://github.com/b4b6u/gungun/releases/tag/v1.0.1
+ManifestType: defaultLocale
+ManifestVersion: 1.6.0

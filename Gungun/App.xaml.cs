@@ -59,10 +59,20 @@ public partial class App : Application
 
         try
         {
+            // A backup written before the updater started must come back before anything opens
+            // the database or reads the settings: if the update failed, damaged a file or was
+            // interrupted, this launch starts from the workspace the user had before it.
+            if (!AppData.IsDemo)
+            {
+                Gungun.Services.Backup.PreUpdateBackup.RecoverIfNeeded(AppData.Root);
+            }
+
             // The typeface is part of style parsing, so it is chosen before the first window
             // exists; every other appearance setting is applied once the window is built.
             var startup = new SettingsStore().Load();
             var showOnboarding = false;
+            var runningVersion = UpdateService.Shared.CurrentVersion;
+            string? updatedFrom = null;
             AppearanceService.ApplyStartupFont(startup);
 
             // The language is settled before the window is built too, so the first frame is already
@@ -88,6 +98,19 @@ public partial class App : Application
                 // before the window exists for the same reason the demo is: rows arriving while the
                 // shell binds its list are a crash, and first launch is the worst place to test that.
                 showOnboarding = SeedFirstRunWorkspace(startup);
+
+                // Remember which build runs on this profile. A clean settings file has no record
+                // yet, so an existing profile is not told it updated when the record is new. A
+                // later launch whose running build is newer shows the short "What's new" note.
+                updatedFrom = UpdateNotice.PreviousVersion(startup.LastRunVersion, runningVersion);
+                if (!string.Equals(startup.LastRunVersion, runningVersion, StringComparison.Ordinal))
+                {
+                    startup.LastRunVersion = runningVersion;
+                    if (!new SettingsStore().TrySave(startup))
+                    {
+                        AppLogger.Log("The running version could not be recorded in settings.json.");
+                    }
+                }
             }
 
                         _window = new MainWindow();
@@ -109,6 +132,10 @@ public partial class App : Application
             if (showOnboarding)
             {
                 _window.ShowOnboarding();
+            }
+            else if (updatedFrom is not null)
+            {
+                _window.ShowWhatsNew(updatedFrom, runningVersion);
             }
             else if (_window.ViewModel.Settings.PillAlways && _window.ViewModel.Settings.ShowPill)
             {

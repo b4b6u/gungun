@@ -6,8 +6,15 @@ All notable changes to Gungun are documented in this file.
 
 ### Changed
 - **Update checksum required:** the updater now refuses a release that has no SHA-256 sidecar, logs the reason, and shows it in Settings. It no longer installs an update it cannot verify.
+- **Cloud Sync conflicts wait for you:** shared-folder sync now compares each row with the last synced copy instead of trusting device clocks. When both devices changed the same item, the local copy stays and Settings › Cloud Sync shows a conflict list with **Keep this PC** and **Use other device**. The shared snapshot is not overwritten until the conflict is resolved.
+- **Cloud Sync carries app preferences:** theme, accent, card layout, focus length, sounds, language and the other synced preferences now travel with the encrypted snapshot.
+- **Exit backup feedback:** turning on automatic backup on exit without a backup folder or remembered passphrase now warns in Settings. A backup that cannot run on exit is shown on the next launch and as a Windows notification.
+- **Windows releases are unsigned for now:** the SignPath Foundation application is still pending, so current Windows files are not code-signed. See `docs/CODE_SIGNING.md`.
 
 ### Added
+- **Focus timer presets and custom durations:** the timer's Set time menu now keeps the 15, 25, 45 and 50 minute presets plus a Custom option. A chosen length is remembered as the default and restored on the next launch; custom values must be a whole number from 1 to 180, and the dialog keeps open with a hint when the value is invalid.
+- **Crash recovery with a pre-update backup:** before the updater starts the installer, Gungun copies the database, its key and the settings into a backup folder. The next launch restores that copy before opening the database and then removes it, so an update that fails, crashes or leaves a damaged file starts from the data you had before the update.
+- **What's new after an update:** the first launch after an update shows a short "What's new" note with the version it came from and a button that opens the release notes. It shows once per update, and existing profiles on this build get no note.
 - **Insights export:** the Insights tab now has an Export menu that saves the last seven days as CSV (one row per day) or JSON (summary plus the daily rows), through a normal Windows save picker.
 - **First-run onboarding tour:** a small five-step welcome window for brand-new profiles (workspace, tasks, Focus timer and Notepad, Events and settings, privacy), with Back, Next, Skip and a progress line. Closing it marks the tour done and leaves the folded pill on screen; existing profiles and upgrades are not shown it.
 - **Portable build:** a version-less `Gungun-Portable.zip` alias (with SHA-256 sidecar) published beside the installer, linked from the download page. Unzip and run `Gungun.exe` — no installer, no shortcuts; data stays in `%LOCALAPPDATA%\Gungun`.

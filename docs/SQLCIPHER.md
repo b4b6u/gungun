@@ -55,6 +55,34 @@ The app itself proves the positive case on every launch: `PRAGMA integrity_check
 encrypted file, and the workspace loads the same rows it did before the upgrade, so the migration is
 verified by the data being there.
 
+## Encrypted backup into a synced folder
+
+Settings › Cloud Sync writes one file, `gungun-backup.gcbackup`, into a folder the user picks (the
+detected OneDrive or Google Drive folder, or any folder). Gungun never uploads anything; the user's
+own sync client moves the file. The local DPAPI key is never included: the snapshot is re-encrypted
+with a key derived from the user's passphrase (PBKDF2-HMAC-SHA256, random salt, 210,000 iterations),
+and the SQLCipher support already in the app does the export (`Gungun/Services/Backup/CloudBackup.cs`).
+
+File layout: `GUNGBK1\n`, 4-byte little-endian iteration count, 16-byte salt, then the SQLCipher
+database. Restore reads the passphrase, checks the copy opens and passes `PRAGMA quick_check`, then
+re-encrypts it with the local machine key and swaps it in place; the previous database is kept as
+`gungun.db.before-restore`. Gungun closes after a restore so the next launch opens the restored file.
+
+Settings › Cloud Sync › Sync now is the shared-folder step. If the shared snapshot exists it is
+decrypted, its rows are merged into the local database in one transaction, and the merged database
+is written back to the folder (otherwise the click is a first backup). The merge covers tasks,
+categories, focus sessions, journal entries, notes, card layouts and the synced app preferences
+row in `Preferences`. Every write in `WorkspaceRepository` stamps a row in the `SyncLog` table,
+and deletes leave tombstones there; the log travels inside the encrypted snapshot.
+
+Conflicts do not use device clocks. After each successful snapshot write, `SyncBase` records a
+hash of every synced row as it was last shared. On the next sync, a row changed on only one side
+is taken from that side. A row changed on both sides is left as the local copy and recorded in
+`SyncConflicts`; the snapshot is not written while a conflict is open, so the other device's copy
+is not overwritten. Settings › Cloud Sync lists each conflict with **Keep this PC** and **Use other
+device**. Resolving a conflict updates `SyncBase` and `SyncLog`, and the next Sync now shares the
+chosen copy. Only columns present in both files are copied, so older snapshots still merge.
+
 ## Operational consequences
 
 - **Key loss is data loss.** No escrow, no recovery code. Restoring `db.key` from a backup is the

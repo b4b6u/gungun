@@ -1,6 +1,9 @@
+using System.Data;
+using System.Text.Json;
 using Gungun.Services;
 using Gungun.Data.Entities;
 using Gungun.Services.Layout;
+using Gungun.Settings;
 using Microsoft.EntityFrameworkCore;
 
 namespace Gungun.Data;
@@ -190,6 +193,13 @@ internal sealed class WorkspaceRepository
                 "UpdatedAt TEXT NOT NULL)",
                 cancellationToken).ConfigureAwait(false);
 
+            // Change log for shared-folder sync: one row per changed entity with a UTC tick stamp,
+            // plus a tombstone for deletes so a deleted row cannot come back from another device.
+            await db.Database.ExecuteSqlRawAsync(SyncLog.CreateTableSql, cancellationToken).ConfigureAwait(false);
+            await db.Database.ExecuteSqlRawAsync(SyncLog.CreatePreferencesTableSql, cancellationToken).ConfigureAwait(false);
+            await db.Database.ExecuteSqlRawAsync(SyncLog.CreateSyncBaseTableSql, cancellationToken).ConfigureAwait(false);
+            await db.Database.ExecuteSqlRawAsync(SyncLog.CreateSyncConflictsTableSql, cancellationToken).ConfigureAwait(false);
+
             var noteExists = await db.Notes
                 .AnyAsync(n => n.Id == EphemeralNote.SingletonId, cancellationToken)
                 .ConfigureAwait(false);
@@ -249,6 +259,8 @@ internal sealed class WorkspaceRepository
             }
 
             await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+            await TouchAsync(db, SyncLog.Journal, day.ToLowerInvariant(), deleted: false, cancellationToken)
+                .ConfigureAwait(false);
         }
         catch (Exception ex)
         {
@@ -281,6 +293,8 @@ internal sealed class WorkspaceRepository
             await using var db = new GungunDbContext(_options);
             db.Tasks.Add(task);
             await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+            await TouchAsync(db, SyncLog.Task, LogKey(task.Id), deleted: false, cancellationToken)
+                .ConfigureAwait(false);
         }
         catch (Exception ex)
         {
@@ -295,6 +309,8 @@ internal sealed class WorkspaceRepository
             await using var db = new GungunDbContext(_options);
             db.Tasks.Update(task);
             await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+            await TouchAsync(db, SyncLog.Task, LogKey(task.Id), deleted: false, cancellationToken)
+                .ConfigureAwait(false);
         }
         catch (Exception ex)
         {
@@ -318,6 +334,8 @@ internal sealed class WorkspaceRepository
 
             db.Tasks.Remove(existing);
             await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+            await TouchAsync(db, SyncLog.Task, LogKey(id), deleted: true, cancellationToken)
+                .ConfigureAwait(false);
         }
         catch (Exception ex)
         {
@@ -349,6 +367,8 @@ internal sealed class WorkspaceRepository
             existing.IsCompleted = isCompleted;
             existing.CompletedAt = isCompleted ? DateTime.Now : null;
             await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+            await TouchAsync(db, SyncLog.Task, LogKey(id), deleted: false, cancellationToken)
+                .ConfigureAwait(false);
         }
         catch (Exception ex)
         {
@@ -370,13 +390,16 @@ internal sealed class WorkspaceRepository
         try
         {
             await using var db = new GungunDbContext(_options);
-            db.FocusSessions.Add(new FocusSession
+            var session = new FocusSession
             {
                 DurationMinutes = durationMinutes,
                 CompletedAt = completedAt,
-            });
+            };
+            db.FocusSessions.Add(session);
 
             await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+            await TouchAsync(db, SyncLog.Focus, LogKey(session.Id), deleted: false, cancellationToken)
+                .ConfigureAwait(false);
         }
         catch (Exception ex)
         {
@@ -453,6 +476,8 @@ internal sealed class WorkspaceRepository
             await using var db = new GungunDbContext(_options);
             db.Categories.Add(category);
             await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+            await TouchAsync(db, SyncLog.Category, LogKey(category.Id), deleted: false, cancellationToken)
+                .ConfigureAwait(false);
         }
         catch (Exception ex)
         {
@@ -467,6 +492,8 @@ internal sealed class WorkspaceRepository
             await using var db = new GungunDbContext(_options);
             db.Categories.Update(category);
             await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+            await TouchAsync(db, SyncLog.Category, LogKey(category.Id), deleted: false, cancellationToken)
+                .ConfigureAwait(false);
         }
         catch (Exception ex)
         {
@@ -500,6 +527,17 @@ internal sealed class WorkspaceRepository
             }
 
             await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+            foreach (var task in filed)
+            {
+                await TouchAsync(db, SyncLog.Task, LogKey(task.Id), deleted: false, cancellationToken)
+                    .ConfigureAwait(false);
+            }
+
+            if (category is not null)
+            {
+                await TouchAsync(db, SyncLog.Category, LogKey(id), deleted: true, cancellationToken)
+                    .ConfigureAwait(false);
+            }
         }
         catch (Exception ex)
         {
@@ -520,6 +558,8 @@ internal sealed class WorkspaceRepository
 
             task.Priority = priority;
             await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+            await TouchAsync(db, SyncLog.Task, LogKey(taskId), deleted: false, cancellationToken)
+                .ConfigureAwait(false);
         }
         catch (Exception ex)
         {
@@ -540,6 +580,8 @@ internal sealed class WorkspaceRepository
 
             task.CategoryId = categoryId;
             await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+            await TouchAsync(db, SyncLog.Task, LogKey(taskId), deleted: false, cancellationToken)
+                .ConfigureAwait(false);
         }
         catch (Exception ex)
         {
@@ -612,6 +654,8 @@ internal sealed class WorkspaceRepository
             }
 
             await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+            await TouchAsync(db, SyncLog.Layout, key.ToLowerInvariant(), deleted: false, cancellationToken)
+                .ConfigureAwait(false);
         }
         catch (Exception ex)
         {
@@ -645,12 +689,32 @@ internal sealed class WorkspaceRepository
             }
 
             await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+            await TouchAsync(db, SyncLog.Layout, key.ToLowerInvariant(), deleted: false, cancellationToken)
+                .ConfigureAwait(false);
         }
         catch (Exception ex)
         {
             throw new WorkspaceDataException("The card size could not be saved.", ex);
         }
     }
+
+    private static string LogKey(Guid id) => id.ToString("D").ToLowerInvariant();
+
+    /// <summary>Stamps a row's change in the shared-folder sync log, in UTC ticks.</summary>
+    private static async Task TouchAsync(
+        GungunDbContext db,
+        string entity,
+        string entityId,
+        bool deleted,
+        CancellationToken cancellationToken) =>
+        await db.Database.ExecuteSqlInterpolatedAsync(
+            $"INSERT INTO SyncLog (Entity, EntityId, UpdatedAt, Deleted) VALUES ({entity}, {entityId}, {DateTime.UtcNow.Ticks}, {(deleted ? 1 : 0)}) ON CONFLICT(Entity, EntityId) DO UPDATE SET UpdatedAt = excluded.UpdatedAt, Deleted = excluded.Deleted;",
+            cancellationToken).ConfigureAwait(false);
+
+    /// <summary>The blocking twin for the exit-time note save.</summary>
+    private static void TouchBlocking(GungunDbContext db, string entity, string entityId) =>
+        db.Database.ExecuteSqlInterpolated(
+            $"INSERT INTO SyncLog (Entity, EntityId, UpdatedAt, Deleted) VALUES ({entity}, {entityId}, {DateTime.UtcNow.Ticks}, 0) ON CONFLICT(Entity, EntityId) DO UPDATE SET UpdatedAt = excluded.UpdatedAt, Deleted = excluded.Deleted;");
 
     private static Task<bool> TaskColumnExistsAsync(
         GungunDbContext db,
@@ -728,6 +792,8 @@ internal sealed class WorkspaceRepository
             }
 
             await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+            await TouchAsync(db, SyncLog.Note, LogKey(EphemeralNote.SingletonId), deleted: false, cancellationToken)
+                .ConfigureAwait(false);
         }
         catch (Exception ex)
         {
@@ -764,11 +830,66 @@ internal sealed class WorkspaceRepository
             }
 
             db.SaveChanges();
+            TouchBlocking(db, SyncLog.Note, LogKey(EphemeralNote.SingletonId));
         }
         catch (Exception ex)
         {
             throw new WorkspaceDataException("The note could not be saved.", ex);
         }
+    }
+
+    /// <summary>
+    /// Writes the synced preference subset into the database so shared-folder sync can carry it.
+    /// The row is stamped in SyncLog like any other synced entity. Failures are logged: a
+    /// preference that cannot be written for sync must not stop the settings file from saving.
+    /// </summary>
+    internal void SavePreferencesBlocking(WorkspaceSettings settings)
+    {
+        try
+        {
+            using var db = new GungunDbContext(_options);
+            db.Database.ExecuteSqlRaw(SyncLog.CreatePreferencesTableSql);
+            var json = JsonSerializer.Serialize(settings.CreateSyncedPreferences());
+            var updated = settings.PreferencesUpdatedAt > 0
+                ? settings.PreferencesUpdatedAt
+                : DateTime.UtcNow.Ticks;
+            db.Database.ExecuteSqlInterpolated(
+                $"INSERT INTO Preferences (Id, Json, UpdatedAt) VALUES ('workspace', {json}, {updated}) ON CONFLICT(Id) DO UPDATE SET Json = excluded.Json, UpdatedAt = excluded.UpdatedAt;");
+            TouchBlocking(db, SyncLog.Preference, "workspace");
+        }
+        catch (Exception ex)
+        {
+            AppLogger.Log("Preferences could not be saved for sync", ex);
+        }
+    }
+
+    /// <summary>Reads the synced preference row, or null when none has been written yet.</summary>
+    internal async Task<(string Json, long UpdatedAt)?> LoadPreferencesAsync(CancellationToken cancellationToken = default)
+    {
+        try
+        {
+            await using var db = new GungunDbContext(_options);
+            await db.Database.ExecuteSqlRawAsync(SyncLog.CreatePreferencesTableSql, cancellationToken).ConfigureAwait(false);
+            var connection = db.Database.GetDbConnection();
+            if (connection.State != ConnectionState.Open)
+            {
+                await connection.OpenAsync(cancellationToken).ConfigureAwait(false);
+            }
+
+            await using var command = connection.CreateCommand();
+            command.CommandText = "SELECT Json, UpdatedAt FROM Preferences WHERE Id = 'workspace';";
+            await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+            if (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+            {
+                return (reader.GetString(0), reader.GetInt64(1));
+            }
+        }
+        catch (Exception ex)
+        {
+            AppLogger.Log("Preferences could not be loaded for sync", ex);
+        }
+
+        return null;
     }
 
     /// <summary>

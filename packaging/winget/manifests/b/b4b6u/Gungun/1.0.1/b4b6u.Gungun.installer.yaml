@@ -1,0 +1,25 @@
+# yaml-language-server: $schema=https://aka.ms/winget-manifest.installer.1.6.0.schema.json
+
+PackageIdentifier: b4b6u.Gungun
+PackageVersion: 1.0.1
+InstallerType: nullsoft
+InstallerLocale: en-US
+Scope: user
+InstallModes:
+- interactive
+- silent
+- silentWithProgress
+UpgradeBehavior: install
+Installers:
+- Architecture: x64
+  InstallerUrl: https://github.com/b4b6u/gungun/releases/download/v1.0.1/Gungun-Setup-1.0.1.exe
+  InstallerSha256: FFB0CAD529E74E1D498A3781E024F037F7EA06CF24100FB1D49E466068EB550E
+  InstallerSwitches:
+    Silent: /S
+    SilentWithProgress: /S
+  AppsAndFeaturesEntries:
+  - DisplayName: Gungun
+    Publisher: Gungun
+    DisplayVersion: 1.0.1
+ManifestType: installer
+ManifestVersion: 1.6.0

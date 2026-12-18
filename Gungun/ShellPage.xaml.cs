@@ -31,7 +31,6 @@ public sealed partial class ShellPage : UserControl
         _settings = workspace.Settings;
 
         _syncing = true;
-        WindowModeBox.SelectedIndex = Math.Max(0, Array.IndexOf(AppearanceIds.WindowModes, _settings.WindowMode));
         AppStyleBox.SelectedIndex = Math.Max(0, Array.IndexOf(AppearanceIds.Styles, _settings.AppStyle));
         PillModeBox.SelectedIndex = Math.Max(0, Array.IndexOf(AppearanceIds.PillModes, Workspace.PillMode));
         _syncing = false;
@@ -83,16 +82,6 @@ public sealed partial class ShellPage : UserControl
         NavPreview.Background = tint;
         GlassPreview.Background = tint;
         PreviewWorkspace.Background = accent;
-    }
-
-    private void OnWindowModeChanged(object sender, SelectionChangedEventArgs e)
-    {
-        if (_syncing || WindowModeBox.SelectedItem is not ComboBoxItem { Tag: string tag })
-        {
-            return;
-        }
-
-        ViewModel.WindowMode = tag;
     }
 
     private void OnAppStyleChanged(object sender, SelectionChangedEventArgs e)
