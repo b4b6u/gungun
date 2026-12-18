@@ -223,9 +223,9 @@ catch (Exception ex)
 }
 
 /// <summary>
-/// Downloads the installer and the release's checksum sidecar into the staging folder. When the
-/// release publishes a hash, a file that does not match it is deleted and the download fails:
-/// an unverified executable is never left where the swap could find it.
+/// Downloads the installer and the release's checksum sidecar into the staging folder. A release
+/// with no checksum sidecar is refused, and a file that does not match its published hash is
+/// deleted: an unverified executable is never left where the swap could find it.
 /// </summary>
 public async Task<UpdateDownloadResult> DownloadAsync(
     UpdateInfo info,
@@ -237,6 +237,12 @@ public async Task<UpdateDownloadResult> DownloadAsync(
         return UpdateDownloadResult.Failed(null, "The release has no installer.");
     }
 
+    if (info.Checksum is null)
+    {
+        AppLogger.Log($"Update {info.Version} was refused: the release has no checksum sidecar, so the download cannot be verified.");
+        return UpdateDownloadResult.Failed(null, "The update was refused because the release has no checksum sidecar.");
+    }
+
 try
 {
     UpdateStaging.Clear();
@@ -245,35 +251,30 @@ try
 
     await DownloadFileAsync(info.Installer.Url, partial, progress, cancellationToken).ConfigureAwait(false);
 
-    if (info.Checksum is { } sidecar)
+    var sidecar = info.Checksum;
+    var sidecarPath = System.IO.Path.Combine(UpdateStaging.Directory, sidecar.Name);
+    await DownloadFileAsync(sidecar.Url, sidecarPath, null, cancellationToken).ConfigureAwait(false);
+
+    var text = await File.ReadAllTextAsync(sidecarPath, cancellationToken).ConfigureAwait(false);
+
+    // A SHASUMS file lists every asset, so the line that matters is the one naming the
+    // installer; a bare digest file has only one line and names nothing.
+    var expected = UpdateChecksum.ParseFor(text, info.Installer.Name) ?? UpdateChecksum.Parse(text);
+
+    progress?.Report(0.98);
+    var actual = await UpdateChecksum.HashFileAsync(partial, cancellationToken).ConfigureAwait(false);
+    if (expected is null || !string.Equals(expected, actual, StringComparison.OrdinalIgnoreCase))
     {
-        var sidecarPath = System.IO.Path.Combine(UpdateStaging.Directory, sidecar.Name);
-        await DownloadFileAsync(sidecar.Url, sidecarPath, null, cancellationToken).ConfigureAwait(false);
-
-        var text = await File.ReadAllTextAsync(sidecarPath, cancellationToken).ConfigureAwait(false);
-
-        // A SHASUMS file lists every asset, so the line that matters is the one naming the
-        // installer; a bare digest file has only one line and names nothing.
-        var expected = UpdateChecksum.ParseFor(text, info.Installer.Name) ?? UpdateChecksum.Parse(text);
-
-        progress?.Report(0.98);
-        var actual = await UpdateChecksum.HashFileAsync(partial, cancellationToken).ConfigureAwait(false);
-        if (expected is null || !string.Equals(expected, actual, StringComparison.OrdinalIgnoreCase))
-        {
-            TryDelete(partial);
-            AppLogger.Log($"Update {info.Version} was deleted: the download's SHA-256 did not match the published one.");
-            return UpdateDownloadResult.Failed(null, "The download did not match its published checksum.");
-        }
+        TryDelete(partial);
+        TryDelete(sidecarPath);
+        AppLogger.Log($"Update {info.Version} was deleted: the download's SHA-256 did not match the published one.");
+        return UpdateDownloadResult.Failed(null, "The download did not match its published checksum.");
+    }
 
     TryDelete(sidecarPath);
     AppLogger.Log($"Update {info.Version} verified against its published SHA-256.");
-}
-else
-{
-    AppLogger.Log($"Update {info.Version} carries no checksum sidecar; the download is unverified.");
-}
 
-File.Move(partial, target, overwrite: true);
+    File.Move(partial, target, overwrite: true);
 progress?.Report(1.0);
 
 return new UpdateDownloadResult(true, target, null);

@@ -242,6 +242,21 @@ public sealed class UpdateServiceTests
     }
 
     [Fact]
+    public async Task AReleaseWithoutAChecksumSidecarIsRefused()
+    {
+        var payload = Encoding.UTF8.GetBytes("installer bytes");
+        var info = UpdateInfo.Parse(Release("v1.9.0"), out _)!;
+        var service = Service(payload, Array.Empty<byte>());
+
+        var result = await service.DownloadAsync(info);
+
+        Assert.False(result.Success);
+        Assert.Contains("checksum", result.Reason, StringComparison.OrdinalIgnoreCase);
+        Assert.False(File.Exists(UpdateStaging.InstallerPath));
+        Assert.False(File.Exists(UpdateStaging.PartialPath));
+    }
+
+    [Fact]
     public async Task ADownloadThatFailsItsChecksumIsDeleted()
     {
         var payload = Encoding.UTF8.GetBytes("installer bytes");

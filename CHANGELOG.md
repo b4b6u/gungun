@@ -4,6 +4,9 @@ All notable changes to Gungun are documented in this file.
 
 ## [Unreleased]
 
+### Changed
+- **Update checksum required:** the updater now refuses a release that has no SHA-256 sidecar, logs the reason, and shows it in Settings. It no longer installs an update it cannot verify.
+
 ### Added
 - **Insights export:** the Insights tab now has an Export menu that saves the last seven days as CSV (one row per day) or JSON (summary plus the daily rows), through a normal Windows save picker.
 - **First-run onboarding tour:** a small five-step welcome window for brand-new profiles (workspace, tasks, Focus timer and Notepad, Events and settings, privacy), with Back, Next, Skip and a progress line. Closing it marks the tour done and leaves the folded pill on screen; existing profiles and upgrades are not shown it.
