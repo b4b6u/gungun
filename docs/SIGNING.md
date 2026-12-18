@@ -182,3 +182,52 @@ Create them under **Settings → Secrets and variables → Actions → New repos
 Never commit the `.pfx`; `.gitignore` covers `*.pfx`, `*.cer` and `*.pvk`. The workflow deletes the
 decoded copy from the runner in an `if: always()` step, so a failed or cancelled run leaves no key
 behind.
+
+## 6. Free signing via SignPath Foundation (recommended for the public build)
+
+SignPath Foundation (https://signpath.org) provides free Authenticode signing for open-source
+projects. Gungun is MIT-licensed, already released, and has no proprietary components, so it
+qualifies. The certificate is issued to SignPath Foundation, which vouches that the binary was
+built from this repository.
+
+### Apply
+
+1. Open https://signpath.org/apply and submit the project:
+   - Repository: https://github.com/b4b6u/gungun
+   - License: MIT (LICENSE)
+   - Release URL: https://github.com/b4b6u/gungun/releases
+   - Code signing policy: https://github.com/b4b6u/gungun/blob/main/docs/CODE_SIGNING.md
+   - Description: Gungun, a Windows top-edge productivity overlay.
+2. Wait for approval (days to weeks). Reviewer follow-ups arrive by email.
+3. Accept the organization invitation, enable MFA on SignPath, and confirm the CI user email.
+
+### Configure (after approval)
+
+1. Trusted build system: add the predefined GitHub.com trusted build system to the org.
+2. Project: slug `gungun`, repository URL https://github.com/b4b6u/gungun.
+3. Artifact configuration: import `.signpath/artifact-configurations/default.xml` as `default`.
+4. Signing policies:
+   - `test-signing`: test certificate, auto-approve, for debugging only.
+   - `release-signing`: foundation certificate, manual approval by the maintainer, restricted to
+     `main` and `v*` tags. Never auto-approve production signing.
+5. CI user: submitter role only. Store its API token as the `SIGNPATH_API_TOKEN` secret.
+6. Repository variables: `SIGNPATH_ORG_ID`, `SIGNPATH_PROJECT_SLUG` (`gungun`),
+   `SIGNPATH_POLICY_SLUG` (`release-signing`).
+
+### Release
+
+Run the workflow by hand:
+
+    gh workflow run release-signpath.yml -f tag=v1.0.1
+
+It builds the installer unsigned, uploads it as a GitHub artifact, submits it to SignPath, waits for
+approval, downloads the signed file, writes SHA-256 sidecars, and attaches the signed installer to
+the release. The maintainer approves the signing request in the SignPath UI before the workflow
+completes.
+
+### Notes
+
+- The existing `release-msix.yml` workflow (self-signed certificate from a PFX secret) stays
+  available for the legacy MSIX. The NSIS installer is the artifact the site serves.
+- Until the first signed release ships, the download-steps page correctly says "Unknown publisher".
+  Update that copy once a signed release is published.

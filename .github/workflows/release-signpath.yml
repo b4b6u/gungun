@@ -1,0 +1,157 @@
+name: release-signpath
+
+# Free Authenticode signing of Gungun-Setup.exe through SignPath Foundation
+# (https://signpath.org). Runs only on manual dispatch; the org id, project slug
+# and signing policy come from repository variables/secrets that exist only after
+# the SignPath application is approved. Until then this workflow is inert.
+#
+# Required secrets:
+#   SIGNPATH_API_TOKEN     CI user token with the submitter role
+# Required variables:
+#   SIGNPATH_ORG_ID        SignPath organization id
+#   SIGNPATH_PROJECT_SLUG  SignPath project slug (e.g. gungun)
+#   SIGNPATH_POLICY_SLUG   Signing policy slug (e.g. release-signing)
+
+"on":
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release tag to build and sign (e.g. v1.0.1). Must match the project version.'
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+concurrency:
+  group: signpath-${{ inputs.tag }}
+  cancel-in-progress: false
+
+jobs:
+  build-and-sign:
+    name: Build, sign via SignPath and publish the installer
+    runs-on: windows-latest
+    env:
+      DOTNET_VERSION: 8.0.x
+      RELEASE_TAG: ${{ inputs.tag }}
+
+    steps:
+      - name: Check out the requested tag
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.tag }}
+
+      - name: Read and cross-check the version
+        id: v
+        shell: pwsh
+        run: |
+          [xml]$project = Get-Content 'Gungun/Gungun.csproj'
+          $version = $project.Project.PropertyGroup.Version |
+            Where-Object { $_ } | Select-Object -First 1
+          if (-not $version) { throw 'Gungun/Gungun.csproj has no <Version>.' }
+          if ($version -notmatch '^\d+\.\d+\.\d+$') {
+            throw "Version '$version' must look like MAJOR.MINOR.PATCH."
+          }
+          if ($env:RELEASE_TAG -ne "v$version") {
+            throw "Input tag '$env:RELEASE_TAG' does not match the project version v$version."
+          }
+          "version=$version" >> $env:GITHUB_OUTPUT
+          Write-Host "Releasing Gungun $version"
+
+      - name: Set up .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: ${{ env.DOTNET_VERSION }}
+
+      - name: Fetch portable NSIS
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path build | Out-Null
+          $url = 'https://downloads.sourceforge.net/project/nsis/NSIS%203/3.11/nsis-3.11.zip'
+          curl.exe -sSL --retry 3 --retry-delay 2 --fail -o 'build/nsis.zip' $url
+          if ($LASTEXITCODE -ne 0) { throw "Downloading NSIS failed with exit code $LASTEXITCODE" }
+          $bytes = [IO.File]::ReadAllBytes('build/nsis.zip')
+          if ($bytes.Length -lt 1000000 -or $bytes[0] -ne 0x50 -or $bytes[1] -ne 0x4B) {
+            throw "build/nsis.zip is not a zip."
+          }
+          Add-Type -AssemblyName System.IO.Compression.FileSystem
+          [IO.Compression.ZipFile]::ExtractToDirectory((Resolve-Path 'build/nsis.zip').Path, (Resolve-Path 'build').Path, $true)
+          if (-not (Test-Path 'build/nsis-3.11/makensis.exe')) { throw 'makensis.exe missing.' }
+
+      - name: Build the unsigned installer
+        shell: pwsh
+        run: |
+          ./scripts/package-installer.ps1 -MakensisPath 'build/nsis-3.11/makensis.exe' -SkipZip
+          if ($LASTEXITCODE -ne 0) { throw "package-installer.ps1 failed with $LASTEXITCODE" }
+          $setup = "dist/Gungun-Setup-${{ steps.v.outputs.version }}.exe"
+          if (-not (Test-Path $setup)) { throw "Expected $setup to exist" }
+          Copy-Item $setup 'dist/Gungun-Setup.exe' -Force
+
+      - name: Stage the unsigned artifact for SignPath
+        shell: pwsh
+        run: |
+          # SignPath sees a GitHub artifact (always a zip). Name the entry
+          # Gungun-Setup.exe so it matches .signpath/artifact-configurations/default.xml.
+          New-Item -ItemType Directory -Force -Path 'signpath-in' | Out-Null
+          Copy-Item 'dist/Gungun-Setup.exe' 'signpath-in/Gungun-Setup.exe' -Force
+          Compress-Archive -Path 'signpath-in/Gungun-Setup.exe' -DestinationPath 'unsigned.zip' -Force
+
+      - name: Upload unsigned artifact to GitHub
+        id: upload-unsigned
+        uses: actions/upload-artifact@v4
+        with:
+          name: unsigned-installer
+          path: unsigned.zip
+          retention-days: 1
+
+      - name: Submit signing request to SignPath
+        id: sign
+        uses: signpath/github-action-submit-signing-request@v3
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORG_ID }}
+          project-slug: ${{ vars.SIGNPATH_PROJECT_SLUG }}
+          signing-policy-slug: ${{ vars.SIGNPATH_POLICY_SLUG }}
+          artifact-configuration-slug: default
+          github-artifact-id: ${{ steps.upload-unsigned.outputs.artifact-id }}
+          wait-for-completion: true
+          output-artifact-directory: signpath-out
+
+      - name: Collect the signed installer
+        shell: pwsh
+        run: |
+          $signed = Get-ChildItem 'signpath-out' -Recurse -Filter 'Gungun-Setup.exe' | Select-Object -First 1
+          if (-not $signed) { throw 'SignPath did not return a signed Gungun-Setup.exe' }
+          $version = '${{ steps.v.outputs.version }}'
+          Copy-Item $signed.FullName "dist/Gungun-Setup-$version.exe" -Force
+          Copy-Item $signed.FullName 'dist/Gungun-Setup.exe' -Force
+
+          # Verify the signature locally before publishing.
+          $sig = Get-AuthenticodeSignature "dist/Gungun-Setup-$version.exe"
+          if (-not $sig.SignerCertificate) { throw 'Signed file carries no Authenticode signature.' }
+          Write-Host "signed by: $($sig.SignerCertificate.Subject)"
+          Write-Host "status:    $($sig.Status)"
+
+      - name: Write SHA-256 sidecars
+        shell: pwsh
+        run: |
+          $version = '${{ steps.v.outputs.version }}'
+          foreach ($name in @("Gungun-Setup-$version.exe", 'Gungun-Setup.exe')) {
+            $path = "dist/$name"
+            $hash = (Get-FileHash $path -Algorithm SHA256).Hash
+            [IO.File]::WriteAllText("$path.sha256", "$hash  $name`n", [Text.UTF8Encoding]::new($false))
+            Write-Host "$name  $hash"
+          }
+
+      - name: Attach the signed installer to the release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ inputs.tag }}
+          files: |
+            dist/Gungun-Setup-${{ steps.v.outputs.version }}.exe
+            dist/Gungun-Setup-${{ steps.v.outputs.version }}.exe.sha256
+            dist/Gungun-Setup.exe
+            dist/Gungun-Setup.exe.sha256
+
+      - name: Update the website publisher note
+        run: echo "Signed release published. Update web/app/download-steps/page.tsx publisher text if desired."
