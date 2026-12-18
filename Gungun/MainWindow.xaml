@@ -1900,11 +1900,12 @@
                                 IsHitTestVisible="False"
                                 Opacity="0.5" />
 
-                            <!-- Pill toggle on the left, window range on the right -->
+                            <!-- Pill toggle on the left, window range and export on the right -->
                             <Grid Grid.Row="0">
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="Auto" />
                                     <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
                                 </Grid.ColumnDefinitions>
 
                                 <Border
@@ -1932,11 +1933,31 @@
 
                                 <TextBlock
                                     Grid.Column="1"
-                                    Margin="0,0,2,0"
+                                    Margin="0,0,10,0"
                                     HorizontalAlignment="Right"
                                     VerticalAlignment="Center"
                                     Style="{StaticResource CardMetaTextStyle}"
                                     Text="{x:Bind Insights.WeekRangeText, Mode=OneWay}" />
+
+                                <Button
+                                    Grid.Column="2"
+                                    Padding="0"
+                                    VerticalAlignment="Center"
+                                    loc:Loc.Name="insightsview.export"
+                                    Background="Transparent"
+                                    BorderThickness="0"
+                                    loc:Loc.ToolTip="insightsview.export-tooltip">
+                                    <StackPanel Orientation="Horizontal" Spacing="5">
+                                        <FontIcon FontSize="10" Foreground="{StaticResource GungunInkMutedBrush}" Glyph="&#xE896;" />
+                                        <TextBlock Style="{StaticResource CardMetaTextStyle}" loc:Loc.Text="insightsview.export" />
+                                    </StackPanel>
+                                    <Button.Flyout>
+                                        <MenuFlyout Placement="BottomEdgeAlignedRight">
+                                            <MenuFlyoutItem Click="OnExportInsightsClick" Tag="csv" loc:Loc.Text="insightsview.export-csv" />
+                                            <MenuFlyoutItem Click="OnExportInsightsClick" Tag="json" loc:Loc.Text="insightsview.export-json" />
+                                        </MenuFlyout>
+                                    </Button.Flyout>
+                                </Button>
                             </Grid>
 
                             <!--

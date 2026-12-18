@@ -12,6 +12,7 @@ using Gungun.Services.Layout;
 using Gungun.Services.Tasks;
 using Gungun.Services.Dictation;
 using Gungun.Services.Hardware;
+using Gungun.Services.Insights;
 using Gungun.Services.Media;
 using Gungun.Services.Privacy;
 using Gungun.Settings;
@@ -33,6 +34,9 @@ using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Media.Animation;
 using Windows.Graphics;
+using Windows.Storage;
+using Windows.Storage.Pickers;
+using Windows.Storage.Streams;
 using VirtualKey = Windows.System.VirtualKey;
 using Windows.UI;
 using Windows.UI.Core;
@@ -2968,6 +2972,64 @@ public sealed partial class MainWindow : Window, IDisposable
     }
 
     private void OnInsightsTabClick(object sender, RoutedEventArgs e) => SelectTab(ShellTab.Insights);
+
+    /// <summary>
+    /// Writes the Insights window to the file the person picks. The card is refreshed first so the
+    /// file and the chart describe the same seven days. CSV and JSON carry the same daily rows;
+    /// JSON adds the summary the card shows above them.
+    /// </summary>
+    private async void OnExportInsightsClick(object sender, RoutedEventArgs e)
+    {
+        if (sender is not MenuFlyoutItem { Tag: string tag })
+        {
+            return;
+        }
+
+        var csv = string.Equals(tag, "csv", StringComparison.OrdinalIgnoreCase);
+
+        try
+        {
+            await ViewModel.RefreshInsightsAsync();
+        }
+        catch (Exception ex)
+        {
+            AppLogger.Log("Insights refresh before export failed", ex);
+        }
+
+        var report = Insights.CurrentReport;
+        var extension = csv ? ".csv" : ".json";
+
+        try
+        {
+            var picker = new FileSavePicker
+            {
+                SuggestedStartLocation = PickerLocationId.DocumentsLibrary,
+                SuggestedFileName = InsightsExport.SuggestedFileName(report.WindowEnd),
+            };
+            InitializeWithWindow.Initialize(picker, _hwnd);
+            picker.FileTypeChoices.Add(csv ? "CSV" : "JSON", new List<string> { extension });
+
+            var file = await picker.PickSaveFileAsync();
+            if (file is null)
+            {
+                return;
+            }
+
+            var text = csv ? InsightsExport.ToCsv(report) : InsightsExport.ToJson(report);
+            await FileIO.WriteTextAsync(file, text, UnicodeEncoding.Utf8);
+            ViewModel.ShowMessage(Loc.T(
+                "insightsview.export-saved",
+                "Insights exported to {name}",
+                new { name = file.Name }));
+        }
+        catch (Exception ex)
+        {
+            AppLogger.Log("Insights export failed", ex);
+            ViewModel.ReportProblem(Loc.T(
+                "insightsview.export-failed",
+                "Insights could not be exported. Check the folder and try again."));
+        }
+    }
 
     /// <summary>The empty workspace's door into the card list, which lives in Settings now.</summary>
     private void OnOpenCardSettingsClick(object sender, RoutedEventArgs e)

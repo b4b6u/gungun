@@ -8,6 +8,7 @@ using Microsoft.UI.Xaml;
 using Windows.UI;
 using Microsoft.UI.Xaml.Media;
 using Gungun.Localization;
+using Gungun.Services.Insights;
 
 namespace Gungun.ViewModels;
 
@@ -165,6 +166,7 @@ public sealed class InsightsViewModel : ObservableObject
     private bool HasActivity => _completedPeak > 0 || _plannedPeak > 0 || _focusMinutes > 0;
 
     private int _focusMinutes;
+    private InsightsReport? _report;
 
     private bool _chartEmpty = true;
     private double _chartWidth = 48d * WindowDays;
@@ -308,9 +310,23 @@ public sealed class InsightsViewModel : ObservableObject
 
         var focusMinutes = focused.Sum();
         FocusTimeFormatted = FormatMinutes(focusMinutes);
-        ActiveDays = Loc.T("insightsview.active-days", "{active} of {days}", new { active = completed.Where((count, index) => count > 0 || focused[index] > 0).Count(), days = WindowDays });
+        var activeDays = completed.Where((count, index) => count > 0 || focused[index] > 0).Count();
+        ActiveDays = Loc.T("insightsview.active-days", "{active} of {days}", new { active = activeDays, days = WindowDays });
 
         _focusMinutes = focusMinutes;
+        _report = new InsightsReport(
+            DateOnly.FromDateTime(windowStart),
+            DateOnly.FromDateTime(today),
+            TotalTasksCompleted,
+            PreviousTasksCompleted,
+            PlannedTotal,
+            focusMinutes,
+            activeDays,
+            days.Select((day, index) => new InsightsDay(
+                DateOnly.FromDateTime(day),
+                planned[index],
+                completed[index],
+                focused[index])).ToList());
 
         MomentumTitle = BuildMomentumTitle(TotalTasksCompleted, PreviousTasksCompleted);
         MomentumText = BuildMomentumText(TotalTasksCompleted, PreviousTasksCompleted, FocusTimeFormatted, HasActivity);
@@ -396,4 +412,7 @@ public sealed class InsightsViewModel : ObservableObject
 
     /// <summary>True once a refresh has produced data; used to skip redundant work on first open.</summary>
     public bool IsLoaded => _loaded;
+
+    /// <summary>The snapshot behind the card, for the CSV and JSON export. Empty before the first refresh.</summary>
+    internal InsightsReport CurrentReport => _report ?? InsightsReport.Empty(DateOnly.FromDateTime(DateTime.Today));
 }
