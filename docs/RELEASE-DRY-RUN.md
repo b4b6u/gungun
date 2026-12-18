@@ -73,6 +73,11 @@ Get-NetTCPConnection -OwningProcess (Get-Process Gungun).Id -ErrorAction Silentl
 Expect no rows until you link a calendar. After linking, expect the Google or Microsoft endpoints
 only; the app does not call the marketing site, GitHub, or any update feed.
 
+## 6. Update the package managers
+
+After the release is live, update the Winget and Chocolatey packages so users can install from
+them. See [WINGET.md](WINGET.md) and [CHOCOLATEY.md](CHOCOLATEY.md).
+
 ## 5. What to keep out of the repository
 
 - `*.pfx`, `*.cer`, `*.pvk` — already covered by `.gitignore`.
