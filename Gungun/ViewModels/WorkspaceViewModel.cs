@@ -73,6 +73,12 @@ public sealed class WorkspaceViewModel : ObservableObject
 
     public ObservableCollection<TaskRow> Tasks { get; } = new();
 
+    /// <summary>
+    /// The tasks the card is showing right now: the chosen day's open tasks, or its completed
+    /// tasks when the Completed view is open. Rebuilt from <see cref="Tasks"/> after every change.
+    /// </summary>
+    public ObservableCollection<TaskRow> VisibleTasks { get; } = new();
+
     /// <summary>Every category the user has made, oldest first. Free stops at two; Pro does not.</summary>
     public ObservableCollection<Category> Categories { get; } = new();
 
@@ -105,6 +111,8 @@ public sealed class WorkspaceViewModel : ObservableObject
             _selectedDate = value.Date;
             OnPropertyChanged(nameof(SelectedDate));
             OnPropertyChanged(nameof(SelectedDateLabel));
+            OnPropertyChanged(nameof(TaskCardTitle));
+            RefreshTaskSummary();
             SelectedDateChanged?.Invoke(this, EventArgs.Empty);
 
             // Picking a day inside the visible week must not move the week; stepping out of it
@@ -121,6 +129,11 @@ public sealed class WorkspaceViewModel : ObservableObject
     }
 
     public string SelectedDateLabel => DateStripLogic.MonthLabel(_selectedDate);
+
+    /// <summary>Title above the day's tasks: only today calls them today's tasks.</summary>
+    public string TaskCardTitle => _selectedDate.Date == DateTime.Today
+        ? Loc.T("mainwindow.today-s-tasks", "Today's tasks")
+        : Loc.T("mainwindow.tasks", "Tasks");
 
     /// <summary>The Monday of the week the Events card is showing. Never derived from the chosen day.</summary>
     public DateTime CalendarWeekStart => _calendarWeekStart;
@@ -153,6 +166,7 @@ public sealed class WorkspaceViewModel : ObservableObject
     /// </summary>
     public void RefreshCalendarWeek()
     {
+        OnPropertyChanged(nameof(TaskCardTitle));
         if (_followingCalendarWeek && !CalendarWeek.SameWeek(_calendarWeekStart, DateTime.Today))
         {
             SetCalendarWeek(CalendarWeek.Start(DateTime.Today));
@@ -247,13 +261,60 @@ public sealed class WorkspaceViewModel : ObservableObject
     /// <summary>Re-reads the end-of-day wording, which counts down against the clock.</summary>
     public void RefreshWrapPrompt() => RaiseWrapPromptChanged();
 
-    /// <summary>"To do 4" chip in the tasks card.</summary>
-    public string TaskOpenChip =>
-        Loc.T("workspace.to-do", "To do {count}", new { count = Tasks.Count(t => !t.IsCompleted) });
+    /// <summary>True when the tasks card is showing the chosen day's Completed view.</summary>
+    private bool _showingCompleted;
 
-    /// <summary>"Completed 1" chip in the tasks card.</summary>
+    public bool ShowingCompletedTasks => _showingCompleted;
+
+    /// <summary>"To do 4" chip in the tasks card: the chosen day's open tasks.</summary>
+    public string TaskOpenChip =>
+        Loc.T("workspace.to-do", "To do {count}", new { count = Tasks.Count(t => !t.IsCompleted && TaskDay.IsOn(t.Model, _selectedDate)) });
+
+    /// <summary>"Completed 1" chip in the tasks card: the chosen day's finished tasks.</summary>
     public string TaskDoneChip =>
-        Loc.T("workspace.completed-chip", "Completed {count}", new { count = Tasks.Count(t => t.IsCompleted) });
+        Loc.T("workspace.completed-chip", "Completed {count}", new { count = Tasks.Count(t => t.IsCompleted && TaskDay.IsOn(t.Model, _selectedDate)) });
+
+    private static readonly global::Windows.UI.Color ActiveChipFallback = global::Windows.UI.Color.FromArgb(0xFF, 0xFF, 0xFF, 0xFF);
+    private static readonly global::Windows.UI.Color IdleChipFallback = global::Windows.UI.Color.FromArgb(0x00, 0xFF, 0xFF, 0xFF);
+    private static readonly global::Windows.UI.Color IdleChipTextFallback = global::Windows.UI.Color.FromArgb(0xFF, 0xF3, 0xF6, 0xF4);
+
+    public Brush OpenChipBackground => ThemeBrushes.Of(
+        _showingCompleted ? "GungunChipBrush" : "GungunChipActiveBrush",
+        _showingCompleted ? IdleChipFallback : ActiveChipFallback);
+
+    public Brush OpenChipForeground => ThemeBrushes.Of(
+        _showingCompleted ? "GungunInkMutedBrush" : "GungunChipStrongTextBrush",
+        IdleChipTextFallback);
+
+    public Brush DoneChipBackground => ThemeBrushes.Of(
+        _showingCompleted ? "GungunChipActiveBrush" : "GungunChipBrush",
+        _showingCompleted ? ActiveChipFallback : IdleChipFallback);
+
+    public Brush DoneChipForeground => ThemeBrushes.Of(
+        _showingCompleted ? "GungunChipStrongTextBrush" : "GungunInkMutedBrush",
+        IdleChipTextFallback);
+
+    /// <summary>Opens the chosen day's To do list.</summary>
+    public void ShowOpenTasks() => SetTaskPane(completed: false);
+
+    /// <summary>Opens the chosen day's Completed list.</summary>
+    public void ShowCompletedTasks() => SetTaskPane(completed: true);
+
+    private void SetTaskPane(bool completed)
+    {
+        if (_showingCompleted == completed)
+        {
+            return;
+        }
+
+        _showingCompleted = completed;
+        OnPropertyChanged(nameof(ShowingCompletedTasks));
+        OnPropertyChanged(nameof(OpenChipBackground));
+        OnPropertyChanged(nameof(OpenChipForeground));
+        OnPropertyChanged(nameof(DoneChipBackground));
+        OnPropertyChanged(nameof(DoneChipForeground));
+        RefreshTaskSummary();
+    }
 
     /// <summary>Headline of the timer card: whatever the user is working on right now.</summary>
     // ===== End-of-day wrap-up =====
@@ -322,7 +383,7 @@ public sealed class WorkspaceViewModel : ObservableObject
             row.ApplyFocusMinutes(minutes);
             await _repository.UpdateTaskAsync(row.Model);
             row.RefreshDeadline();
-            RefreshCapacity();
+            RefreshTaskSummary();
         }
         catch (WorkspaceDataException ex)
         {
@@ -469,7 +530,7 @@ public sealed class WorkspaceViewModel : ObservableObject
     {
         get
         {
-            var open = Tasks.Where(task => !task.IsCompleted && task.Model.FocusMinutes is > 0).ToList();
+            var open = Tasks.Where(task => !task.IsCompleted && TaskDay.IsOn(task.Model, _selectedDate) && task.Model.FocusMinutes is > 0).ToList();
             if (open.Count == 0)
             {
                 // Short enough to sit in the chip beside "To do 2" without an ellipsis.
@@ -561,16 +622,16 @@ public sealed class WorkspaceViewModel : ObservableObject
     }
 
     public string EmptyTasksText =>
-        Tasks.Count == 0
-            ? Loc.T("workspace.empty-resting", "The hummingbird is resting. Add the next thing that matters.")
-            : Loc.T("workspace.empty-clear", "All clear. The hummingbird is perched.");
+        Tasks.Any(t => !t.IsCompleted && TaskDay.IsOn(t.Model, _selectedDate))
+            ? Loc.T("workspace.empty-clear", "All clear. The hummingbird is perched.")
+            : Loc.T("workspace.empty-resting", "The hummingbird is resting. Add the next thing that matters.");
 
     /// <summary>
-    /// Only shown when there are no rows at all: with completed rows still listed, the message
-    /// used to sit on top of them because the list and the text share the same card area.
+    /// Shown only when the open list has no rows. The Completed view stays quiet when empty: its
+    /// chip already reads "Completed 0".
     /// </summary>
     public Visibility EmptyTasksVisibility =>
-        Tasks.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+        VisibleTasks.Count == 0 && !_showingCompleted ? Visibility.Visible : Visibility.Collapsed;
 
     /// <summary>Whether the agenda is showing the machine's own day, which changes how the hint reads.</summary>
     private bool AgendaIsToday => CalendarWeek.SameDay(_selectedDate, DateTime.Today);
@@ -704,10 +765,21 @@ public sealed class WorkspaceViewModel : ObservableObject
         RaiseCalendarLinkState();
     }
 
-    public Task<TaskRow?> AddTaskAsync(string title) => AddTaskAsync(title, null);
+    /// <summary>Adds a task with no day of its own: it lives in the Week inbox until it is given one.</summary>
+    public Task<TaskRow?> AddTaskAsync(string title) => AddTaskCoreAsync(title, null, useChosenDay: false);
 
     /// <summary>Adds a task straight onto a day, which is what the week board's "+ Add task" does.</summary>
-    public async Task<TaskRow?> AddTaskAsync(string title, DateTime? deadline)
+    public Task<TaskRow?> AddTaskAsync(string title, DateTime? deadline) =>
+        AddTaskCoreAsync(title, deadline, useChosenDay: false);
+
+    /// <summary>
+    /// Adds a task from the tasks card: it belongs to the date the card is showing unless the line
+    /// itself names a day ("call tomorrow at 3").
+    /// </summary>
+    public Task<TaskRow?> AddTaskOnSelectedDayAsync(string title) =>
+        AddTaskCoreAsync(title, null, useChosenDay: true);
+
+    private async Task<TaskRow?> AddTaskCoreAsync(string title, DateTime? deadline, bool useChosenDay)
     {
         var trimmed = (title ?? string.Empty).Trim();
         if (trimmed.Length == 0)
@@ -738,6 +810,10 @@ public sealed class WorkspaceViewModel : ObservableObject
         if (deadline is { } fixedDeadline)
         {
             model.Deadline = fixedDeadline;
+        }
+        else if (model.Deadline is null && useChosenDay)
+        {
+            model.Deadline = _selectedDate.Date + TaskDay.DefaultTime;
         }
 
         try
@@ -791,6 +867,7 @@ public sealed class WorkspaceViewModel : ObservableObject
             row.Model.Deadline = deadline;
             await _repository.UpdateTaskAsync(row.Model);
             row.RefreshDeadline();
+            RefreshTaskSummary();
         }
         catch (WorkspaceDataException ex)
         {
@@ -1312,8 +1389,33 @@ public sealed class WorkspaceViewModel : ObservableObject
     /// <summary>Keeps completed items sunk to the bottom of the list.</summary>
     private void Reorder(TaskRow row) => ApplySort();
 
+    /// <summary>
+    /// Rebuilds the card's visible list for the chosen day and the open or completed view, in the
+    /// same order as <see cref="Tasks"/>.
+    /// </summary>
+    private void RefreshVisibleTasks()
+    {
+        var day = _selectedDate.Date;
+        var completed = _showingCompleted;
+        var wanted = Tasks
+            .Where(row => row.IsCompleted == completed && TaskDay.IsOn(row.Model, day))
+            .ToList();
+
+        if (VisibleTasks.SequenceEqual(wanted))
+        {
+            return;
+        }
+
+        VisibleTasks.Clear();
+        foreach (var row in wanted)
+        {
+            VisibleTasks.Add(row);
+        }
+    }
+
     private void RefreshTaskSummary()
     {
+        RefreshVisibleTasks();
         RefreshCapacity();
         OnPropertyChanged(nameof(TaskOpenChip));
         OnPropertyChanged(nameof(TaskDoneChip));

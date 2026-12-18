@@ -545,6 +545,12 @@ public sealed partial class MainWindow : Window, IDisposable
 
     private void OnDateTodayClick(object sender, RoutedEventArgs e) => ViewModel.SelectedDate = DateTime.Today;
 
+    /// <summary>The "To do" chip opens the chosen day's open tasks.</summary>
+    private void OnTaskOpenPaneClick(object sender, RoutedEventArgs e) => ViewModel.ShowOpenTasks();
+
+    /// <summary>The "Completed" chip opens the chosen day's finished tasks.</summary>
+    private void OnTaskDonePaneClick(object sender, RoutedEventArgs e) => ViewModel.ShowCompletedTasks();
+
     private void OnCalendarWeekPreviousClick(object sender, RoutedEventArgs e) => ViewModel.NudgeCalendarWeek(-1);
 
     private void OnCalendarWeekNextClick(object sender, RoutedEventArgs e) => ViewModel.NudgeCalendarWeek(1);
@@ -2754,7 +2760,7 @@ public sealed partial class MainWindow : Window, IDisposable
         e.Handled = true;
         var text = AddTaskBox.Text;
         AddTaskBox.Text = string.Empty;
-        _ = ViewModel.AddTaskAsync(text);
+        _ = ViewModel.AddTaskOnSelectedDayAsync(text);
     }
 
     /// <summary>
@@ -2829,7 +2835,7 @@ public sealed partial class MainWindow : Window, IDisposable
         _loadingNote = false;
 
         ViewModel.OnNoteChanged(remaining);
-        _ = ViewModel.AddTaskAsync(line);
+        _ = ViewModel.AddTaskOnSelectedDayAsync(line);
     }
 
     private void OnDismissBannerClick(object sender, RoutedEventArgs e) => ViewModel.DismissBanner();

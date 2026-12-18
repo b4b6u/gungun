@@ -802,7 +802,7 @@
                             <Grid>
                                 <StackPanel Orientation="Horizontal" Spacing="7">
                                     <FontIcon FontSize="12" Foreground="{StaticResource GungunInkMutedBrush}" Glyph="&#xE9D5;" />
-                                    <TextBlock Style="{StaticResource CardTitleTextStyle}" loc:Loc.Text="mainwindow.today-s-tasks" />
+                                    <TextBlock Style="{StaticResource CardTitleTextStyle}" Text="{x:Bind ViewModel.TaskCardTitle, Mode=OneWay}" />
                                 </StackPanel>
                                 <StackPanel
                                     Orientation="Horizontal"
@@ -853,18 +853,32 @@
                             </Grid>
 
                             <StackPanel Grid.Row="1" Orientation="Horizontal" Spacing="6">
-                                <Border Padding="8,3" Background="{StaticResource GungunChipActiveBrush}" CornerRadius="9">
+                                <Button
+                                    MinHeight="0"
+                                    Padding="8,3"
+                                    Background="{x:Bind ViewModel.OpenChipBackground, Mode=OneWay}"
+                                    BorderThickness="0"
+                                    Click="OnTaskOpenPaneClick"
+                                    CornerRadius="9"
+                                    Foreground="{x:Bind ViewModel.OpenChipForeground, Mode=OneWay}">
                                     <TextBlock
-                                        Foreground="{StaticResource GungunChipStrongTextBrush}"
+                                        Foreground="{x:Bind ViewModel.OpenChipForeground, Mode=OneWay}"
                                         Style="{StaticResource CardChipTextStyle}"
                                         Text="{x:Bind ViewModel.TaskOpenChip, Mode=OneWay}" />
-                                </Border>
-                                <Border Padding="8,3" Background="{StaticResource GungunChipBrush}" CornerRadius="9">
+                                </Button>
+                                <Button
+                                    MinHeight="0"
+                                    Padding="8,3"
+                                    Background="{x:Bind ViewModel.DoneChipBackground, Mode=OneWay}"
+                                    BorderThickness="0"
+                                    Click="OnTaskDonePaneClick"
+                                    CornerRadius="9"
+                                    Foreground="{x:Bind ViewModel.DoneChipForeground, Mode=OneWay}">
                                     <TextBlock
-                                        Foreground="{StaticResource GungunInkMutedBrush}"
+                                        Foreground="{x:Bind ViewModel.DoneChipForeground, Mode=OneWay}"
                                         Style="{StaticResource CardChipTextStyle}"
                                         Text="{x:Bind ViewModel.TaskDoneChip, Mode=OneWay}" />
-                                </Border>
+                                </Button>
                                 <Border Padding="8,3" Background="{StaticResource GungunChipBrush}" CornerRadius="9">
                                     <TextBlock
                                         Foreground="{StaticResource GungunInkMutedBrush}"
@@ -880,7 +894,7 @@
                                     Padding="0"
                                     Background="Transparent"
                                     ItemContainerStyle="{StaticResource CardItemContainerStyle}"
-                                    ItemsSource="{x:Bind ViewModel.Tasks}"
+                                    ItemsSource="{x:Bind ViewModel.VisibleTasks}"
                                     SelectionMode="None"
                                     ScrollViewer.HorizontalScrollMode="Disabled"
                                     ScrollViewer.VerticalScrollBarVisibility="Auto">

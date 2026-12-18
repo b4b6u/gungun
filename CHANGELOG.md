@@ -2,6 +2,20 @@
 
 All notable changes to Gungun are documented in this file.
 
+## [Unreleased]
+
+### Added
+- **Per-day Tasks card:** The Tasks card date arrows choose a day, and the **To do** and **Completed** chips show that day's open and finished tasks with their counts. New tasks from the card and lines promoted from Notepad belong to the chosen day, unless the text names a date.
+- **Week board sync:** Open dated tasks appear in their day column on the Week board, while old tasks without a date stay in the Week Inbox.
+
+### Changed
+- The Tasks card date controls work independently from the Week board's week arrows.
+- The Tasks card title reads **Tasks** on other dates and **Today's tasks** on today.
+- Website `dev` and `start` scripts bind to `127.0.0.1` on port 3000.
+
+### Fixed
+- Ticking a task moves it from **To do** to that day's **Completed** view, and unticking moves it back.
+
 ## [1.0.0] - 2026-12-04
 
 ### Initial Public Release

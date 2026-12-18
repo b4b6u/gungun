@@ -216,6 +216,10 @@ The note auto-saves 700 ms after typing stops, and is flushed synchronously on e
 ## Views
 
 **Workspace** — the four cards, laid out in the order and visibility chosen in Customize.
+The **Tasks** card keeps its own chosen day: the date arrows move that day, **To do** and
+**Completed** show that day's open and finished tasks, and new tasks and Notepad promotions
+belong to the chosen day. The Week board keeps separate week arrows and shows each open dated
+task in its day column; old undated tasks stay in the Week Inbox.
 
 **Insights** — two cards over the last seven days, compared with the seven before. The sage card
 leads with the momentum headline and the hero count of tasks completed, then the focus time and
