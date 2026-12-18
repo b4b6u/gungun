@@ -262,6 +262,8 @@ jobs:
             dist/Gungun-Setup.exe.sha256
             dist/Gungun-${{ steps.v.outputs.version }}-win-x64.zip
             dist/Gungun-${{ steps.v.outputs.version }}-win-x64.zip.sha256
+            dist/Gungun-Portable.zip
+            dist/Gungun-Portable.zip.sha256
             dist/Gungun-${{ steps.v.outputs.version }}-x64.msix
             dist/Gungun-${{ steps.v.outputs.version }}-x64.msix.sha256
             dist/gungun.appinstaller

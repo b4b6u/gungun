@@ -23,6 +23,11 @@ const DOWNLOAD_URL =
   process.env.NEXT_PUBLIC_DOWNLOAD_URL ||
   "https://github.com/b4b6u/gungun/releases/latest/download/Gungun-Setup.exe";
 
+/** The portable zip: unzip and run, no installer. Same version-less alias pattern. */
+const PORTABLE_URL =
+  process.env.NEXT_PUBLIC_PORTABLE_URL ||
+  "https://github.com/b4b6u/gungun/releases/latest/download/Gungun-Portable.zip";
+
 const STEPS = [
   {
     number: "01",
@@ -320,6 +325,37 @@ export default function DownloadStepsPage() {
           <p className="mt-5 text-[10.5px] font-bold uppercase tracking-[0.2em] text-muted">
             Windows 10 &amp; 11 &middot; one setup file &middot; no account needed
           </p>
+
+          <div
+            id="portable"
+            className="mt-12 scroll-mt-24 rounded-sticker border-2 border-ink bg-paperDeep p-6 text-left shadow-sticker sm:p-8"
+          >
+            <p className="mb-3 inline-block rotate-[-1.5deg] border-2 border-ink bg-sun px-2.5 py-1 text-inkSolid text-[10.5px] font-bold uppercase tracking-[0.24em]">
+              No installer
+            </p>
+            <h3 className="font-display text-shout uppercase leading-[0.9]">
+              Try it from a zip folder.
+            </h3>
+            <p className="m-0 mt-3 text-[14px] leading-relaxed text-muted">
+              Download the portable zip, unpack it anywhere and run{" "}
+              <code className="font-mono text-[13px]">Gungun.exe</code>. Nothing is installed, no
+              shortcuts are added, and removing the folder removes the app. Your tasks, notes and
+              settings still live in{" "}
+              <code className="font-mono text-[13px]">%LOCALAPPDATA%\Gungun</code>, so a portable run
+              and an installed copy share the same workspace.
+            </p>
+            <a
+              className="mt-6 inline-block rounded-full border-2 border-ink bg-paper px-6 py-3 text-[11.5px] font-bold uppercase tracking-[0.16em] text-ink transition-transform hover:-translate-y-0.5 hover:bg-sun"
+              href={PORTABLE_URL}
+              download
+            >
+              Download portable zip
+            </a>
+            <p className="m-0 mt-3 text-[12px] leading-relaxed text-muted">
+              A SHA-256 sidecar sits beside the file on the release page. The zip is not signed, so
+              Windows may show the same SmartScreen prompt as for the installer.
+            </p>
+          </div>
 
           <p className="mt-8 text-[13px] text-muted">
             Stuck on a step? The{" "}

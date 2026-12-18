@@ -4,6 +4,9 @@ All notable changes to Gungun are documented in this file.
 
 ## [Unreleased]
 
+### Added
+- **Portable build:** a version-less `Gungun-Portable.zip` alias (with SHA-256 sidecar) published beside the installer, linked from the download page. Unzip and run `Gungun.exe` — no installer, no shortcuts; data stays in `%LOCALAPPDATA%\Gungun`.
+
 ## [1.0.1] - 2026-12-18
 
 ### Added

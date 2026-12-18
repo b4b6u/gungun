@@ -89,7 +89,10 @@ msedge --headless=new --window-size=1200,630 --force-device-scale-factor=1 \
 ```
 
 Publishes the same self-contained build, compresses it to `dist\Gungun-<version>-win-x64.zip` and
-compiles `dist\Gungun-Setup-<version>.exe` from `installer\gungun.nsi`. The setup installs per user
+compiles `dist\Gungun-Setup-<version>.exe` from `installer\gungun.nsi`. It also writes the
+version-less portable alias `dist\Gungun-Portable.zip` (the site links to
+`releases/latest/download/Gungun-Portable.zip`) and SHA-256 sidecars for both the setup and the
+zip. The portable zip unpacks and runs `Gungun.exe` with no installer. The setup installs per user
 to `%LOCALAPPDATA%\Programs\Gungun`, with desktop and Start-menu shortcuts and an uninstaller — no
 administrator rights and **no certificate to trust**, which is why it is the download offered to
 people. `makensis.exe` is expected in `build\nsis\` (the portable NSIS zip) or on `PATH`; the

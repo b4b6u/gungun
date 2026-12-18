@@ -71,7 +71,26 @@ if (-not $SkipZip) {
     $zip = Join-Path $dist "Gungun-$version-win-x64.zip"
     if (Test-Path $zip) { Remove-Item $zip -Force }
     Compress-Archive -Path "$payload\*" -DestinationPath $zip -CompressionLevel Optimal
+
+    # Checksum sidecar, written the same way as the installer's: LF and UTF-8 with no BOM so
+    # `sha256sum -c` reads the file name without a trailing carriage return.
+    $zipHash = (Get-FileHash $zip -Algorithm SHA256).Hash
+    $zipSidecar = "$zip.sha256"
+    [IO.File]::WriteAllText($zipSidecar, ("{0}  {1}`n" -f $zipHash, (Split-Path $zip -Leaf)), [Text.UTF8Encoding]::new($false))
+
+    # Version-less alias, for the same reason the setup exe has one: the site links to
+    # `releases/latest/download/Gungun-Portable.zip` so every release keeps the same URL.
+    $portableAlias = Join-Path $dist 'Gungun-Portable.zip'
+    Copy-Item $zip $portableAlias -Force
+    $portableAliasHash = (Get-FileHash $portableAlias -Algorithm SHA256).Hash
+    if ($portableAliasHash -ne $zipHash) {
+        throw "The version-less portable alias does not match $zip ($portableAliasHash vs $zipHash)."
+    }
+    $portableAliasSidecar = "$portableAlias.sha256"
+    [IO.File]::WriteAllText($portableAliasSidecar, ("{0}  {1}`n" -f $portableAliasHash, (Split-Path $portableAlias -Leaf)), [Text.UTF8Encoding]::new($false))
+
     Write-Output ("portable  : {0} ({1:N1} MB)" -f $zip, ((Get-Item $zip).Length / 1MB))
+    Write-Output ("alias     : {0}" -f $portableAlias)
 }
 
 if (-not $MakensisPath) {

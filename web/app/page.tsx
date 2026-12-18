@@ -659,6 +659,17 @@ export default function Home() {
               >
                 Install on Windows
               </a>
+
+              <p className="mt-5 text-[13px] leading-relaxed text-paper/70">
+                Prefer no installer?{" "}
+                <a
+                  className="font-semibold text-inkAccent underline decoration-inkAccent/45 decoration-2 underline-offset-4 transition-colors hover:decoration-inkAccent"
+                  href="/download-steps#portable"
+                >
+                  Download the portable zip
+                </a>{" "}
+                and run it from any folder.
+              </p>
             </div>
 
             <div className="rounded-sticker border-2 border-paper/30 bg-inkSoft p-6">
