@@ -816,8 +816,8 @@
                                         Background="Transparent"
                                         BorderThickness="0"
                                         Click="OnDatePreviousClick"
-                                        loc:Loc.Name="mainwindow.the-week-before"
-                                        loc:Loc.ToolTip="mainwindow.the-week-before">
+                                        loc:Loc.Name="mainwindow.previous-day"
+                                        loc:Loc.ToolTip="mainwindow.previous-day">
                                         <FontIcon FontSize="8" Foreground="{StaticResource GungunInkMutedBrush}" Glyph="&#xE76B;" />
                                     </Button>
                                     <FontIcon
@@ -845,8 +845,8 @@
                                         Background="Transparent"
                                         BorderThickness="0"
                                         Click="OnDateNextClick"
-                                        loc:Loc.Name="mainwindow.the-week-after"
-                                        loc:Loc.ToolTip="mainwindow.the-week-after">
+                                        loc:Loc.Name="mainwindow.next-day"
+                                        loc:Loc.ToolTip="mainwindow.next-day">
                                         <FontIcon FontSize="8" Foreground="{StaticResource GungunInkMutedBrush}" Glyph="&#xE76C;" />
                                     </Button>
                                 </StackPanel>
