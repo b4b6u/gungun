@@ -82,5 +82,6 @@ public sealed class RecurrenceSpawnTests
     {
         Assert.False(RecurrenceSpawn.ShouldSpawn(null, spawnedStillPending: false));
         Assert.False(RecurrenceSpawn.ShouldSpawn(string.Empty, spawnedStillPending: false));
+        Assert.False(RecurrenceSpawn.ShouldSpawn("   ", spawnedStillPending: false));
     }
 }

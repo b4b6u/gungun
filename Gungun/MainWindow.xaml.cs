@@ -2599,15 +2599,15 @@ public sealed partial class MainWindow : Window, IDisposable
             flyout.Items.Add(item);
         }
 
-        Add("Every day", RecurrenceRules.Daily);
-        Add("Every weekday", RecurrenceRules.Weekdays);
-        Add("Every week", RecurrenceRules.Weekly);
-        Add("Every month", RecurrenceRules.Monthly);
+        Add(Loc.T("recurrence.every-day", "Every day"), RecurrenceRules.Daily);
+        Add(Loc.T("recurrence.every-weekday", "Every weekday"), RecurrenceRules.Weekdays);
+        Add(Loc.T("recurrence.every-week", "Every week"), RecurrenceRules.Weekly);
+        Add(Loc.T("recurrence.every-month", "Every month"), RecurrenceRules.Monthly);
 
         if (row.IsRepeating)
         {
             flyout.Items.Add(new MenuFlyoutSeparator());
-            Add("No repeat", null);
+            Add(Loc.T("recurrence.no-repeat", "No repeat"), null);
         }
 
         flyout.ShowAt(target);

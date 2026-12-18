@@ -68,8 +68,11 @@ public static class RecurrenceRules
         }
     }
 
-    /// <summary>"Daily", "Weekdays", "Weekly" or "Monthly" - short enough for a row badge.</summary>
-    public static string Describe(string? rrule)
+    /// <summary>
+    /// The locale key for a rule's short badge: <c>recurrence.daily</c>, <c>recurrence.weekdays</c>,
+    /// <c>recurrence.weekly</c>, <c>recurrence.monthly</c>, or empty for a one-off or unknown rule.
+    /// </summary>
+    public static string DescribeKey(string? rrule)
     {
         if (string.IsNullOrWhiteSpace(rrule))
         {
@@ -80,24 +83,48 @@ public static class RecurrenceRules
 
         if (rule.Contains("BYDAY=MO,TU,WE,TH,FR", StringComparison.Ordinal))
         {
-            return "Weekdays";
+            return "recurrence.weekdays";
         }
 
         if (rule.Contains("FREQ=DAILY", StringComparison.Ordinal))
         {
-            return "Daily";
+            return "recurrence.daily";
         }
 
         if (rule.Contains("FREQ=WEEKLY", StringComparison.Ordinal))
         {
-            return "Weekly";
+            return "recurrence.weekly";
         }
 
         if (rule.Contains("FREQ=MONTHLY", StringComparison.Ordinal))
         {
-            return "Monthly";
+            return "recurrence.monthly";
         }
 
+        return string.Empty;
+    }
+
+    /// <summary>"Daily", "Weekdays", "Weekly" or "Monthly" - short enough for a row badge.</summary>
+    public static string Describe(string? rrule)
+    {
+        if (string.IsNullOrWhiteSpace(rrule))
+        {
+            return string.Empty;
+        }
+
+        switch (DescribeKey(rrule))
+        {
+            case "recurrence.weekdays":
+                return "Weekdays";
+            case "recurrence.daily":
+                return "Daily";
+            case "recurrence.weekly":
+                return "Weekly";
+            case "recurrence.monthly":
+                return "Monthly";
+        }
+
+        var rule = rrule.ToUpperInvariant();
         return CultureInfo.InvariantCulture.TextInfo.ToTitleCase(rule.Replace('=', ' ').ToLowerInvariant());
     }
 }

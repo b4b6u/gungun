@@ -155,7 +155,20 @@ public sealed class TaskRow : ObservableObject
     }
 
     /// <summary>"Daily", "Weekly"... shown beside the repeat glyph. Empty when the task is one-off.</summary>
-    public string RepeatText => RecurrenceRules.Describe(Model.RRule);
+    public string RepeatText
+    {
+        get
+        {
+            if (!IsRepeating)
+            {
+                return string.Empty;
+            }
+
+            var key = RecurrenceRules.DescribeKey(Model.RRule);
+            var english = RecurrenceRules.Describe(Model.RRule);
+            return key.Length > 0 ? Loc.T(key, english) : english;
+        }
+    }
 
     public bool IsRepeating => !string.IsNullOrWhiteSpace(Model.RRule);
 

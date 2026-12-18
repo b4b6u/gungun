@@ -79,4 +79,38 @@ public sealed class RecurrenceRulesTests
         Assert.Equal("Monthly", RecurrenceRules.Describe(RecurrenceRules.Monthly));
         Assert.Equal(string.Empty, RecurrenceRules.Describe(null));
     }
+
+    [Fact]
+    public void BadgesMapToLocaleKeys()
+    {
+        Assert.Equal("recurrence.daily", RecurrenceRules.DescribeKey(RecurrenceRules.Daily));
+        Assert.Equal("recurrence.weekdays", RecurrenceRules.DescribeKey(RecurrenceRules.Weekdays));
+        Assert.Equal("recurrence.weekly", RecurrenceRules.DescribeKey(RecurrenceRules.Weekly));
+        Assert.Equal("recurrence.monthly", RecurrenceRules.DescribeKey(RecurrenceRules.Monthly));
+    }
+
+    [Fact]
+    public void OneOffAndUnknownRulesHaveNoBadgeKey()
+    {
+        Assert.Equal(string.Empty, RecurrenceRules.DescribeKey(null));
+        Assert.Equal(string.Empty, RecurrenceRules.DescribeKey(string.Empty));
+        Assert.Equal(string.Empty, RecurrenceRules.DescribeKey("FREQ=HOURLY"));
+    }
+
+    [Fact]
+    public void AWeekdayRuleAnchoredOnTheWeekendMovesToMonday()
+    {
+        var saturday = new DateTime(2026, 11, 21, 9, 0, 0);
+
+        Assert.Equal(new DateTime(2026, 11, 23, 9, 0, 0), RecurrenceRules.NextAfter(RecurrenceRules.Weekdays, saturday, saturday));
+    }
+
+    [Fact]
+    public void AFutureDeadlineIsItsOwnNextOccurrence()
+    {
+        // A task dated tomorrow, completed a day early, must not roll to the day after tomorrow.
+        var tomorrow = Monday.AddDays(1);
+
+        Assert.Equal(tomorrow, RecurrenceRules.NextAfter(RecurrenceRules.Daily, tomorrow, Monday));
+    }
 }
