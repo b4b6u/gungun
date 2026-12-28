@@ -2,7 +2,7 @@
 <package xmlns="http://schemas.microsoft.com/packaging/2015/06/nuspec.xsd">
   <metadata>
     <id>gungun</id>
-    <version>1.0.1</version>
+    <version>1.0.2</version>
     <title>Gungun</title>
     <authors>b4b6u</authors>
     <owners>b4b6u</owners>
@@ -22,7 +22,7 @@ Gungun lives at the top edge of the screen and stays out of the way until you ne
 
 The package installs the per-user setup silently to %LOCALAPPDATA%\Programs\Gungun. No administrator rights are needed.
     </description>
-    <releaseNotes>https://github.com/b4b6u/gungun/releases/tag/v1.0.1</releaseNotes>
+    <releaseNotes>https://github.com/b4b6u/gungun/releases/tag/v1.0.2</releaseNotes>
   </metadata>
   <files>
     <file src="tools\**" target="tools" />

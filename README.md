@@ -180,7 +180,7 @@ certificate, checks the signature and prints the SHA-256. The result is
 dist\Gungun-<version>-x64.msix.
 
 ```powershell
-Add-AppxPackage -Path .\dist\Gungun-1.0.1-x64.msix
+Add-AppxPackage -Path .\dist\Gungun-1.0.2-x64.msix
 ```
 
 Windows lists Gungun in the Start menu, and the first launch drops **Gungun.lnk** on the desktop
